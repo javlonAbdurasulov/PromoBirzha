@@ -8,6 +8,7 @@ using Serilog;
 
 AspNetCoreActivities.EnsureCreated();
 
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Логи: конфигурация из appsettings (Console + Seq), маскирование секретов последним энричером.
