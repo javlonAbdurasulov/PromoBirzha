@@ -1,0 +1,46 @@
+using PromoBirzha.Domain.Abstractions;
+
+namespace PromoBirzha.Domain.Users;
+
+public enum OneTimeTokenPurpose
+{
+    EmailConfirmation = 1,
+    PasswordReset = 2,
+}
+
+/// <summary>Одноразовая ссылка из письма. Хранится только хэш, срок короткий.</summary>
+public sealed class OneTimeToken : Entity
+{
+    private OneTimeToken()
+    {
+    }
+
+    private OneTimeToken(Guid userId, OneTimeTokenPurpose purpose, string tokenHash, DateTimeOffset now, DateTimeOffset expiresAt)
+    {
+        UserId = userId;
+        Purpose = purpose;
+        TokenHash = tokenHash;
+        CreatedAt = now;
+        ExpiresAt = expiresAt;
+    }
+
+    public Guid UserId { get; private set; }
+
+    public OneTimeTokenPurpose Purpose { get; private set; }
+
+    public string TokenHash { get; private set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    public DateTimeOffset? UsedAt { get; private set; }
+
+    public static OneTimeToken Issue(Guid userId, OneTimeTokenPurpose purpose, string tokenHash, DateTimeOffset now, TimeSpan lifetime)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
+        return new OneTimeToken(userId, purpose, tokenHash, now, now + lifetime);
+    }
+
+    public bool CanBeUsed(DateTimeOffset now) => UsedAt is null && ExpiresAt > now;
+}

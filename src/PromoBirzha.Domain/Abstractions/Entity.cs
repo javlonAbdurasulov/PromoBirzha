@@ -21,5 +21,6 @@ public abstract class Entity
         Id = id;
     }
 
-    public Guid Id { get; }
+    // private init: EF Core записывает ключ при чтении из базы, остальной код его не меняет.
+    public Guid Id { get; private init; }
 }

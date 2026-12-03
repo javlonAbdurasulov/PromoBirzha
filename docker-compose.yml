@@ -72,6 +72,14 @@ services:
     volumes:
       - minio-data:/data
 
+  # Почта для разработки: ловит все письма (подтверждение, сброс пароля), наружу ничего не уходит.
+  # Письма видны на http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   seq:
     image: datalust/seq:latest
     environment:
