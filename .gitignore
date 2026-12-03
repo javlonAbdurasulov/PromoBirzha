@@ -1,0 +1,29 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.rsuser
+TestResults/
+*.trx
+coverage*/
+
+## IDE
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+## Секреты и локальные настройки (никогда не коммитим)
+.env
+*.env.local
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+
+## OS
+Thumbs.db
+.DS_Store
