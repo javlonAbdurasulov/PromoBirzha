@@ -24,6 +24,15 @@ jobs:
       - name: Build (warnings are errors)
         run: dotnet build PromoBirzha.slnx --no-restore -c Release -p:TreatWarningsAsErrors=true
 
+      # Модель EF Core поменяли, а миграцию не создали — сборка падает раньше, чем это заметят на базе.
+      - name: EF Core migrations are up to date
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes \
+            --project src/PromoBirzha.Infrastructure \
+            --startup-project src/PromoBirzha.Api \
+            --configuration Release --no-build
+
       # Включает тесты на Testcontainers: на ubuntu-latest Docker уже есть.
       # Контракт сверяется с закоммиченным openapi/v1.json, расхождение роняет сборку.
       - name: Test

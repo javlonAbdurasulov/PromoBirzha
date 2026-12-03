@@ -3,7 +3,7 @@
 Маркетплейс рекламы для блогеров и компаний. Рынок — Узбекистан, валюта — UZS.
 Модульный монолит на .NET 10, Clean Architecture.
 
-Текущий шаг: **1 из 20 — Бэк 00 «Фундамент и скелет»**.
+Текущий шаг: **3 из 20 — Бэк 01а «Вход и учётные записи»**.
 
 ## 1. Что установить (Windows)
 
@@ -32,8 +32,8 @@ docker compose version
 
 ```powershell
 cd "D:\Блогеры\PromoBirzha"
-docker compose up -d                       # PostgreSQL, Redis, RabbitMQ, MinIO, Seq
-dotnet run --project src/PromoBirzha.Api
+docker compose up -d                       # PostgreSQL, Redis, RabbitMQ, MinIO, Seq, Mailpit
+dotnet run --project src/PromoBirzha.Api   # в Development миграции применяются при старте
 ```
 
 | Что | Адрес |
@@ -44,6 +44,7 @@ dotnet run --project src/PromoBirzha.Api
 | Логи (Seq) | http://localhost:8081 |
 | RabbitMQ | http://localhost:15672 (promobirzha / promobirzha_dev) |
 | MinIO (S3 API, без веб-консоли) | http://localhost:9000 (promobirzha / promobirzha_dev) |
+| Письма (Mailpit): подтверждение почты, сброс пароля | http://localhost:8025 |
 
 Пароли выше — только для локального Docker, порты открыты лишь на 127.0.0.1.
 
@@ -55,6 +56,37 @@ dotnet test
 
 - **Первый запуск** создаст файл контракта `openapi/v1.json`, и один тест упадёт с сообщением «файл создан». Это нормально: запусти ещё раз и закоммить файл.
 - Тест `PostgresHealthCheckTests` поднимает PostgreSQL в контейнере, ему нужен запущенный Docker Desktop. Без Docker: `dotnet test --filter "Category!=Docker"`.
+
+## База данных и миграции
+
+Схема меняется только миграциями EF Core. Инструмент `dotnet-ef` закреплён в `.config/dotnet-tools.json`:
+
+```powershell
+dotnet tool restore                        # один раз после клонирования
+dotnet ef migrations add <ИмяМиграции> --project src/PromoBirzha.Infrastructure --startup-project src/PromoBirzha.Api --output-dir Persistence/Migrations
+```
+
+- Локально (`Development`) и в тестах миграции применяются при старте API (`Database:MigrateOnStartup`).
+- В проде — отдельным шагом деплоя, а не каждым экземпляром API.
+- CI падает, если модель поменяли, а миграцию не создали (`dotnet ef migrations has-pending-model-changes`).
+
+## Вход и учётные записи
+
+Как устроено и почему — `docs/adr/0007-authentication.md`. Коротко для фронта:
+
+- Access JWT (10 минут) приходит в теле ответа, хранится только в памяти и уходит в `Authorization: Bearer …`.
+- Refresh-токен — только в cookie `__Secure-refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/auth`). В тело ответа не попадает.
+- `POST /api/auth/refresh` и `POST /api/auth/logout` требуют заголовок `X-CSRF-Protection: 1`.
+- Ошибки — ProblemDetails с полем `code` (`auth.invalid_credentials`, `auth.locked_out`, `validation.failed` …), ошибки полей — в `errors`. На 429 есть заголовок `Retry-After`.
+- Ссылки в письмах ведут на фронт: `/confirm-email#token=…` и `/reset-password#token=…`. Токен во фрагменте после `#`, фронт отправляет его POST-запросом.
+
+Сделать пользователя админом (до появления админки), в psql или любом клиенте PostgreSQL:
+
+```sql
+UPDATE users SET "Role" = 'Admin' WHERE "Email" = 'you@example.com';
+```
+
+Админ попадает в админские эндпоинты только после входа со вторым фактором (2FA).
 
 ## 4. Git и GitHub
 
@@ -82,6 +114,21 @@ npm run build          # продовая сборка в web/dist
 
 Бэкенд поменял контракт → в `web/` выполнить `npm run api:generate` и закоммитить `src/shared/api/schema.d.ts`.
 
+## Definition of Done фазы 01а
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Повтор старого refresh-токена отзывает все сессии семейства | `RefreshTokenTests.Reusing_an_old_refresh_token_revokes_the_whole_session` |
+| Окно на гонку вкладок не выкидывает пользователя | `RefreshTokenTests.Old_token_inside_the_race_window_…` |
+| Серия неудачных входов получает 429 и временную блокировку | `BruteForceProtectionTests` |
+| Ответ на сброс пароля одинаковый для существующего и несуществующего email | `AuthFlowTests.Forgot_password_answers_the_same_…` |
+| Админ без 2FA не попадает в админские эндпоинты | `TwoFactorTests.Admin_reaches_admin_endpoints_only_…` |
+| Поле, которого нет во входном DTO (role, rating), игнорируется | `AuthFlowTests.Fields_missing_from_the_input_dto_are_ignored` |
+| Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
+| Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
+
+Проверка владения для прайса и дат блогера — в фазе 01б, вместе с профилями.
+
 ## Definition of Done фазы 00
 
 | Пункт | Чем подтверждается |
@@ -99,9 +146,9 @@ npm run build          # продовая сборка в web/dist
 src/
   PromoBirzha.SharedKernel   Money, Currency, Result, Error — без NuGet
   PromoBirzha.Domain         сущности, без NuGet
-  PromoBirzha.Application    сценарии (с фазы 1)
-  PromoBirzha.Infrastructure проверки здоровья, маскирование логов, интеграции
-  PromoBirzha.Api            HTTP, ProblemDetails, OpenAPI, health
+  PromoBirzha.Application    контракты сценариев и DTO (IAuthService, запросы, ответы, валидация)
+  PromoBirzha.Infrastructure EF Core, вход (JWT, хэши, 2FA), письма, проверки здоровья, маскирование логов
+  PromoBirzha.Api            HTTP-эндпоинты, cookie, CSRF, лимиты, CORS, ProblemDetails, OpenAPI
 tests/
   PromoBirzha.UnitTests
   PromoBirzha.Api.IntegrationTests
@@ -112,5 +159,8 @@ openapi/v1.json              контракт для фронтенда
 ## Конфигурация в проде
 
 Никаких секретов в файлах. Только переменные окружения:
-`ConnectionStrings__Postgres`, `ConnectionStrings__Redis`, `Infrastructure__RabbitMqUri`, `Infrastructure__MinioEndpoint`, `ASPNETCORE_ENVIRONMENT=Production`.
+`ConnectionStrings__Postgres`, `ConnectionStrings__Redis`, `Infrastructure__RabbitMqUri`, `Infrastructure__MinioEndpoint`, `ASPNETCORE_ENVIRONMENT=Production`,
+`Auth__SigningKey` (base64 от 32 байт, например `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))`),
+`Auth__FrontendBaseUrl`, `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
+Без `Auth__SigningKey` API в Production не стартует. Локально ключ не нужен: он создаётся при старте.
 В Production `/openapi/v1.json` не публикуется.

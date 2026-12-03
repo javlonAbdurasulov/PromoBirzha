@@ -1,5 +1,18 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Application.Auth;
+using PromoBirzha.Infrastructure.Email;
 using PromoBirzha.Infrastructure.HealthChecks;
+using PromoBirzha.Infrastructure.Identity;
+using PromoBirzha.Infrastructure.Persistence;
 
 namespace PromoBirzha.Infrastructure;
 
@@ -16,6 +29,8 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddHttpClient(MinioHealthCheck.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(3));
 
         // Строки подключения читаются в момент проверки, а не при регистрации:
@@ -26,6 +41,86 @@ public static class DependencyInjection
             .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [ReadyTag])
             .AddCheck<MinioHealthCheck>("minio", tags: [ReadyTag]);
 
+        services.AddDbContext<AppDbContext>((provider, options) =>
+            options.UseNpgsql(provider.GetRequiredService<IConfiguration>().GetConnectionString("Postgres")));
+
+        services.AddAuthServices();
+        services.AddEmail();
+
         return services;
+    }
+
+    private static void AddAuthServices(this IServiceCollection services)
+    {
+        services.AddOptions<AuthOptions>()
+            .BindConfiguration(AuthOptions.SectionName)
+            .PostConfigure<IHostEnvironment>((options, environment) =>
+            {
+                // Локально и в тестах ключ можно не задавать: создаём случайный на время жизни процесса.
+                // В остальных окружениях пустой ключ — ошибка старта (см. Validate ниже).
+                if (string.IsNullOrEmpty(options.SigningKey)
+                    && (environment.IsDevelopment() || environment.IsEnvironment("Testing")))
+                {
+                    options.SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+                }
+            })
+            .ValidateDataAnnotations()
+            .Validate(
+                options => options.GetSigningKeyBytes().Length >= AuthOptions.MinSigningKeyBytes,
+                $"Auth:SigningKey должен быть строкой base64 не короче {AuthOptions.MinSigningKeyBytes} байт. Задай его переменной окружения Auth__SigningKey.")
+            .ValidateOnStart();
+
+        services.AddOptions<LegalOptions>()
+            .BindConfiguration(LegalOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // Ключи Data Protection шифруют секреты 2FA. Хранение ключей в проде — см. BACKLOG.
+        services.AddDataProtection().SetApplicationName("PromoBirzha");
+
+        services.AddSingleton<PasswordHashing>();
+        services.AddSingleton<AccessTokenIssuer>();
+        services.AddSingleton<TwoFactorProtection>();
+        services.AddScoped<IAuthService, AuthService>();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<AuthOptions>>((jwt, auth) =>
+            {
+                var settings = auth.Value;
+
+                // Имена claim как в токене (sub, role), без переименования в длинные URI.
+                jwt.MapInboundClaims = false;
+                jwt.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = settings.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = settings.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(settings.GetSigningKeyBytes()),
+                    // Только HS256: токен с alg=none или другим алгоритмом отклоняется.
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    ValidateLifetime = true,
+                    RequireExpirationTime = true,
+                    RequireSignedTokens = true,
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = AccessTokenIssuer.SubjectClaim,
+                    RoleClaimType = AccessTokenIssuer.RoleClaim,
+                };
+                jwt.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.OnTokenValidatedAsync };
+            });
+    }
+
+    private static void AddEmail(this IServiceCollection services)
+    {
+        services.AddOptions<EmailOptions>()
+            .BindConfiguration(EmailOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<ChannelEmailOutbox>();
+        services.AddSingleton<IEmailOutbox>(provider => provider.GetRequiredService<ChannelEmailOutbox>());
+        services.AddHostedService<EmailDeliveryService>();
     }
 }

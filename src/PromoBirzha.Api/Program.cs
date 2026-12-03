@@ -1,13 +1,15 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Observability;
+using PromoBirzha.Api.Security;
 using PromoBirzha.Application;
 using PromoBirzha.Infrastructure;
 using PromoBirzha.Infrastructure.Logging;
+using PromoBirzha.Infrastructure.Persistence;
 using Serilog;
 
 AspNetCoreActivities.EnsureCreated();
-
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,14 +34,27 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
+builder.Services.AddAuthorizationPolicies();
+builder.Services.AddAuthRateLimiting();
+builder.Services.AddFrontendCors(builder.Configuration);
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await app.Services.MigrateDatabaseAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 // Явно передаём логгер хоста: по умолчанию middleware пишет в статический Log.Logger,
 // который при preserveStaticLogger: true никуда не ведёт.
 app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
+
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 if (!app.Environment.IsProduction())
 {
@@ -52,6 +67,8 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains(PromoBirzha.Infrastructure.DependencyInjection.ReadyTag),
 });
+
+app.MapAuthEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {
