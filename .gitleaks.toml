@@ -1,0 +1,17 @@
+title = "PromoBirzha gitleaks config"
+
+# Все стандартные правила gitleaks остаются включены.
+[extend]
+useDefault = true
+
+# Исключения — только заведомо не секретные значения. Каждое новое исключение — через ревью PR.
+[allowlist]
+description = "Фальшивые токены в тестах маскирования логов и локальный dev-пароль docker-compose"
+paths = [
+  # Тест специально логирует фальшивые JWT, пароли и номера карт и проверяет, что они вырезаны.
+  '''tests/PromoBirzha\.UnitTests/SensitiveDataMaskingTests\.cs''',
+]
+regexes = [
+  # Пароль только для локального Docker (порты открыты лишь на 127.0.0.1). В проде — переменные окружения.
+  '''promobirzha_dev''',
+]
