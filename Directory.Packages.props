@@ -17,7 +17,7 @@
   </ItemGroup>
   <ItemGroup Label="Application / Infrastructure">
     <!-- Не ниже версии, которую требует EF Core: при транзитивном закреплении более низкая версия — ошибка NU1109. -->
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Serilog" Version="4.2.0" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
