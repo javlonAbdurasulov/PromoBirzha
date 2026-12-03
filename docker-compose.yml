@@ -53,7 +53,7 @@ services:
   # Chainguard публикует бесплатный поддерживаемый образ MinIO. Он работает от пользователя 65532,
   # поэтому сначала отдаём ему права на том с данными.
   minio-init:
-    image: busybox:1.37
+    image: busybox:1.38
     command: ["sh", "-c", "chown -R 65532:65532 /data"]
     volumes:
       - minio-data:/data
