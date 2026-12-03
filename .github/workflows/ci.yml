@@ -37,6 +37,48 @@ jobs:
             exit 1
           fi
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # Контракт раньше экрана: клиент должен быть сгенерирован из текущего openapi/v1.json.
+      # Бэкенд поменял контракт, а фронт не перегенерировал клиент — сборка падает.
+      - name: API client matches the contract
+        run: |
+          npm run api:generate
+          git diff --exit-code -- src/shared/api/schema.d.ts || {
+            echo "::error::Клиент API устарел. Выполни в web/: npm run api:generate и закоммить результат."
+            exit 1
+          }
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
   secrets-scan:
     runs-on: ubuntu-latest
     # На pull_request gitleaks-action читает список коммитов PR через API — без этого права падает с 403.

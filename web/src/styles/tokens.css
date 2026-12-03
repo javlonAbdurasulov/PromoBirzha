@@ -1,0 +1,106 @@
+/* Дизайн-токены ПромоБиржи. Палитра — риштанская керамика и узбекский атлас:
+   белая глазурь, бирюза «ишкор», шафран, гранат. Компоненты используют только var(--…). */
+:root {
+  color-scheme: light;
+
+  /* Палитра */
+  --glaze: #edf2ef;          /* фон: холодная белая глазурь */
+  --porcelain: #fafcfb;      /* поверхность */
+  --ink: #17203d;            /* основной текст */
+  --ink-2: #3d4766;          /* второстепенный текст */
+  --ink-3: #5c6680;          /* подписи (AA на фоне глазури) */
+  --ishkor: #0b7a72;         /* бирюзовая глазурь — главное действие */
+  --ishkor-deep: #075c56;    /* нажатие */
+  --ishkor-wash: #d5ebe7;    /* подложки, фокус-кольцо */
+  --saffron: #e8a33c;        /* свободные даты, подсветка */
+  --saffron-deep: #b9761a;
+  --anor: #b3261e;           /* гранат — ошибки и необратимые действия */
+  --anor-wash: #f8e4e1;
+  --thread: #c9d6d1;         /* линии, «основа ткани» */
+  --thread-strong: #9fb2ab;
+
+  /* Роли */
+  --color-bg: var(--glaze);
+  --color-surface: var(--porcelain);
+  --color-text: var(--ink);
+  --color-text-2: var(--ink-2);
+  --color-text-3: var(--ink-3);
+  --color-primary: var(--ishkor);
+  --color-on-primary: #ffffff;
+  --color-danger: var(--anor);
+  --color-line: var(--thread);
+  --color-focus-ring: color-mix(in srgb, var(--ishkor) 45%, transparent);
+
+  /* Шрифты: хранятся в проекте (@fontsource), без запросов к Google */
+  --font-display: 'Geologica Variable', 'Golos Text Variable', sans-serif;
+  --font-text: 'Golos Text Variable', sans-serif;
+
+  /* Шкала: 14 / 16 / 20 / 32 / 56 / 88 */
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 2rem;
+  --text-xl: 3.5rem;
+  --text-2xl: 5.5rem;
+  --leading-text: 1.55;
+  --leading-display: 0.95;
+  --tracking-display: -0.03em;
+
+  /* Отступы, сетка 4/8 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Радиусы по уровню иерархии */
+  --radius-control: 10px;   /* кнопки, поля */
+  --radius-card: 14px;      /* вторичные блоки */
+  --radius-panel: 24px;     /* главная панель */
+  --radius-pill: 999px;     /* метки дат и статусов */
+
+  /* Тени в тон чернил и бирюзы, три уровня */
+  --shadow-rest: 0 1px 0 rgb(23 32 61 / 0.05), 0 1px 2px rgb(23 32 61 / 0.06);
+  --shadow-float: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 12px 32px -14px rgb(11 92 86 / 0.35),
+    0 2px 6px -2px rgb(23 32 61 / 0.08);
+  --shadow-overlay: 0 30px 80px -24px rgb(23 32 61 / 0.45), 0 8px 20px -8px rgb(11 92 86 / 0.25);
+
+  /* Движение */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+
+  /* Размеры */
+  --control-height: 46px;
+  --content-max: 1200px;
+}
+
+/* Ночная глазурь: тёмная тема для тех, у кого она включена в системе. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --glaze: #0f1a1c;
+    --porcelain: #15242a;
+    --ink: #e8f0ee;
+    --ink-2: #b9c8c4;
+    --ink-3: #8fa29d;
+    --ishkor: #3fb8ad;
+    --ishkor-deep: #2a958b;
+    --ishkor-wash: #143a38;
+    --saffron: #f0b45a;
+    --saffron-deep: #c98b2c;
+    --anor: #ff8a80;
+    --anor-wash: #3a1b1b;
+    --thread: #2a3c40;
+    --thread-strong: #3f565a;
+    --color-on-primary: #08201e;
+    --shadow-rest: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-float: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 40px -16px rgb(0 0 0 / 0.7);
+    --shadow-overlay: 0 30px 80px -20px rgb(0 0 0 / 0.8);
+  }
+}

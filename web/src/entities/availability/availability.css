@@ -1,0 +1,103 @@
+.avail {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.avail__legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.avail__days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(68px, 1fr);
+  gap: var(--space-1);
+  overflow-x: auto;
+  padding: 6px 4px 8px; /* место под кольцо выбранной даты */
+  scroll-snap-type: x proximity;
+}
+.avail__day {
+  position: relative;
+  scroll-snap-align: start;
+}
+.avail__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.avail__cell {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-1);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out);
+}
+.avail__number {
+  font: 700 var(--text-md) / 1.1 var(--font-display);
+  font-variation-settings: 'SHRP' 100;
+}
+.avail__status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Свободно: светлый шафран с нитью-рамкой */
+.avail__day--free .avail__cell {
+  background: color-mix(in srgb, var(--saffron) 24%, var(--porcelain));
+  border-color: var(--saffron);
+  color: color-mix(in srgb, var(--saffron-deep) 60%, var(--ink));
+}
+/* Скидка: насыщенный шафран */
+.avail__day--hot .avail__cell {
+  background: var(--saffron);
+  border-color: var(--saffron-deep);
+  color: color-mix(in srgb, var(--saffron-deep) 30%, var(--ink));
+}
+/* Занято: штриховка, зачёркнутая дата, недоступно */
+.avail__day--booked .avail__cell {
+  background: repeating-linear-gradient(135deg, var(--thread) 0 6px, color-mix(in srgb, var(--thread) 45%, var(--glaze)) 6px 12px);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.avail__day--booked .avail__number {
+  font-weight: 500;
+  text-decoration: line-through;
+}
+
+.avail__day:not(.avail__day--booked) .avail__cell:hover {
+  border-color: var(--ishkor);
+}
+.avail__day:not(.avail__day--booked) .avail__cell:active {
+  transform: scale(0.96);
+}
+.avail__input:focus-visible + .avail__cell {
+  box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 6px var(--color-focus-ring);
+}
+
+/* Выбрано: бирюза с кольцом */
+.avail__day.is-selected .avail__cell {
+  background: var(--ishkor);
+  border-color: var(--ishkor);
+  color: var(--color-on-primary);
+  box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--ishkor);
+}
+
+.avail__note {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: color-mix(in srgb, var(--saffron-deep) 70%, var(--ink));
+}

@@ -67,6 +67,21 @@ git checkout -b phase-00
 
 Создай пустой репозиторий на GitHub, подключи его (`git remote add origin ...`), отправь `main` и `phase-00` и открой pull request `phase-00 → main`. CI запустится сам: сборка, тесты, поиск секретов (gitleaks), уязвимые пакеты, CodeQL, проверка ломающих изменений контракта.
 
+## Фронтенд (`web/`)
+
+Нужен Node.js 22+: `winget install OpenJS.NodeJS.LTS`, затем новое окно PowerShell.
+
+```powershell
+cd "D:\Блогеры\PromoBirzha\web"
+npm ci                 # установка ровно тех версий, что в package-lock.json
+npm run dev            # http://localhost:5173, запросы /api и /health идут в API на :5080
+npm run dev:mocks      # то же, но на заглушках MSW — API запускать не нужно
+npm run check          # линтер + типы + тесты
+npm run build          # продовая сборка в web/dist
+```
+
+Бэкенд поменял контракт → в `web/` выполнить `npm run api:generate` и закоммитить `src/shared/api/schema.d.ts`.
+
 ## Definition of Done фазы 00
 
 | Пункт | Чем подтверждается |
