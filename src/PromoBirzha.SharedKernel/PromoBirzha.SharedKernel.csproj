@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>PromoBirzha.SharedKernel</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Правило: SharedKernel и Domain не ссылаются ни на один NuGet-пакет (проверяется тестом). -->
+
+</Project>

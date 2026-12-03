@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PromoBirzha.SharedKernel/PromoBirzha.SharedKernel.csproj" />
+    <Project Path="src/PromoBirzha.Domain/PromoBirzha.Domain.csproj" />
+    <Project Path="src/PromoBirzha.Application/PromoBirzha.Application.csproj" />
+    <Project Path="src/PromoBirzha.Infrastructure/PromoBirzha.Infrastructure.csproj" />
+    <Project Path="src/PromoBirzha.Api/PromoBirzha.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PromoBirzha.UnitTests/PromoBirzha.UnitTests.csproj" />
+    <Project Path="tests/PromoBirzha.Api.IntegrationTests/PromoBirzha.Api.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

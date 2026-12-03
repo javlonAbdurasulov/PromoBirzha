@@ -1,0 +1,66 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using PromoBirzha.Api.Observability;
+using PromoBirzha.Application;
+using PromoBirzha.Infrastructure;
+using PromoBirzha.Infrastructure.Logging;
+using Serilog;
+
+AspNetCoreActivities.EnsureCreated();
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Логи: конфигурация из appsettings (Console + Seq), маскирование секретов последним энричером.
+// preserveStaticLogger: каждый хост пишет в свой логгер, а не в общий статический Log.Logger
+// (иначе параллельные тестовые хосты перехватывают логи друг друга).
+builder.Services.AddSerilog(
+    (services, logger) => logger
+        .ReadFrom.Configuration(services.GetRequiredService<IConfiguration>())
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .Enrich.With(new SensitiveDataMaskingEnricher()),
+    preserveStaticLogger: true);
+
+// Ошибки: ProblemDetails (RFC 9457) с traceId, по которому запрос ищется в Seq.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    context.ProblemDetails.Extensions["traceId"] =
+        Activity.Current?.TraceId.ToHexString() ?? context.HttpContext.TraceIdentifier;
+});
+
+builder.Services.AddOpenApi();
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+// Явно передаём логгер хоста: по умолчанию middleware пишет в статический Log.Logger,
+// который при preserveStaticLogger: true никуда не ведёт.
+app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
+
+if (!app.Environment.IsProduction())
+{
+    app.MapOpenApi();
+}
+
+// live — процесс жив (без зависимостей), ready — готов принимать трафик (все зависимости отвечают).
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = registration => registration.Tags.Contains(PromoBirzha.Infrastructure.DependencyInjection.ReadyTag),
+});
+
+if (app.Environment.IsEnvironment("Testing"))
+{
+    // Только для интеграционных тестов: проверка, что 500 не раскрывает детали, а traceId есть в логе.
+    app.MapGet("/_test/throw", IResult () => throw new InvalidOperationException("secret-internal-detail"))
+        .ExcludeFromDescription();
+}
+
+app.Run();
+
+public partial class Program
+{
+}
