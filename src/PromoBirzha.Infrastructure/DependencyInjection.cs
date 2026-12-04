@@ -9,10 +9,12 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Auth;
+using PromoBirzha.Application.Profiles;
 using PromoBirzha.Infrastructure.Email;
 using PromoBirzha.Infrastructure.HealthChecks;
 using PromoBirzha.Infrastructure.Identity;
 using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.Infrastructure.Profiles;
 
 namespace PromoBirzha.Infrastructure;
 
@@ -46,6 +48,7 @@ public static class DependencyInjection
 
         services.AddAuthServices();
         services.AddEmail();
+        services.AddProfiles();
 
         return services;
     }
@@ -110,6 +113,20 @@ public static class DependencyInjection
                 };
                 jwt.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.OnTokenValidatedAsync };
             });
+    }
+
+    private static void AddProfiles(this IServiceCollection services)
+    {
+        services.AddOptions<MarketOptions>()
+            .BindConfiguration(MarketOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(options => SharedKernel.Currency.FromCode(options.Currency).IsSuccess, "Market:Currency — неизвестная валюта.")
+            .Validate(options => TimeZoneInfo.TryFindSystemTimeZoneById(options.DefaultTimeZone, out _), "Market:DefaultTimeZone — неизвестный часовой пояс.")
+            .ValidateOnStart();
+
+        services.AddScoped<IBloggerProfileService, BloggerProfileService>();
+        services.AddScoped<ICompanyProfileService, CompanyProfileService>();
+        services.AddScoped<IModerationService, ModerationService>();
     }
 
     private static void AddEmail(this IServiceCollection services)

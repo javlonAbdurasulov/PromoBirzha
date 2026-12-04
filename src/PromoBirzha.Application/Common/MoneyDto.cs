@@ -1,7 +1,7 @@
 using System.Globalization;
 using PromoBirzha.SharedKernel;
 
-namespace PromoBirzha.Api.Contracts;
+namespace PromoBirzha.Application.Common;
 
 /// <summary>
 /// Деньги в контракте API: <c>{"amount":"100000","currency":"UZS"}</c>.

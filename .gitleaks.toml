@@ -19,4 +19,7 @@ regexes = [
   '''brand-new-password-1''',
   '''another-long-password''',
   '''yet-another-password''',
+  # Фронтенд: пароль и токен из письма в тестах web/src (MSW-заглушки, настоящего сервера нет).
+  '''long-enough-password''',
+  '''Q2hlY2tpbmctdGhlLXRva2VuLWZyb20tdGhlLWVtYWls''',
 ]

@@ -20,11 +20,19 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   readonly traceId: string | undefined;
   readonly fieldErrors: Record<string, string[]>;
+  /** Сколько секунд подождать (заголовок Retry-After у 429). */
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(
     kind: ApiErrorKind,
     message: string,
-    details: { status?: number; code?: string; traceId?: string; fieldErrors?: Record<string, string[]> } = {},
+    details: {
+      status?: number;
+      code?: string;
+      traceId?: string;
+      fieldErrors?: Record<string, string[]>;
+      retryAfterSeconds?: number;
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -33,6 +41,7 @@ export class ApiError extends Error {
     this.code = details.code;
     this.traceId = details.traceId;
     this.fieldErrors = details.fieldErrors ?? {};
+    this.retryAfterSeconds = details.retryAfterSeconds;
   }
 }
 
@@ -72,13 +81,20 @@ export async function toApiError(response: Response): Promise<ApiError> {
   }
 
   const problem = isRecord(body) ? body : {};
+  const code = asString(problem['code']);
+  const retryAfter = Number(response.headers.get('Retry-After'));
   const details = {
     status: response.status,
     fieldErrors: readFieldErrors(problem['errors']),
-    ...(asString(problem['code']) !== undefined && { code: asString(problem['code']) as string }),
+    ...(code !== undefined && { code }),
     ...(asString(problem['traceId']) !== undefined && { traceId: asString(problem['traceId']) as string }),
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 && { retryAfterSeconds: retryAfter }),
   };
-  return new ApiError('problem', messageFor(response.status), details);
+
+  // Наши ошибки с кодом (4xx) несут текст для человека. Тексты 5xx не показываем: там могут быть детали сервера.
+  const title = asString(problem['title']);
+  const message = code !== undefined && title && response.status < 500 ? title : messageFor(response.status);
+  return new ApiError('problem', message, details);
 }
 
 export function networkError(): ApiError {

@@ -1,0 +1,66 @@
+using PromoBirzha.Domain.Abstractions;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.Domain.Profiles;
+
+/// <summary>Профиль компании-заказчика. Реквизиты для договора и оплаты появятся вместе с платежами.</summary>
+public sealed class CompanyProfile : Entity
+{
+    public const int NameMaxLength = 120;
+    public const int IndustryMaxLength = 60;
+    public const int WebsiteMaxLength = 200;
+    public const int CityMaxLength = 80;
+    public const int AboutMaxLength = 1000;
+
+    private CompanyProfile()
+    {
+    }
+
+    private CompanyProfile(Guid userId, DateTimeOffset now)
+    {
+        UserId = userId;
+        CreatedAt = now;
+        UpdatedAt = now;
+    }
+
+    public Guid UserId { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string Industry { get; private set; } = string.Empty;
+
+    public string? Website { get; private set; }
+
+    public string? City { get; private set; }
+
+    public string? About { get; private set; }
+
+    /// <summary>Обычный бюджет на одну рекламу — помогает блогерам понять заказчика. Необязателен.</summary>
+    public long? TypicalBudgetMinor { get; private set; }
+
+    public string? TypicalBudgetCurrency { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public uint Version { get; private set; }
+
+    public Money? TypicalBudget => TypicalBudgetMinor is { } amount && TypicalBudgetCurrency is { } code
+        ? Money.Create(amount, Currency.FromCode(code).Value)
+        : null;
+
+    public static CompanyProfile Create(Guid userId, DateTimeOffset now) => new(userId, now);
+
+    public void Update(string name, string industry, string? website, string? city, string? about, Money? typicalBudget, DateTimeOffset now)
+    {
+        Name = name;
+        Industry = industry;
+        Website = website;
+        City = city;
+        About = about;
+        TypicalBudgetMinor = typicalBudget?.MinorUnits;
+        TypicalBudgetCurrency = typicalBudget?.Currency.Code;
+        UpdatedAt = now;
+    }
+}

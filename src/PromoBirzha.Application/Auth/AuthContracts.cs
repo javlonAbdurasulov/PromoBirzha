@@ -23,12 +23,17 @@ public enum AccountRole
     Admin = 4,
 }
 
+/// <summary>
+/// Регистрация. <c>acceptMarketing</c> — отдельное необязательное согласие на рекламные рассылки:
+/// без него аккаунт работает так же.
+/// </summary>
 public sealed record RegisterRequest(
     string Email,
     string Password,
     AccountType AccountType,
     string AcceptedTermsVersion,
-    string AcceptedPrivacyVersion);
+    string AcceptedPrivacyVersion,
+    bool AcceptMarketing = false);
 
 public sealed record LoginRequest(string Email, string Password);
 
@@ -42,6 +47,9 @@ public sealed record TokenRequest(string Token);
 public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+/// <summary>Смена почты: подтверждение паролем, ссылка уходит на новый адрес.</summary>
+public sealed record ChangeEmailRequest(string Password, string NewEmail);
 
 public sealed record PasswordRequest(string Password);
 

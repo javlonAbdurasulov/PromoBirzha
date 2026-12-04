@@ -23,6 +23,255 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.AvailabilityInterval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("To")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "From");
+
+                    b.ToTable("availability_intervals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_availability_order", "\"To\" >= \"From\"");
+                        });
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("AverageViews")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Handle")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("OwnershipCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("OwnershipRejectReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("OwnershipRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("OwnershipReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("OwnershipReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OwnershipStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("StatsPeriodDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StatsPostsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StatsUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StatsVerification")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long>("Subscribers")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnershipStatus");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("Platform", "Handle")
+                        .IsUnique()
+                        .HasDatabaseName("ux_blogger_channels_verified_handle")
+                        .HasFilter("\"OwnershipStatus\" = 'Verified'");
+
+                    b.ToTable("blogger_channels", (string)null);
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("About")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Niche")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("blogger_profiles", (string)null);
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.ChannelPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("KeepDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("PinHours")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelId", "Format")
+                        .IsUnique();
+
+                    b.ToTable("channel_prices", (string)null);
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.CompanyProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("About")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Industry")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("TypicalBudgetCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<long?>("TypicalBudgetMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("company_profiles", (string)null);
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Users.OneTimeToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -33,6 +282,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<string>("Purpose")
                         .IsRequired()
@@ -229,6 +482,51 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("user_consents", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.AvailabilityInterval", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
+                        .WithMany("Availability")
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerChannel", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
+                        .WithMany("Channels")
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerProfile", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithOne()
+                        .HasForeignKey("PromoBirzha.Domain.Profiles.BloggerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.ChannelPrice", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerChannel", null)
+                        .WithMany("Prices")
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.CompanyProfile", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithOne()
+                        .HasForeignKey("PromoBirzha.Domain.Profiles.CompanyProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Users.OneTimeToken", b =>
                 {
                     b.HasOne("PromoBirzha.Domain.Users.User", null)
@@ -263,6 +561,18 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerChannel", b =>
+                {
+                    b.Navigation("Prices");
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerProfile", b =>
+                {
+                    b.Navigation("Availability");
+
+                    b.Navigation("Channels");
                 });
 #pragma warning restore 612, 618
         }

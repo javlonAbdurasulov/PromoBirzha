@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using PromoBirzha.Application.Common;
+using PromoBirzha.Application.Profiles;
+using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.Infrastructure.Profiles;
+
+internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOptions> market, TimeProvider time) : ICompanyProfileService
+{
+    public async Task<Result<CompanyProfileResponse>> GetOwnAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var profile = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        return profile is null
+            ? Result.Failure<CompanyProfileResponse>(ProfileErrors.ProfileNotFound)
+            : Result.Success(profile.ToResponse());
+    }
+
+    public async Task<Result<CompanyProfileResponse>> SaveAsync(Guid userId, SaveCompanyProfileRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var name = ProfileValidation.Text(errors, "name", request.Name, CompanyProfile.NameMaxLength, required: true, minLength: 2);
+        var industry = ProfileValidation.Text(errors, "industry", request.Industry, CompanyProfile.IndustryMaxLength, required: true, minLength: 2);
+        var website = ProfileValidation.Website(errors, "website", request.Website, CompanyProfile.WebsiteMaxLength);
+        var city = ProfileValidation.Text(errors, "city", request.City, CompanyProfile.CityMaxLength, required: false);
+        var about = ProfileValidation.Text(errors, "about", request.About, CompanyProfile.AboutMaxLength, required: false);
+
+        Money? budget = null;
+        if (request.TypicalBudget is not null)
+        {
+            var money = request.TypicalBudget.ToMoney();
+            if (money.IsFailure)
+            {
+                errors.Add("typicalBudget", money.Error.Message);
+            }
+            else if (money.Value.Currency != market.Value.GetCurrency() || money.Value.MinorUnits <= 0)
+            {
+                errors.Add("typicalBudget", $"Укажите сумму больше нуля в {market.Value.Currency}.");
+            }
+            else
+            {
+                budget = money.Value;
+            }
+        }
+
+        if (errors.HasErrors)
+        {
+            return Result.Failure<CompanyProfileResponse>(errors.ToError());
+        }
+
+        var now = time.GetUtcNow();
+        var profile = await db.CompanyProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        if (profile is null)
+        {
+            profile = CompanyProfile.Create(userId, now);
+            db.CompanyProfiles.Add(profile);
+        }
+        else if (request.Version is { } version)
+        {
+            db.Entry(profile).Property(p => p.Version).OriginalValue = version;
+        }
+
+        profile.Update(name!, industry!, website, city, about, budget, now);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<CompanyProfileResponse>(ProfileErrors.VersionConflict);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return Result.Failure<CompanyProfileResponse>(ProfileErrors.VersionConflict);
+        }
+
+        return Result.Success(profile.ToResponse());
+    }
+}

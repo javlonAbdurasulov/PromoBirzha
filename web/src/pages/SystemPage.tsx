@@ -1,5 +1,6 @@
 import { Copy, FileText, RotateCcw, Send, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AccountMenu } from '@/app/AppShell';
 import { AvailabilityPicker, BloggerRow } from '@/entities';
 import { fetchReadiness, type HealthStatus } from '@/shared/api/health';
 import { ApiError } from '@/shared/api/problem';
@@ -104,7 +105,7 @@ export function SystemPage() {
     <div className="shell">
       <header className="topbar">
         <span className="brand">ПромоБиржа</span>
-        <span className="topbar__note">Витрина дизайн-системы</span>
+        <AccountMenu />
       </header>
 
       <main>

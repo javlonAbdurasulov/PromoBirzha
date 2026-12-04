@@ -2,6 +2,8 @@ import './ui.css';
 
 export { Button, type ButtonProps } from './Button';
 export { Card, type CardProps } from './Card';
+export { Checkbox, type CheckboxProps } from './Checkbox';
+export { FormAlert, type FormAlertProps } from './FormAlert';
 export { Modal, type ModalProps } from './Modal';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Skeleton } from './Skeleton';

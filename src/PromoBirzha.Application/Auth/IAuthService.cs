@@ -25,6 +25,10 @@ public interface IAuthService
 
     Task<Result> ChangePasswordAsync(Guid userId, Guid sessionId, ChangePasswordRequest request, CancellationToken cancellationToken);
 
+    Task<Result> ChangeEmailAsync(Guid userId, ChangeEmailRequest request, CancellationToken cancellationToken);
+
+    Task<Result> ConfirmEmailChangeAsync(TokenRequest request, CancellationToken cancellationToken);
+
     Task<Result<MeResponse>> GetMeAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SessionResponse>> GetSessionsAsync(Guid userId, Guid currentSessionId, CancellationToken cancellationToken);

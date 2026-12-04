@@ -113,6 +113,15 @@ public sealed class User : Entity
         RegisterSuccessfulLogin();
     }
 
+    /// <summary>Новая почта подтверждена ссылкой из письма на неё же. Старые коды входа больше не действуют.</summary>
+    public void ChangeEmail(string normalizedEmail, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedEmail);
+        Email = normalizedEmail;
+        EmailConfirmedAt = now;
+        SecurityStamp = Guid.NewGuid();
+    }
+
     /// <summary>Тот же пароль, но хэш пересчитан более стойкими параметрами.</summary>
     public void RehashPassword(string passwordHash)
     {

@@ -6,6 +6,9 @@ public enum OneTimeTokenPurpose
 {
     EmailConfirmation = 1,
     PasswordReset = 2,
+
+    /// <summary>Смена почты: ссылка уходит на новый адрес, сам адрес лежит в <see cref="OneTimeToken.NewEmail"/>.</summary>
+    EmailChange = 3,
 }
 
 /// <summary>Одноразовая ссылка из письма. Хранится только хэш, срок короткий.</summary>
@@ -36,10 +39,21 @@ public sealed class OneTimeToken : Entity
 
     public DateTimeOffset? UsedAt { get; private set; }
 
+    /// <summary>Новый адрес для <see cref="OneTimeTokenPurpose.EmailChange"/>, для остальных — пусто.</summary>
+    public string? NewEmail { get; private set; }
+
     public static OneTimeToken Issue(Guid userId, OneTimeTokenPurpose purpose, string tokenHash, DateTimeOffset now, TimeSpan lifetime)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
         return new OneTimeToken(userId, purpose, tokenHash, now, now + lifetime);
+    }
+
+    public static OneTimeToken IssueEmailChange(Guid userId, string newEmail, string tokenHash, DateTimeOffset now, TimeSpan lifetime)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(newEmail);
+        var token = Issue(userId, OneTimeTokenPurpose.EmailChange, tokenHash, now, lifetime);
+        token.NewEmail = newEmail;
+        return token;
     }
 
     public bool CanBeUsed(DateTimeOffset now) => UsedAt is null && ExpiresAt > now;

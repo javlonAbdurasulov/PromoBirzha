@@ -448,3 +448,60 @@ select.field__control {
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
+
+/* ───────── Чекбокс ───────── */
+.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: start;
+}
+.check__box {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.check__box[aria-invalid='true'] {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+.check__label {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.check__error {
+  grid-column: 2;
+  margin-top: var(--space-1);
+}
+
+/* ───────── Сообщение над формой ───────── */
+.form-alert {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.form-alert svg {
+  flex: none;
+  margin-top: 1px;
+}
+.form-alert--error {
+  background: var(--anor-wash);
+  color: var(--color-danger);
+}
+.form-alert--success {
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+}
+.form-alert__text {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text);
+}

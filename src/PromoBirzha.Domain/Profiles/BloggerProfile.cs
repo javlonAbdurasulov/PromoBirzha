@@ -1,0 +1,269 @@
+using PromoBirzha.Domain.Abstractions;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.Domain.Profiles;
+
+/// <summary>
+/// Профиль блогера — витрина и прайс-лист. Агрегат: площадки, цены и календарь меняются только через него,
+/// поэтому правила (не больше N площадок, форматы площадки, даты без пересечений) проверяются в одном месте.
+/// </summary>
+public sealed class BloggerProfile : Entity
+{
+    public const int MaxChannels = 10;
+    public const int MaxIntervals = 200;
+    public const int AvailabilityHorizonDays = 365;
+    public const int DisplayNameMaxLength = 80;
+    public const int NicheMaxLength = 60;
+    public const int CityMaxLength = 80;
+    public const int AboutMaxLength = 1000;
+
+    private readonly List<BloggerChannel> _channels = [];
+    private readonly List<AvailabilityInterval> _availability = [];
+
+    private BloggerProfile()
+    {
+    }
+
+    private BloggerProfile(Guid userId, DateTimeOffset now)
+    {
+        UserId = userId;
+        CreatedAt = now;
+        UpdatedAt = now;
+    }
+
+    public Guid UserId { get; private set; }
+
+    public string DisplayName { get; private set; } = string.Empty;
+
+    public string Niche { get; private set; } = string.Empty;
+
+    public string? City { get; private set; }
+
+    public string? About { get; private set; }
+
+    /// <summary>Часовой пояс IANA, например <c>Asia/Tashkent</c>. От него считается «сегодня» для календаря.</summary>
+    public string TimeZone { get; private set; } = "Asia/Tashkent";
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Версия строки для оптимистической блокировки (в PostgreSQL — системный столбец xmin).</summary>
+    public uint Version { get; private set; }
+
+    public IReadOnlyList<BloggerChannel> Channels => _channels;
+
+    public IReadOnlyList<AvailabilityInterval> Availability => _availability;
+
+    /// <summary>Хотя бы один аккаунт подтверждён модератором. Без этого профиль не поднимается в каталоге.</summary>
+    public bool HasVerifiedChannel => _channels.Exists(c => c.IsOwnershipVerified);
+
+    public static BloggerProfile Create(Guid userId, DateTimeOffset now) => new(userId, now);
+
+    public void UpdateDetails(string displayName, string niche, string? city, string? about, string timeZone, DateTimeOffset now)
+    {
+        DisplayName = displayName;
+        Niche = niche;
+        City = city;
+        About = about;
+        TimeZone = timeZone;
+        Touch(now);
+    }
+
+    public Result<BloggerChannel> AddChannel(Platform platform, string handle, ChannelStats stats, string ownershipCode, DateTimeOffset now)
+    {
+        if (_channels.Count >= MaxChannels)
+        {
+            return Result.Failure<BloggerChannel>(ProfileErrors.TooManyChannels);
+        }
+
+        if (_channels.Exists(c => c.Platform == platform && c.Handle == handle))
+        {
+            return Result.Failure<BloggerChannel>(ProfileErrors.DuplicateChannel);
+        }
+
+        var channel = new BloggerChannel(Id, platform, handle, stats, ownershipCode, now);
+        _channels.Add(channel);
+        Touch(now);
+        return Result.Success(channel);
+    }
+
+    public Result UpdateChannel(Guid channelId, string handle, ChannelStats stats, string newOwnershipCode, DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        if (_channels.Exists(c => c.Id != channelId && c.Platform == channel.Platform && c.Handle == handle))
+        {
+            return Result.Failure(ProfileErrors.DuplicateChannel);
+        }
+
+        channel.Update(handle, stats, newOwnershipCode, now);
+        Touch(now);
+        return Result.Success();
+    }
+
+    public Result RemoveChannel(Guid channelId, DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        _channels.Remove(channel);
+        Touch(now);
+        return Result.Success();
+    }
+
+    public Result RequestOwnershipCheck(Guid channelId, DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        var result = channel.RequestOwnershipCheck(now);
+        if (result.IsSuccess)
+        {
+            Touch(now);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Прайс площадки целиком. Формат должен быть у площадки, реклама на площадке разрешена на рынке,
+    /// валюта — валюта рынка, один формат — одна цена.
+    /// </summary>
+    public Result ReplacePrices(
+        Guid channelId,
+        IReadOnlyList<PriceDraft> drafts,
+        Currency marketCurrency,
+        Func<Platform, bool> adsAllowed,
+        DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        if (drafts.Count > 0 && !adsAllowed(channel.Platform))
+        {
+            return Result.Failure(ProfileErrors.PlatformBlocked(channel.Platform));
+        }
+
+        if (drafts.Select(d => d.Format).Distinct().Count() != drafts.Count)
+        {
+            return Result.Failure(ProfileErrors.DuplicateFormat);
+        }
+
+        var prices = new List<ChannelPrice>(drafts.Count);
+        foreach (var draft in drafts)
+        {
+            if (!PlatformRules.Supports(channel.Platform, draft.Format))
+            {
+                return Result.Failure(ProfileErrors.FormatNotSupported(channel.Platform, draft.Format));
+            }
+
+            if (draft.Price.Currency != marketCurrency)
+            {
+                return Result.Failure(ProfileErrors.WrongCurrency(marketCurrency.Code));
+            }
+
+            var price = ChannelPrice.Create(channel.Id, draft.Format, draft.Price, draft.PinHours, draft.KeepDays, draft.Note);
+            if (price.IsFailure)
+            {
+                return Result.Failure(price.Error);
+            }
+
+            prices.Add(price.Value);
+        }
+
+        channel.ReplacePrices(prices);
+        Touch(now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Свободные даты с сегодняшнего дня заменяются целиком. Прошедшие периоды остаются как история.
+    /// Пересечения — ошибка (поиск по свободным слотам на них ломается), соседние периоды склеиваются.
+    /// </summary>
+    public Result ReplaceAvailability(IReadOnlyList<DateRange> ranges, DateOnly today, DateTimeOffset now)
+    {
+        var normalized = NormalizeRanges(ranges, today);
+        if (normalized.IsFailure)
+        {
+            return normalized;
+        }
+
+        _availability.RemoveAll(a => a.To >= today);
+        _availability.AddRange(normalized.Value.Select(r => new AvailabilityInterval(Id, r.From, r.To)));
+        Touch(now);
+        return Result.Success();
+    }
+
+    public static Result<IReadOnlyList<DateRange>> NormalizeRanges(IReadOnlyList<DateRange> ranges, DateOnly today)
+    {
+        if (ranges.Count > MaxIntervals)
+        {
+            return Result.Failure<IReadOnlyList<DateRange>>(ProfileErrors.TooManyIntervals(MaxIntervals));
+        }
+
+        var horizon = today.AddDays(AvailabilityHorizonDays);
+        foreach (var range in ranges)
+        {
+            if (range.To < range.From)
+            {
+                return Result.Failure<IReadOnlyList<DateRange>>(ProfileErrors.IntervalReversed);
+            }
+
+            if (range.From < today)
+            {
+                return Result.Failure<IReadOnlyList<DateRange>>(ProfileErrors.IntervalInPast);
+            }
+
+            if (range.To > horizon)
+            {
+                return Result.Failure<IReadOnlyList<DateRange>>(ProfileErrors.IntervalTooFar(AvailabilityHorizonDays));
+            }
+        }
+
+        var sorted = ranges.OrderBy(r => r.From).ToList();
+        var merged = new List<DateRange>(sorted.Count);
+        foreach (var range in sorted)
+        {
+            if (merged.Count > 0)
+            {
+                var last = merged[^1];
+                if (range.From <= last.To)
+                {
+                    return Result.Failure<IReadOnlyList<DateRange>>(ProfileErrors.IntervalsOverlap);
+                }
+
+                if (range.From == last.To.AddDays(1))
+                {
+                    merged[^1] = last with { To = range.To };
+                    continue;
+                }
+            }
+
+            merged.Add(range);
+        }
+
+        return Result.Success<IReadOnlyList<DateRange>>(merged);
+    }
+
+    public BloggerChannel? FindChannel(Guid channelId) => _channels.Find(c => c.Id == channelId);
+
+    private void Touch(DateTimeOffset now) => UpdatedAt = now;
+}
+
+public readonly record struct DateRange(DateOnly From, DateOnly To);
+
+public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note);

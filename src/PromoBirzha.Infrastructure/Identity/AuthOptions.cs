@@ -46,6 +46,9 @@ public sealed class AuthOptions
     [Range(typeof(TimeSpan), "00:05:00", "02:00:00")]
     public TimeSpan PasswordResetLifetime { get; set; } = TimeSpan.FromMinutes(30);
 
+    [Range(typeof(TimeSpan), "00:10:00", "2.00:00:00")]
+    public TimeSpan EmailChangeLifetime { get; set; } = TimeSpan.FromHours(2);
+
     [Range(typeof(TimeSpan), "00:01:00", "00:15:00")]
     public TimeSpan LoginChallengeLifetime { get; set; } = TimeSpan.FromMinutes(5);
 

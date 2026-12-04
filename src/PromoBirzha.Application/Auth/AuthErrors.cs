@@ -45,6 +45,9 @@ public static class AuthErrors
     public static readonly Error TwoFactorRequiredForRole =
         Error.Forbidden("auth.2fa_required_for_role", "Администраторам и модераторам нельзя отключать двухфакторную защиту.");
 
+    public static readonly Error EmailTaken =
+        Error.Conflict("auth.email_taken", "Эта почта уже занята другим аккаунтом.");
+
     public static Error LockedOut(TimeSpan retryAfter) =>
         Error.TooManyRequests("auth.locked_out", "Слишком много неудачных попыток. Вход временно закрыт.", retryAfter);
 }

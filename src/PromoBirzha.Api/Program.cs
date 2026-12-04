@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Observability;
+using PromoBirzha.Api.Profiles;
 using PromoBirzha.Api.Security;
 using PromoBirzha.Application;
 using PromoBirzha.Infrastructure;
@@ -69,6 +70,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 
 app.MapAuthEndpoints();
+app.MapProfileEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {
