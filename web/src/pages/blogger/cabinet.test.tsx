@@ -1,0 +1,165 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { mockSignedIn } from '@/mocks/auth';
+import { mockOwnProfile } from '@/mocks/profiles';
+import { server } from '@/mocks/server';
+import { addDays, todayIn } from '@/features/profile/calendar';
+import { startSession } from '@/shared/auth';
+import { parseDateOnly } from '@/shared/lib/date';
+import { renderApp } from '@/test/renderApp';
+
+const BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
+
+async function openCabinet() {
+  mockSignedIn('blogger@example.com');
+  await startSession();
+  return renderApp('/blogger');
+}
+
+async function addTelegram(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
+  const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
+  await user.type(within(dialog).getByLabelText('Аккаунт'), 'https://t.me/Aziz_Tech');
+  await user.type(within(dialog).getByLabelText('Подписчики'), '15000');
+  await user.type(within(dialog).getByLabelText('Просмотры'), '4200');
+  await user.type(within(dialog).getByLabelText('По скольким публикациям'), '20');
+  await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+}
+
+describe('кабинет блогера', () => {
+  it('без профиля — анкета; после создания появляются площадки и даты', async () => {
+    const user = userEvent.setup();
+    await openCabinet();
+
+    await screen.findByRole('heading', { name: 'Профиль блогера' });
+    expect(screen.queryByRole('heading', { name: 'Площадки и цены' })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Имя или название блога'), 'Азиз Рахимов');
+    await user.type(screen.getByLabelText('Тематика'), 'IT и гаджеты');
+    await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
+
+    expect(await screen.findByRole('heading', { name: 'Площадки и цены' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Свободные даты' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Как видят заказчики' })).toBeInTheDocument();
+  });
+
+  it('площадка: имя из ссылки, охват «со слов блогера», код → на проверку', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+
+    await addTelegram(user);
+
+    const row = (await screen.findByRole('link', { name: /@aziz_tech/ })).closest('li') as HTMLElement;
+    expect(within(row).getByText('≈ 4,2 тыс. просмотров')).toBeInTheDocument();
+    expect(within(row).getByText('со слов блогера')).toBeInTheDocument();
+    expect(within(row).getByText('в среднем на публикацию за 30 дней, по 20 публикациям')).toBeInTheDocument();
+    expect(within(row).getByText(/^PB-/)).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Код в описании — проверить' }));
+    expect(await within(row).findByText(/Ждёт проверки модератора/)).toBeInTheDocument();
+  });
+
+  it('цены уходят в минимальных единицах, только по форматам площадки', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/prices')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await addTelegram(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
+    expect(screen.queryByRole('checkbox', { name: /Сторис/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /Пост/ }));
+    await user.type(screen.getByLabelText('Цена, сум'), '1200000');
+    expect(screen.getByLabelText('Цена, сум')).toHaveValue('1 200 000');
+    await user.type(screen.getByLabelText('Закреп, часов'), '24');
+    await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
+
+    expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
+    expect(sent).toEqual({
+      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null }],
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('календарь: отмеченный день сохраняется периодом с версией профиля', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.url.endsWith('/api/blogger/availability')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+
+    const tomorrow = addDays(todayIn('Asia/Tashkent'), 1);
+    const label = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' }).format(parseDateOnly(tomorrow));
+    const day = screen.getByRole('button', { name: label });
+    expect(day).toHaveAttribute('aria-pressed', 'false');
+    await user.click(day);
+    expect(day).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
+    expect(await screen.findByText('Свободные даты сохранены.')).toBeInTheDocument();
+    expect(sent).toEqual({ ranges: [{ from: tomorrow, to: tomorrow }], version: 4 });
+    server.events.removeAllListeners();
+  });
+
+  it('правка из другой вкладки: 409 и кнопка загрузить свежую версию', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+    mockOwnProfile(BLOGGER_ID, { version: 9 });
+
+    await user.click(screen.getAllByRole('button', { name: /,/ }).find((b) => !(b as HTMLButtonElement).disabled) as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
+
+    expect(await screen.findByText('Профиль изменился в другой вкладке.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Загрузить свежую версию' })).toBeInTheDocument();
+  });
+
+  it('удаление площадки — после подтверждения', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await addTelegram(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Удалить Telegram @aziz_tech' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Удалить площадку?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+
+    expect(await screen.findByText('Пока нет ни одной площадки')).toBeInTheDocument();
+  });
+
+  it('ошибка сервера при добавлении площадки — у поля', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/blogger/channels', () =>
+        HttpResponse.json(
+          { status: 400, title: 'Проверьте поля формы.', code: 'validation.failed', errors: { handle: ['Этот аккаунт уже добавлен.'] } },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
+    await user.type(within(dialog).getByLabelText('Аккаунт'), 'aziz');
+    await user.type(within(dialog).getByLabelText('Подписчики'), '100');
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+
+    await waitFor(() => expect(within(dialog).getByLabelText('Аккаунт')).toHaveAccessibleDescription(/Этот аккаунт уже добавлен/));
+  });
+});

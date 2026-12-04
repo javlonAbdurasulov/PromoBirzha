@@ -6,6 +6,7 @@ import { getAccessToken, getSessionVersion } from './session';
 const ANONYMOUS_PATHS = new Set([
   '/api/auth/register',
   '/api/auth/confirm-email',
+  '/api/auth/confirm-email-change',
   '/api/auth/resend-confirmation',
   '/api/auth/login',
   '/api/auth/login/2fa',

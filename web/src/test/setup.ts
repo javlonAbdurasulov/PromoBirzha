@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { resetAuthMocks } from '@/mocks/auth';
+import { resetProfileMocks } from '@/mocks/profiles';
 import { server } from '@/mocks/server';
 import { queryClient } from '@/shared/api/queryClient';
 import { resetLifecycleForTests } from '@/shared/auth/lifecycle';
@@ -12,6 +13,7 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   resetAuthMocks();
+  resetProfileMocks();
   resetSessionForTests();
   resetLifecycleForTests();
   queryClient.clear();

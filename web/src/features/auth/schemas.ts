@@ -83,3 +83,8 @@ export const disableTwoFactorSchema = z.object({
   password: requiredPassword,
   code: z.string().trim().min(6, { error: 'Введите код из приложения или код восстановления.' }),
 });
+
+export const changeEmailSchema = z.object({
+  newEmail: emailSchema,
+  password: z.string().min(1, { error: 'Введите текущий пароль.' }),
+});

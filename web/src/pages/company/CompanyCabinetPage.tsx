@@ -1,0 +1,144 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { applyServerErrors } from '@/features/auth/serverErrors';
+import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
+import { profileApi, profileKeys } from '@/features/profile/profileApi';
+import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
+import { ApiError } from '@/shared/api/problem';
+import type { CompanyProfile } from '@/shared/api/types';
+import { Button, Card, ErrorState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
+import '../blogger/cabinet.css';
+
+const schema = z.object({
+  name: z.string().trim().min(2, { error: 'От 2 до 120 символов.' }).max(120, { error: 'От 2 до 120 символов.' }),
+  industry: z.string().trim().min(2, { error: 'Например: кафе и рестораны, онлайн-школа.' }).max(60, { error: 'Не длиннее 60 символов.' }),
+  website: z.string().trim().max(200, { error: 'Не длиннее 200 символов.' }),
+  city: z.string().trim().max(80, { error: 'Не длиннее 80 символов.' }),
+  about: z.string().trim().max(1000, { error: 'Не длиннее 1000 символов.' }),
+  typicalBudget: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || sumsToMinor(value) !== null, { error: 'Целое число сумов больше нуля.' }),
+});
+
+type Form = z.infer<typeof schema>;
+
+const FIELDS = ['name', 'industry', 'website', 'city', 'about', 'typicalBudget'] as const;
+const CURRENCY = 'UZS';
+
+const toForm = (profile: CompanyProfile | null): Form => ({
+  name: profile?.name ?? '',
+  industry: profile?.industry ?? '',
+  website: profile?.website ?? '',
+  city: profile?.city ?? '',
+  about: profile?.about ?? '',
+  typicalBudget: profile?.typicalBudget ? groupDigits(minorToSums(profile.typicalBudget.amount)) : '',
+});
+
+/** Кабинет компании: карточка, которую блогер видит в предложении сделки. */
+export function CompanyCabinetPage() {
+  const profile = useQuery({ queryKey: profileKeys.company, queryFn: profileApi.ownCompany });
+
+  return (
+    <div className="page cabinet">
+      <div>
+        <h1 className="page__title">{profile.data?.name ?? 'Профиль компании'}</h1>
+        <p className="page__lead">Блогер увидит эту карточку, когда вы предложите ему сделку. Чем понятнее, тем охотнее соглашаются.</p>
+      </div>
+      {profile.isPending && <Skeleton height={320} />}
+      {profile.isError && (
+        <ErrorState
+          error={profile.error instanceof ApiError ? profile.error : new ApiError('unexpected', 'Не удалось загрузить профиль.')}
+          onRetry={() => void profile.refetch()}
+        />
+      )}
+      {profile.isSuccess && <CompanyForm profile={profile.data} />}
+      <TwoFactorNudge />
+    </div>
+  );
+}
+
+function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [formError, setFormError] = useState<{ text: string; conflict: boolean } | null>(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    reset,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<Form>({
+    resolver: zodResolver(schema),
+    values: toForm(profile),
+    resetOptions: { keepDirtyValues: true },
+  });
+
+  const onSubmit = handleSubmit(async (form) => {
+    setFormError(null);
+    const budget = form.typicalBudget === '' ? null : sumsToMinor(form.typicalBudget);
+    try {
+      const saved = await profileApi.saveCompany({
+        name: form.name,
+        industry: form.industry,
+        website: form.website || null,
+        city: form.city || null,
+        about: form.about || null,
+        typicalBudget: budget ? { amount: budget, currency: CURRENCY } : null,
+        version: profile?.version ?? null,
+      });
+      queryClient.setQueryData(profileKeys.company, saved);
+      reset(toForm(saved));
+      toast.show(profile ? 'Профиль сохранён.' : 'Профиль создан.', 'success');
+    } catch (error) {
+      const conflict = error instanceof ApiError && error.status === 409;
+      setFormError({ text: conflict ? '' : applyServerErrors(error, setError, FIELDS) ?? '', conflict });
+    }
+  });
+
+  const budgetField = register('typicalBudget');
+
+  return (
+    <Card className="cabinet__section" aria-labelledby="company-title">
+      <h2 id="company-title">О компании</h2>
+      {formError?.conflict && (
+        <FormAlert>
+          <strong>Профиль изменили в другой вкладке.</strong>
+          <span>Загрузите свежую версию — ваши правки в полях останутся.</span>
+          <Button variant="secondary" onClick={() => void queryClient.invalidateQueries({ queryKey: profileKeys.company })}>
+            Загрузить свежую версию
+          </Button>
+        </FormAlert>
+      )}
+      {formError && !formError.conflict && formError.text && <FormAlert>{formError.text}</FormAlert>}
+      <form className="cabinet__form" onSubmit={onSubmit} noValidate>
+        <div className="cabinet__grid">
+          <TextField label="Название" autoComplete="organization" error={errors.name?.message} {...register('name')} />
+          <TextField label="Сфера" hint="Чем занимаетесь, в двух-трёх словах" error={errors.industry?.message} {...register('industry')} />
+          <TextField label="Сайт или соцсеть" hint="Необязательно" inputMode="url" error={errors.website?.message} {...register('website')} />
+          <TextField label="Город" hint="Необязательно" error={errors.city?.message} {...register('city')} />
+        </div>
+        <TextArea label="Коротко о компании" hint="Необязательно, до 1000 символов" rows={4} error={errors.about?.message} {...register('about')} />
+        <TextField
+          label="Обычный бюджет на одну интеграцию, сум"
+          hint="Необязательно. Блогерам проще откликнуться, когда понятен порядок суммы"
+          inputMode="numeric"
+          error={errors.typicalBudget?.message}
+          {...budgetField}
+          onChange={(event) => {
+            setValue('typicalBudget', groupDigits(event.target.value), { shouldDirty: true, shouldValidate: Boolean(errors.typicalBudget) });
+          }}
+        />
+        <div className="cabinet__actions">
+          <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={profile !== null && !isDirty}>
+            {profile ? 'Сохранить' : 'Создать профиль'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}

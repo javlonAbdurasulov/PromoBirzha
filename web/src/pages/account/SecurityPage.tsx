@@ -1,4 +1,5 @@
 import { useSession } from '@/shared/auth';
+import { EmailSection } from './EmailSection';
 import { PasswordSection } from './PasswordSection';
 import { SessionsSection } from './SessionsSection';
 import { TwoFactorSection } from './TwoFactorSection';
@@ -17,6 +18,7 @@ export function SecurityPage() {
       </div>
       <TwoFactorSection user={session.user} />
       <SessionsSection />
+      <EmailSection email={session.user.email} />
       <PasswordSection />
     </div>
   );
