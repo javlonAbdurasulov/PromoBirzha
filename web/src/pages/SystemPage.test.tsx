@@ -1,15 +1,18 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router';
 import { server } from '@/mocks/server';
 import { ToastProvider } from '@/shared/ui';
 import { SystemPage } from './SystemPage';
 
 const renderPage = () =>
   render(
-    <ToastProvider>
-      <SystemPage />
-    </ToastProvider>,
+    <MemoryRouter>
+      <ToastProvider>
+        <SystemPage />
+      </ToastProvider>
+    </MemoryRouter>,
   );
 
 const apiSection = () => within(screen.getByRole('region', { name: 'Подключение к API' }));

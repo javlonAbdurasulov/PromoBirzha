@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { startSession } from '@/shared/auth';
 import { env } from '@/shared/config/env';
 import '@fontsource-variable/geologica/full.css';
 import '@fontsource-variable/golos-text';
@@ -21,6 +22,8 @@ if (!container) {
 }
 
 void enableMocks().then(() => {
+  // Восстанавливаем вход по refresh-cookie параллельно с первой отрисовкой: пока идёт проверка, экраны показывают загрузку.
+  void startSession();
   createRoot(container).render(
     <StrictMode>
       <App />

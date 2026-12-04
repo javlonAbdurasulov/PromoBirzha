@@ -1,12 +1,12 @@
 import { ChevronDown, CircleAlert } from 'lucide-react';
-import { useId, type SelectHTMLAttributes } from 'react';
+import { useId, type ComponentPropsWithRef } from 'react';
 
 export interface SelectOption {
   value: string;
   label: string;
 }
 
-export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
+export interface SelectProps extends Omit<ComponentPropsWithRef<'select'>, 'id'> {
   label: string;
   options: SelectOption[];
   placeholder?: string;

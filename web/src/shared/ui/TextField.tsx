@@ -1,7 +1,7 @@
 import { CircleAlert } from 'lucide-react';
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type ComponentPropsWithRef } from 'react';
 
-export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+export interface TextFieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
   label: string;
   hint?: string;
   /** Ошибка поля: что не так и как исправить. Например, из ProblemDetails.errors с сервера. */
