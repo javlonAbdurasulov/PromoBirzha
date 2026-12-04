@@ -53,6 +53,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Рынок: валюта, площадки, разрешена ли на них реклама, какие форматы есть. */
+        get: operations["GetMarket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bloggers/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Профиль блогера для заказчика: площадки, охваты с уровнем проверки, цены, свободные даты на 90 дней. */
+        get: operations["GetBloggerProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -204,6 +238,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/confirm-email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подтверждение новой почты по ссылке из письма. Все сессии завершаются. */
+        post: operations["ConfirmEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/change-password": {
         parameters: {
             query?: never;
@@ -215,6 +266,23 @@ export interface paths {
         put?: never;
         /** Смена пароля с подтверждением текущим. Остальные устройства выходят. */
         post: operations["ChangePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Смена почты с подтверждением паролем. Ссылка уходит на новый адрес, почта меняется после перехода по ней. */
+        post: operations["ChangeEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,6 +391,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blogger/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOwnBloggerProfile"];
+        /** Создать или обновить анкету. С version — проверка, что профиль не меняли в другой вкладке. */
+        put: operations["SaveBloggerProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Добавить площадку. Выдаётся код для описания аккаунта — по нему модератор подтвердит владение. */
+        post: operations["AddChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Обновить аккаунт и охваты. Новые цифры снова «со слов блогера»; новое имя аккаунта — новая проверка. */
+        put: operations["UpdateChannel"];
+        post?: never;
+        delete: operations["RemoveChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels/{channelId}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Прайс площадки целиком: формат, цена в сумах (минимальные единицы строкой), закреп и срок до удаления. */
+        put: operations["ReplaceChannelPrices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels/{channelId}/ownership-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Код размещён в описании аккаунта — отправить на проверку модератору. */
+        post: operations["RequestOwnershipCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Свободные даты с сегодняшнего дня целиком. Периоды без пересечений, соседние склеиваются. */
+        put: operations["ReplaceAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/company/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOwnCompanyProfile"];
+        put: operations["SaveCompanyProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Аккаунты, ждущие проверки кода в описании, — сначала самые старые заявки. */
+        get: operations["GetPendingOwnership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/ownership/{channelId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/ownership/{channelId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RejectOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -331,15 +566,52 @@ export interface components {
         AccountRole: "blogger" | "company" | "moderator" | "admin";
         /** @enum {unknown} */
         AccountType: "blogger" | "company";
+        /** @enum {unknown} */
+        AdFormatCode: "post" | "story" | "video";
         AuthSessionResponse: {
             accessToken: string;
             /** Format: int32 */
             accessTokenExpiresIn: number | string;
             user: components["schemas"]["MeResponse"];
         };
+        ChangeEmailRequest: {
+            password: string;
+            newEmail: string;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        ChannelStatsResponse: {
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            /** Format: int32 */
+            statsPostsCount: null | number | string;
+            /** Format: date-time */
+            statsUpdatedAt: string;
+            statsLevel: components["schemas"]["StatsLevel"];
+        };
+        CompanyProfileResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            industry: string;
+            website: null | string;
+            city: null | string;
+            about: null | string;
+            typicalBudget: null | components["schemas"]["MoneyDto"];
+            /** Format: uint32 */
+            version: number | string;
+        };
+        DateRangeDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
         };
         DisableTwoFactorRequest: {
             password: string;
@@ -365,6 +637,11 @@ export interface components {
             challengeToken: string;
             code: string;
         };
+        MarketResponse: {
+            code: string;
+            currency: string;
+            platforms: components["schemas"]["PlatformResponse"][];
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -373,8 +650,85 @@ export interface components {
             emailConfirmed: boolean;
             twoFactorEnabled: boolean;
         };
+        MoneyDto: {
+            amount: string;
+            currency: string;
+        };
+        OwnBloggerProfileResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            niche: string;
+            city: null | string;
+            about: null | string;
+            timeZone: string;
+            hasVerifiedChannel: boolean;
+            channels: components["schemas"]["OwnChannelResponse"][];
+            availability: components["schemas"]["DateRangeDto"][];
+            /** Format: uint32 */
+            version: number | string;
+        };
+        OwnChannelResponse: {
+            /** Format: uuid */
+            id: string;
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            url: string;
+            stats: components["schemas"]["ChannelStatsResponse"];
+            ownership: components["schemas"]["OwnershipResponse"];
+            adsAllowed: boolean;
+            prices: components["schemas"]["PriceResponse"][];
+        };
+        OwnershipResponse: {
+            status: components["schemas"]["OwnershipState"];
+            code: string;
+            /** Format: date-time */
+            requestedAt: null | string;
+            rejectReason: null | string;
+        };
+        /** @enum {unknown} */
+        OwnershipState: "unverified" | "pending" | "verified" | "rejected";
         PasswordRequest: {
             password: string;
+        };
+        PendingOwnershipResponse: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            profileId: string;
+            displayName: string;
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            url: string;
+            code: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        /** @enum {unknown} */
+        PlatformCode: "instagram" | "tikTok" | "youTube" | "telegram";
+        PlatformResponse: {
+            code: components["schemas"]["PlatformCode"];
+            name: string;
+            adsAllowed: boolean;
+            formats: components["schemas"]["AdFormatCode"][];
+        };
+        PriceItemRequest: {
+            format: components["schemas"]["AdFormatCode"];
+            price: components["schemas"]["MoneyDto"];
+            /** Format: int32 */
+            pinHours: null | number | string;
+            /** Format: int32 */
+            keepDays: null | number | string;
+            note: null | string;
+        };
+        PriceResponse: {
+            format: components["schemas"]["AdFormatCode"];
+            price: components["schemas"]["MoneyDto"];
+            /** Format: int32 */
+            pinHours: null | number | string;
+            /** Format: int32 */
+            keepDays: null | number | string;
+            note: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -384,16 +738,79 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        PublicBloggerProfileResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            niche: string;
+            city: null | string;
+            about: null | string;
+            hasVerifiedChannel: boolean;
+            channels: components["schemas"]["PublicChannelResponse"][];
+            availability: components["schemas"]["DateRangeDto"][];
+        };
+        PublicChannelResponse: {
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            url: string;
+            stats: components["schemas"]["ChannelStatsResponse"];
+            ownershipVerified: boolean;
+            prices: components["schemas"]["PriceResponse"][];
+        };
         RegisterRequest: {
             email: string;
             password: string;
             accountType: components["schemas"]["AccountType"];
             acceptedTermsVersion: string;
             acceptedPrivacyVersion: string;
+            /** @default false */
+            acceptMarketing: boolean;
+        };
+        RejectOwnershipRequest: {
+            reason: string;
+        };
+        ReplaceAvailabilityRequest: {
+            ranges: components["schemas"]["DateRangeDto"][];
+            /** Format: uint32 */
+            version?: null | number | string;
+        };
+        ReplacePricesRequest: {
+            prices: components["schemas"]["PriceItemRequest"][];
         };
         ResetPasswordRequest: {
             token: string;
             newPassword: string;
+        };
+        SaveBloggerProfileRequest: {
+            displayName: string;
+            niche: string;
+            city: null | string;
+            about: null | string;
+            timeZone: string;
+            /** Format: uint32 */
+            version?: null | number | string;
+        };
+        SaveChannelRequest: {
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            /** Format: int32 */
+            statsPostsCount: null | number | string;
+        };
+        SaveCompanyProfileRequest: {
+            name: string;
+            industry: string;
+            website: null | string;
+            city: null | string;
+            about: null | string;
+            typicalBudget: null | components["schemas"]["MoneyDto"];
+            /** Format: uint32 */
+            version?: null | number | string;
         };
         SessionResponse: {
             /** Format: uuid */
@@ -406,6 +823,8 @@ export interface components {
             ipAddress: null | string;
             current: boolean;
         };
+        /** @enum {unknown} */
+        StatsLevel: "declared" | "screenshots" | "verified" | "deals";
         TokenRequest: {
             token: string;
         };
@@ -504,6 +923,57 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMarket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketResponse"];
+                };
+            };
+        };
+    };
+    GetBloggerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBloggerProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -880,6 +1350,55 @@ export interface operations {
             };
         };
     };
+    ConfirmEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ChangePassword: {
         parameters: {
             query?: never;
@@ -895,6 +1414,55 @@ export interface operations {
         responses: {
             /** @description No Content */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1201,6 +1769,534 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOwnBloggerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveBloggerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBloggerProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReplaceChannelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePricesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestOwnershipCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReplaceAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOwnCompanyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveCompanyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompanyProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPendingOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOwnershipResponse"][];
+                };
+            };
+        };
+    };
+    ApproveOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RejectOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectOwnershipRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

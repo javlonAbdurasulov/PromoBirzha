@@ -1,4 +1,4 @@
-using PromoBirzha.Api.Contracts;
+using PromoBirzha.Application.Common;
 using PromoBirzha.SharedKernel;
 
 namespace PromoBirzha.Api.IntegrationTests;

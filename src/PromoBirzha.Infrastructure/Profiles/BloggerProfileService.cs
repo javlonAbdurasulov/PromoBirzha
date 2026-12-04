@@ -1,0 +1,317 @@
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using PromoBirzha.Application.Common;
+using PromoBirzha.Application.Profiles;
+using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.Infrastructure.Profiles;
+
+/// <summary>
+/// Профиль блогера. Проверка владения встроена в запросы: профиль берётся по userId из токена,
+/// площадка ищется только внутри этого профиля. Чужая площадка выглядит как несуществующая (404).
+/// </summary>
+internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOptions> market, TimeProvider time) : IBloggerProfileService
+{
+    private MarketOptions Market => market.Value;
+
+    public async Task<Result<OwnBloggerProfileResponse>> GetOwnAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: false, cancellationToken);
+        return profile is null
+            ? Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound)
+            : Result.Success(ToOwn(profile));
+    }
+
+    public async Task<Result<OwnBloggerProfileResponse>> SaveAsync(Guid userId, SaveBloggerProfileRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var displayName = ProfileValidation.Text(errors, "displayName", request.DisplayName, BloggerProfile.DisplayNameMaxLength, required: true, minLength: 2);
+        var niche = ProfileValidation.Text(errors, "niche", request.Niche, BloggerProfile.NicheMaxLength, required: true, minLength: 2);
+        var city = ProfileValidation.Text(errors, "city", request.City, BloggerProfile.CityMaxLength, required: false);
+        var about = ProfileValidation.Text(errors, "about", request.About, BloggerProfile.AboutMaxLength, required: false);
+        var timeZone = ProfileValidation.TimeZone(errors, "timeZone", string.IsNullOrWhiteSpace(request.TimeZone) ? Market.DefaultTimeZone : request.TimeZone);
+        if (errors.HasErrors)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(errors.ToError());
+        }
+
+        var now = time.GetUtcNow();
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            profile = BloggerProfile.Create(userId, now);
+            db.BloggerProfiles.Add(profile);
+        }
+        else
+        {
+            ExpectVersion(profile, request.Version);
+        }
+
+        profile.UpdateDetails(displayName!, niche!, city, about, timeZone!, now);
+        return await SaveAndMapAsync(profile, cancellationToken);
+    }
+
+    public async Task<Result<OwnChannelResponse>> AddChannelAsync(Guid userId, SaveChannelRequest request, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnChannelResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var input = ValidateChannel(request);
+        if (input.IsFailure)
+        {
+            return Result.Failure<OwnChannelResponse>(input.Error);
+        }
+
+        var (platform, handle, stats) = input.Value;
+        var added = profile.AddChannel(platform, handle, stats, NewOwnershipCode(), time.GetUtcNow());
+        if (added.IsFailure)
+        {
+            return Result.Failure<OwnChannelResponse>(added.Error);
+        }
+
+        // Новая площадка — новая строка: EF должен вставить её, а не искать для обновления.
+        db.Entry(added.Value).State = EntityState.Added;
+        return await SaveChannelAsync(profile, added.Value.Id, cancellationToken);
+    }
+
+    public async Task<Result<OwnChannelResponse>> UpdateChannelAsync(
+        Guid userId,
+        Guid channelId,
+        SaveChannelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        var channel = profile?.FindChannel(channelId);
+        if (profile is null || channel is null)
+        {
+            return Result.Failure<OwnChannelResponse>(ProfileErrors.ChannelNotFound);
+        }
+
+        // Площадку не меняют: Telegram-канал не превращается в YouTube. Для этого — удалить и добавить.
+        var input = ValidateChannel(request with { Platform = channel.Platform.ToCode() });
+        if (input.IsFailure)
+        {
+            return Result.Failure<OwnChannelResponse>(input.Error);
+        }
+
+        var (_, handle, stats) = input.Value;
+        var updated = profile.UpdateChannel(channelId, handle, stats, NewOwnershipCode(), time.GetUtcNow());
+        return updated.IsFailure
+            ? Result.Failure<OwnChannelResponse>(updated.Error)
+            : await SaveChannelAsync(profile, channelId, cancellationToken);
+    }
+
+    public async Task<Result> RemoveChannelAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        var removed = profile.RemoveChannel(channelId, time.GetUtcNow());
+        if (removed.IsFailure)
+        {
+            return removed;
+        }
+
+        var saved = await TrySaveAsync(cancellationToken);
+        return saved;
+    }
+
+    public async Task<Result<OwnChannelResponse>> ReplacePricesAsync(
+        Guid userId,
+        Guid channelId,
+        ReplacePricesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile?.FindChannel(channelId) is null)
+        {
+            return Result.Failure<OwnChannelResponse>(ProfileErrors.ChannelNotFound);
+        }
+
+        var items = request.Prices ?? [];
+        var drafts = new List<PriceDraft>(items.Count);
+        var errors = new FieldErrors();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item is null || !ProfileMapping.IsDefinedFormat(item.Format))
+            {
+                errors.Add($"prices[{i}].format", "Выберите формат.");
+                continue;
+            }
+
+            var money = item.Price is null ? Result.Failure<Money>(MoneyErrors.InvalidAmount) : item.Price.ToMoney();
+            if (money.IsFailure)
+            {
+                errors.Add($"prices[{i}].price", money.Error.Message);
+                continue;
+            }
+
+            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note));
+        }
+
+        if (errors.HasErrors)
+        {
+            return Result.Failure<OwnChannelResponse>(errors.ToError());
+        }
+
+        var replaced = profile.ReplacePrices(channelId, drafts, Market.GetCurrency(), Market.AdsAllowed, time.GetUtcNow());
+        return replaced.IsFailure
+            ? Result.Failure<OwnChannelResponse>(replaced.Error)
+            : await SaveChannelAsync(profile, channelId, cancellationToken);
+    }
+
+    public async Task<Result<OwnChannelResponse>> RequestOwnershipCheckAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnChannelResponse>(ProfileErrors.ChannelNotFound);
+        }
+
+        var requested = profile.RequestOwnershipCheck(channelId, time.GetUtcNow());
+        return requested.IsFailure
+            ? Result.Failure<OwnChannelResponse>(requested.Error)
+            : await SaveChannelAsync(profile, channelId, cancellationToken);
+    }
+
+    public async Task<Result<OwnBloggerProfileResponse>> ReplaceAvailabilityAsync(
+        Guid userId,
+        ReplaceAvailabilityRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        ExpectVersion(profile, request.Version);
+        var now = time.GetUtcNow();
+        var ranges = (request.Ranges ?? []).Select(r => new DateRange(r.From, r.To)).ToList();
+        var replaced = profile.ReplaceAvailability(ranges, ProfileValidation.Today(profile.TimeZone, now), now);
+        return replaced.IsFailure
+            ? Result.Failure<OwnBloggerProfileResponse>(replaced.Error)
+            : await SaveAndMapAsync(profile, cancellationToken);
+    }
+
+    public async Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken)
+    {
+        var profile = await Query(tracking: false).FirstOrDefaultAsync(p => p.Id == profileId, cancellationToken);
+        return profile is null
+            ? Result.Failure<PublicBloggerProfileResponse>(ProfileErrors.ProfileNotFound)
+            : Result.Success(profile.ToPublic(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow())));
+    }
+
+    public MarketResponse GetMarket() => new(
+        Market.Code,
+        Market.Currency,
+        Enum.GetValues<Platform>()
+            .Select(p => new PlatformResponse(
+                p.ToCode(),
+                p.ToString(),
+                Market.AdsAllowed(p),
+                PlatformRules.FormatsFor(p).Select(f => f.ToCode()).ToList()))
+            .ToList());
+
+    /// <summary>Код для описания аккаунта: «PB-K7M2PX». Без похожих символов (0/O, 1/I), чтобы модератор не ошибся.</summary>
+    private static string NewOwnershipCode() => "PB-" + RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
+
+    private static Result<(Platform Platform, string Handle, ChannelStats Stats)> ValidateChannel(SaveChannelRequest request)
+    {
+        var errors = new FieldErrors();
+        if (!ProfileMapping.IsDefinedPlatform(request.Platform))
+        {
+            errors.Add("platform", "Выберите площадку.");
+            return Result.Failure<(Platform, string, ChannelStats)>(errors.ToError());
+        }
+
+        var platform = request.Platform.ToDomain();
+        var handle = PlatformRules.NormalizeHandle(platform, request.Handle);
+        if (handle is null)
+        {
+            errors.Add("handle", "Вставьте ссылку на аккаунт или его имя, например @mychannel.");
+        }
+
+        var stats = ChannelStats.Create(request.Subscribers, request.AverageViews, request.StatsPeriodDays, request.StatsPostsCount);
+        if (stats.IsFailure)
+        {
+            var field = stats.Error.Code switch
+            {
+                "channel.subscribers_invalid" => "subscribers",
+                "channel.views_invalid" => "averageViews",
+                _ => "statsPeriodDays",
+            };
+            errors.Add(field, stats.Error.Message);
+        }
+
+        return errors.HasErrors
+            ? Result.Failure<(Platform, string, ChannelStats)>(errors.ToError())
+            : Result.Success((platform, handle!, stats.Value));
+    }
+
+    private IQueryable<BloggerProfile> Query(bool tracking)
+    {
+        var query = db.BloggerProfiles
+            .Include(p => p.Channels).ThenInclude(c => c.Prices)
+            .Include(p => p.Availability)
+            .AsSplitQuery();
+        return tracking ? query : query.AsNoTracking();
+    }
+
+    private Task<BloggerProfile?> LoadOwnAsync(Guid userId, bool tracking, CancellationToken cancellationToken) =>
+        Query(tracking).FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+    /// <summary>Версия от клиента становится условием UPDATE: если строку уже поменяли, сохранение вернёт 409.</summary>
+    private void ExpectVersion(BloggerProfile profile, uint? version)
+    {
+        if (version is { } expected)
+        {
+            db.Entry(profile).Property(p => p.Version).OriginalValue = expected;
+        }
+    }
+
+    private OwnBloggerProfileResponse ToOwn(BloggerProfile profile) =>
+        profile.ToOwn(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()));
+
+    private async Task<Result<OwnBloggerProfileResponse>> SaveAndMapAsync(BloggerProfile profile, CancellationToken cancellationToken)
+    {
+        var saved = await TrySaveAsync(cancellationToken);
+        return saved.IsFailure ? Result.Failure<OwnBloggerProfileResponse>(saved.Error) : Result.Success(ToOwn(profile));
+    }
+
+    private async Task<Result<OwnChannelResponse>> SaveChannelAsync(BloggerProfile profile, Guid channelId, CancellationToken cancellationToken)
+    {
+        var saved = await TrySaveAsync(cancellationToken);
+        return saved.IsFailure
+            ? Result.Failure<OwnChannelResponse>(saved.Error)
+            : Result.Success(profile.FindChannel(channelId)!.ToOwn(Market));
+    }
+
+    private async Task<Result> TrySaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(ProfileErrors.VersionConflict);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Два первых сохранения профиля одновременно: второе уже не «создание».
+            return Result.Failure(ProfileErrors.VersionConflict);
+        }
+    }
+}

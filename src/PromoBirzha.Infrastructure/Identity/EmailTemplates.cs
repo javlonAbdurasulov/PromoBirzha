@@ -65,6 +65,56 @@ internal static class EmailTemplates
         Если это были не вы, смените пароль и напишите в поддержку.
         """);
 
+    public static EmailMessage ConfirmEmailChange(string to, string frontendBaseUrl, string token, TimeSpan lifetime) => new(
+        to,
+        "Подтвердите новую почту в ПромоБирже",
+        $"""
+        Здравствуйте!
+
+        Чтобы входить в ПромоБиржу с этой почтой, откройте ссылку:
+        {Link(frontendBaseUrl, "confirm-email-change", token)}
+
+        Ссылка действует {Describe(lifetime)}. Если вы ничего не меняли, просто удалите письмо — почта останется прежней.
+        """);
+
+    public static EmailMessage EmailChangeRequested(string to, string newEmail) => new(
+        to,
+        "Запрос на смену почты в ПромоБирже",
+        $"""
+        Здравствуйте!
+
+        Для вашей учётной записи запросили смену почты на {MaskEmail(newEmail)}. Почта сменится, только когда по ссылке
+        в письме на новый адрес перейдут.
+
+        Если это были не вы, смените пароль: запрос подтверждали вашим паролем.
+        """);
+
+    public static EmailMessage EmailChangeTaken(string to) => new(
+        to,
+        "Попытка привязать вашу почту в ПромоБирже",
+        """
+        Здравствуйте!
+
+        Кто-то попытался привязать эту почту к другой учётной записи ПромоБиржи. Почта уже ваша, ничего не изменилось.
+        """);
+
+    public static EmailMessage EmailChanged(string to, string newEmail) => new(
+        to,
+        "Почта в ПромоБирже изменена",
+        $"""
+        Здравствуйте!
+
+        Теперь вход в ПромоБиржу — по адресу {MaskEmail(newEmail)}. Все устройства отключены.
+        Если это были не вы, срочно напишите в поддержку.
+        """);
+
+    /// <summary>«d***@example.com»: старому адресу не раскрываем новый целиком.</summary>
+    private static string MaskEmail(string email)
+    {
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        return at <= 1 ? "***" + email[Math.Max(at, 0)..] : email[0] + "***" + email[at..];
+    }
+
     private static string Link(string frontendBaseUrl, string path, string token) =>
         $"{frontendBaseUrl.TrimEnd('/')}/{path}#token={token}";
 

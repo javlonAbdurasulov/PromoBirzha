@@ -72,6 +72,10 @@ internal sealed partial class AuthService(
         db.Users.Add(user);
         db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Terms, legal.TermsVersion, now, client.IpAddress));
         db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Privacy, legal.PrivacyVersion, now, client.IpAddress));
+        if (request.AcceptMarketing)
+        {
+            db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Marketing, legal.PrivacyVersion, now, client.IpAddress));
+        }
         var token = AddOneTimeToken(user.Id, OneTimeTokenPurpose.EmailConfirmation, now, Options.EmailConfirmationLifetime);
 
         try
@@ -389,6 +393,93 @@ internal sealed partial class AuthService(
         await transaction.CommitAsync(cancellationToken);
 
         emails.Enqueue(EmailTemplates.PasswordChanged(user.Email));
+        return Result.Success();
+    }
+
+    public async Task<Result> ChangeEmailAsync(Guid userId, ChangeEmailRequest request, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(AuthErrors.UserNotFound);
+        }
+
+        var newEmail = AuthValidation.NormalizeEmail(request.NewEmail);
+        var errors = new FieldErrors();
+        AuthValidation.ValidateEmail(errors, "newEmail", newEmail);
+        if (!errors.HasErrors && string.Equals(newEmail, user.Email, StringComparison.Ordinal))
+        {
+            errors.Add("newEmail", "Это и так ваша почта.");
+        }
+
+        if (errors.HasErrors)
+        {
+            return Result.Failure(errors.ToError());
+        }
+
+        var now = time.GetUtcNow();
+        var reauth = await ReauthenticateAsync(user, request.Password, "password", now, cancellationToken);
+        if (reauth.IsFailure)
+        {
+            return reauth;
+        }
+
+        // Как и регистрация, ответ не говорит, занята ли почта: владельцу занятой почты уходит предупреждение.
+        if (await db.Users.AnyAsync(u => u.Email == newEmail, cancellationToken))
+        {
+            emails.Enqueue(EmailTemplates.EmailChangeTaken(newEmail));
+            return Result.Success();
+        }
+
+        await InvalidateOneTimeTokensAsync(user.Id, OneTimeTokenPurpose.EmailChange, now, cancellationToken);
+        var value = SecureTokens.Create();
+        db.OneTimeTokens.Add(OneTimeToken.IssueEmailChange(user.Id, newEmail, SecureTokens.Hash(value), now, Options.EmailChangeLifetime));
+        await db.SaveChangesAsync(cancellationToken);
+
+        emails.Enqueue(EmailTemplates.ConfirmEmailChange(newEmail, Options.FrontendBaseUrl, value, Options.EmailChangeLifetime));
+        emails.Enqueue(EmailTemplates.EmailChangeRequested(user.Email, newEmail));
+        return Result.Success();
+    }
+
+    public async Task<Result> ConfirmEmailChangeAsync(TokenRequest request, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var token = await FindUsableTokenAsync(request.Token, OneTimeTokenPurpose.EmailChange, now, cancellationToken);
+        if (token?.NewEmail is null)
+        {
+            return Result.Failure(AuthErrors.TokenInvalid);
+        }
+
+        var newEmail = token.NewEmail;
+        if (await db.Users.AnyAsync(u => u.Email == newEmail, cancellationToken))
+        {
+            return Result.Failure(AuthErrors.EmailTaken);
+        }
+
+        var user = await db.Users.FirstAsync(u => u.Id == token.UserId, cancellationToken);
+        var oldEmail = user.Email;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await TryMarkUsedAsync(token.Id, now, cancellationToken))
+        {
+            return Result.Failure(AuthErrors.TokenInvalid);
+        }
+
+        user.ChangeEmail(newEmail, now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            return Result.Failure(AuthErrors.EmailTaken);
+        }
+
+        // Почта — ключ к сбросу пароля. После смены выходим везде: если меняла не владелица, она это увидит.
+        await RevokeSessionsAsync(user.Id, exceptSessionId: null, SessionRevokeReasons.EmailChanged, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        emails.Enqueue(EmailTemplates.EmailChanged(oldEmail, newEmail));
         return Result.Success();
     }
 

@@ -1,0 +1,149 @@
+using PromoBirzha.Domain.Profiles;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.UnitTests;
+
+public sealed class ProfileDomainTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly Today = new(2026, 12, 4);
+
+    private static ChannelStats Stats() => ChannelStats.Create(48_000, 12_000, 30, 18).Value;
+
+    [Theory]
+    [InlineData(Platform.Telegram, "https://t.me/Tashkent_Food", "tashkent_food")]
+    [InlineData(Platform.Telegram, "@tashkent_food", "tashkent_food")]
+    [InlineData(Platform.Instagram, "https://www.instagram.com/foodie.uz/?hl=ru", "foodie.uz")]
+    [InlineData(Platform.TikTok, "tiktok.com/@foodie_uz", "foodie_uz")]
+    [InlineData(Platform.YouTube, "https://www.youtube.com/@Food-Tashkent", "food-tashkent")]
+    public void Handle_is_extracted_from_link_or_name(Platform platform, string input, string expected)
+    {
+        Assert.Equal(expected, PlatformRules.NormalizeHandle(platform, input));
+    }
+
+    [Theory]
+    [InlineData(Platform.Telegram, "https://instagram.com/foodie")]
+    [InlineData(Platform.Telegram, "abc")]
+    [InlineData(Platform.Instagram, "javascript:alert(1)")]
+    [InlineData(Platform.Instagram, "two words")]
+    [InlineData(Platform.Instagram, "")]
+    public void Foreign_or_malformed_handle_is_rejected(Platform platform, string input)
+    {
+        Assert.Null(PlatformRules.NormalizeHandle(platform, input));
+    }
+
+    [Fact]
+    public void Views_need_period_and_post_count()
+    {
+        Assert.True(ChannelStats.Create(1000, 500, null, null).IsFailure);
+        Assert.True(ChannelStats.Create(1000, 500, 45, 10).IsFailure);
+        Assert.True(ChannelStats.Create(1000, null, null, null).IsSuccess);
+        Assert.True(ChannelStats.Create(-1, null, null, null).IsFailure);
+    }
+
+    [Fact]
+    public void Adjacent_ranges_merge_and_overlaps_fail()
+    {
+        var merged = BloggerProfile.NormalizeRanges(
+            [new DateRange(Today.AddDays(5), Today.AddDays(6)), new DateRange(Today, Today.AddDays(4))],
+            Today);
+
+        Assert.True(merged.IsSuccess);
+        Assert.Equal(new[] { new DateRange(Today, Today.AddDays(6)) }, merged.Value);
+
+        var overlap = BloggerProfile.NormalizeRanges(
+            [new DateRange(Today, Today.AddDays(4)), new DateRange(Today.AddDays(4), Today.AddDays(6))],
+            Today);
+        Assert.Equal("availability.overlap", overlap.Error.Code);
+    }
+
+    [Fact]
+    public void Ranges_must_be_ordered_and_within_horizon()
+    {
+        Assert.Equal("availability.reversed", BloggerProfile.NormalizeRanges([new DateRange(Today.AddDays(2), Today)], Today).Error.Code);
+        Assert.Equal("availability.in_past", BloggerProfile.NormalizeRanges([new DateRange(Today.AddDays(-1), Today)], Today).Error.Code);
+        Assert.Equal(
+            "availability.too_far",
+            BloggerProfile.NormalizeRanges([new DateRange(Today, Today.AddDays(BloggerProfile.AvailabilityHorizonDays + 1))], Today).Error.Code);
+    }
+
+    [Fact]
+    public void Replacing_calendar_keeps_history_and_rewrites_future()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        profile.ReplaceAvailability([new DateRange(Today, Today.AddDays(1))], Today, Now);
+
+        var tomorrow = Today.AddDays(1);
+        profile.ReplaceAvailability([new DateRange(tomorrow.AddDays(3), tomorrow.AddDays(3))], tomorrow, Now);
+
+        Assert.Collection(
+            profile.Availability.OrderBy(a => a.From),
+            interval => Assert.Equal(tomorrow.AddDays(3), interval.From));
+    }
+
+    [Fact]
+    public void Price_list_follows_platform_formats_market_and_currency()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.TikTok, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
+        var price = Money.Create(100_000_00, Currency.UZS);
+
+        Assert.Equal(
+            "price.format_not_supported",
+            profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Story, price, null, null, null)], Currency.UZS, _ => true, Now).Error.Code);
+        Assert.Equal(
+            "price.platform_blocked",
+            profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Video, price, null, null, null)], Currency.UZS, _ => false, Now).Error.Code);
+        Assert.Equal(
+            "price.duplicate_format",
+            profile.ReplacePrices(
+                channel.Id,
+                [new PriceDraft(AdFormat.Video, price, null, null, null), new PriceDraft(AdFormat.Video, price, null, null, null)],
+                Currency.UZS,
+                _ => true,
+                Now).Error.Code);
+
+        Assert.True(profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Video, price, 0, 7, "Без удаления 7 дней")], Currency.UZS, _ => true, Now).IsSuccess);
+        Assert.Equal(price, Assert.Single(channel.Prices).Price);
+    }
+
+    [Fact]
+    public void New_handle_restarts_ownership_check_and_new_numbers_are_declared_again()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now).Value;
+        profile.RequestOwnershipCheck(channel.Id, Now);
+        channel.ApproveOwnership(Guid.NewGuid(), Now);
+        Assert.True(profile.HasVerifiedChannel);
+
+        profile.UpdateChannel(channel.Id, "another_channel", Stats(), "PB-BBBBBB", Now);
+
+        Assert.Equal(OwnershipStatus.Unverified, channel.OwnershipStatus);
+        Assert.Equal("PB-BBBBBB", channel.OwnershipCode);
+        Assert.False(profile.HasVerifiedChannel);
+        Assert.Equal(StatsVerification.Declared, channel.StatsVerification);
+    }
+
+    [Fact]
+    public void Same_account_cannot_be_added_twice_to_one_profile()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now);
+
+        var duplicate = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-BBBBBB", Now);
+
+        Assert.Equal("channel.duplicate", duplicate.Error.Code);
+    }
+
+    [Fact]
+    public void Reject_needs_a_reason()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now).Value;
+        profile.RequestOwnershipCheck(channel.Id, Now);
+
+        Assert.True(channel.RejectOwnership(Guid.NewGuid(), "  ", Now).IsFailure);
+        Assert.True(channel.RejectOwnership(Guid.NewGuid(), "Кода нет в описании", Now).IsSuccess);
+        Assert.Equal(OwnershipStatus.Rejected, channel.OwnershipStatus);
+    }
+}

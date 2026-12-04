@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PromoBirzha.Application.Auth;
 using PromoBirzha.Domain.Users;
 
 namespace PromoBirzha.Infrastructure.Persistence.Configurations;
@@ -14,6 +15,7 @@ internal sealed class OneTimeTokenConfiguration : IEntityTypeConfiguration<OneTi
 
         builder.Property(t => t.Purpose).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+        builder.Property(t => t.NewEmail).HasMaxLength(AuthValidation.EmailMaxLength);
         builder.HasIndex(t => t.TokenHash).IsUnique();
 
         builder.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);

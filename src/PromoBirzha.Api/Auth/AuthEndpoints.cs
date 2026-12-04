@@ -113,6 +113,16 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
+        auth.MapPost("/confirm-email-change", async (TokenRequest request, IAuthService service, CancellationToken ct) =>
+                (await service.ConfirmEmailChangeAsync(request, ct)).ToNoContent())
+            .WithName("ConfirmEmailChange")
+            .WithSummary("Подтверждение новой почты по ссылке из письма. Все сессии завершаются.")
+            .RequireRateLimiting(AuthRateLimiting.Tokens)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         // Дальше — только с access-токеном.
         var account = app.MapGroup("/api/auth").WithTags("Auth").RequireAuthorization();
 
@@ -122,6 +132,16 @@ public static class AuthEndpoints
             .WithSummary("Смена пароля с подтверждением текущим. Остальные устройства выходят.")
             .RequireRateLimiting(AuthRateLimiting.TwoFactor)
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        account.MapPost("/change-email", async (ChangeEmailRequest request, HttpContext http, IAuthService service, CancellationToken ct) =>
+                (await service.ChangeEmailAsync(http.User.GetUserId(), request, ct)).ToAccepted())
+            .WithName("ChangeEmail")
+            .WithSummary("Смена почты с подтверждением паролем. Ссылка уходит на новый адрес, почта меняется после перехода по ней.")
+            .RequireRateLimiting(AuthRateLimiting.TwoFactor)
+            .Produces(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);

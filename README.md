@@ -3,7 +3,7 @@
 Маркетплейс рекламы для блогеров и компаний. Рынок — Узбекистан, валюта — UZS.
 Модульный монолит на .NET 10, Clean Architecture.
 
-Текущий шаг: **3 из 20 — Бэк 01а «Вход и учётные записи»**.
+Текущий шаг: **5 из 20 — Бэк 01б «Профили блогера и компании»**.
 
 ## 1. Что установить (Windows)
 
@@ -127,7 +127,21 @@ npm run build          # продовая сборка в web/dist
 | Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
 | Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
 
-Проверка владения для прайса и дат блогера — в фазе 01б, вместе с профилями.
+## Definition of Done фазы 01б
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Блогер A не может изменить прайс или даты блогера B (на каждый эндпоинт) | `BloggerProfileTests.Blogger_cannot_change_another_bloggers_channel_prices_or_dates` |
+| Профиль без подтверждённого аккаунта помечен (`hasVerifiedChannel = false`) | `BloggerProfileTests.Blogger_fills_profile_…`, `Moderator_confirms_ownership_…` |
+| Один аккаунт площадки подтверждается только у одного блогера | `BloggerProfileTests.Moderator_confirms_ownership_…` |
+| Прайс хранится как `Money`, свободные даты — интервалы без пересечений | `BloggerProfileTests.Calendar_rejects_…`, `ProfileDomainTests` |
+| Форматы на площадке, где реклама запрещена на рынке, не продаются | `BloggerProfileTests.Formats_on_a_blocked_platform_are_not_sold` |
+| Поля проверки во входящем запросе игнорируются | `BloggerProfileTests.Verification_fields_in_the_request_are_ignored` |
+| Устаревшая версия профиля даёт 409, а не перезапись | `BloggerProfileTests.Stale_version_gets_409_…` |
+| Смена почты — с паролем и только после ссылки на новый адрес | `CompanyAndAccountTests.Email_changes_only_after_…` |
+
+Как устроено — `docs/adr/0009-profiles.md`. Подтверждение аккаунтов блогеров — вручную модератором:
+`GET /api/moderation/ownership`, затем `approve` или `reject` с причиной.
 
 ## Definition of Done фазы 00
 
