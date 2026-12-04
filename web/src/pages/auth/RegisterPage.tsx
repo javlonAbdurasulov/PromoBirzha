@@ -46,7 +46,7 @@ export function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterForm, unknown, z.output<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { accountType: 'blogger', email: '', password: '', acceptTerms: false, acceptPrivacy: false },
+    defaultValues: { accountType: 'blogger', email: '', password: '', acceptTerms: false, acceptPrivacy: false, acceptMarketing: false },
   });
   const accountType = useWatch({ control, name: 'accountType' });
 
@@ -60,6 +60,7 @@ export function RegisterPage() {
         accountType: form.accountType,
         acceptedTermsVersion: legal.data.termsVersion,
         acceptedPrivacyVersion: legal.data.privacyVersion,
+        acceptMarketing: form.acceptMarketing,
       });
       await navigate('/register/check-email', { state: { email: form.email } });
     } catch (error) {
@@ -146,6 +147,7 @@ export function RegisterPage() {
               error={errors.acceptPrivacy?.message}
               {...register('acceptPrivacy')}
             />
+            <Checkbox label="Присылать новости и подборки заказов на почту (по желанию)" {...register('acceptMarketing')} />
           </div>
         )}
 

@@ -40,6 +40,8 @@ export const registerSchema = z
     acceptPrivacy: z
       .boolean()
       .refine((accepted) => accepted, { error: 'Без согласия на обработку данных зарегистрироваться нельзя.' }),
+    /** Рассылки — отдельно и по желанию: без этой галочки аккаунт работает так же. */
+    acceptMarketing: z.boolean(),
   })
   .refine((form) => form.password.trim().toLowerCase() !== form.email.toLowerCase(), {
     path: ['password'],

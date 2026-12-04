@@ -175,6 +175,7 @@ describe('регистрация', () => {
         accountType: 'blogger',
         acceptedTermsVersion: '2026-12-01',
         acceptedPrivacyVersion: '2026-12-01',
+        acceptMarketing: false,
       }),
     );
   });

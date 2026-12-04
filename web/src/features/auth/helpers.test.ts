@@ -11,6 +11,7 @@ describe('схемы форм', () => {
       password: 'short',
       acceptTerms: false,
       acceptPrivacy: true,
+      acceptMarketing: false,
     });
 
     expect(result.success).toBe(false);
@@ -26,6 +27,7 @@ describe('схемы форм', () => {
       password: 'long.address@example.com',
       acceptTerms: true,
       acceptPrivacy: true,
+      acceptMarketing: false,
     });
 
     expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['password']);
