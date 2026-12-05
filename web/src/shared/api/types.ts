@@ -51,3 +51,12 @@ export type DisputeDecision = Schemas['DisputeDecision'];
 export type Trust = Schemas['TrustResponse'];
 export type Review = Schemas['ReviewResponse'];
 export type ReviewsPage = Schemas['ReviewsPageResponse'];
+
+export type AppNotification = Schemas['NotificationResponse'];
+export type NotificationKind = Schemas['NotificationKind'];
+export type NotificationsPage = Schemas['NotificationsPageResponse'];
+export type NotificationSettings = Schemas['NotificationSettingsDto'];
+export type TelegramStatus = Schemas['TelegramStatusResponse'];
+export type TelegramLink = Schemas['TelegramLinkResponse'];
+export type AuditEntry = Schemas['AuditEntryResponse'];
+export type AuditPage = Schemas['AuditPageResponse'];

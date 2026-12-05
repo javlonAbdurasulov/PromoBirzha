@@ -3,12 +3,14 @@ import { LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { homeFor, ROLE_TITLE } from '@/features/auth/homeFor';
+import { bindNotificationLive } from '@/features/notifications/notificationLive';
 import { bindOrderLive } from '@/features/orders/orderLive';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { toNumber } from '@/shared/api/required';
 import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub';
 import { logout, useSession } from '@/shared/auth';
 import { Button } from '@/shared/ui';
+import { NotificationBell } from './NotificationBell';
 import './app.css';
 
 /** Шапка и контент всех страниц, кроме витрины на главной. */
@@ -88,6 +90,7 @@ export function AccountMenu() {
         <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
         Безопасность
       </NavLink>
+      {(user.role === 'blogger' || user.role === 'company') && <NotificationBell />}
       <span className="appbar__who" title={user.email}>
         <span className="appbar__email">{user.email}</span>
         <span className="appbar__role">{ROLE_TITLE[user.role]}</span>
@@ -111,13 +114,14 @@ export function NotFoundPage() {
   );
 }
 
-/** Живые обновления заказов: соединение с хабом, пока человек вошёл; события — в кэш запросов. */
+/** Живые обновления заказов и уведомлений: соединение с хабом, пока человек вошёл; события — в кэш запросов. */
 function LiveUpdates() {
   const queryClient = useQueryClient();
   const session = useSession();
   const signedIn = session.status === 'authenticated';
 
   useEffect(() => bindOrderLive(queryClient), [queryClient]);
+  useEffect(() => bindNotificationLive(queryClient), [queryClient]);
   useEffect(() => {
     if (!signedIn) return;
     connectOrderHub();

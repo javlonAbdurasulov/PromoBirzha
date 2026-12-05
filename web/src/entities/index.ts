@@ -7,3 +7,4 @@ export {
 export { BloggerRow, CATALOG_STATS_PERIOD, type BloggerRowProps } from './blogger/BloggerRow';
 export { VerificationBadge } from './blogger/VerificationBadge';
 export type { BloggerSummary, StatsVerification } from './blogger/types';
+export { NotificationItem, type NotificationItemProps } from './notification/NotificationItem';

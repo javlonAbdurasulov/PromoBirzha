@@ -2,15 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router';
 import { authApi } from '@/features/auth/authApi';
+import { AuditJournal } from '@/pages/admin/AuditJournal';
 import { ModerationQueue } from '@/pages/admin/ModerationQueue';
 import { PayoutsQueue } from '@/pages/admin/PayoutsQueue';
 import { DisputesQueue } from '@/pages/admin/DisputesQueue';
 import { ApiError } from '@/shared/api/problem';
+import { useSession } from '@/shared/auth';
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 
 /** Админка открывается только после входа с кодом: сервер проверяет это сам, страница объясняет. */
 export function AdminHomePage() {
   const access = useQuery({ queryKey: ['admin', 'access'], queryFn: authApi.adminAccessCheck, retry: false });
+  const session = useSession();
+  const isAdmin = session.status === 'authenticated' && session.user.role === 'admin';
 
   return (
     <div className="page">
@@ -19,6 +23,7 @@ export function AdminHomePage() {
       {access.isSuccess && <ModerationQueue />}
       {access.isSuccess && <DisputesQueue />}
       {access.isSuccess && <PayoutsQueue />}
+      {access.isSuccess && isAdmin && <AuditJournal />}
       {access.isError &&
         (access.error instanceof ApiError && access.error.status === 403 ? (
           <EmptyState
