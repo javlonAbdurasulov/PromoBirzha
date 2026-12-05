@@ -261,6 +261,36 @@ public sealed class BloggerProfile : Entity
 
     public BloggerChannel? FindChannel(Guid channelId) => _channels.Find(c => c.Id == channelId);
 
+    /// <summary>День отмечен свободным.</summary>
+    public bool IsFreeOn(DateOnly day) => _availability.Exists(a => a.From <= day && day <= a.To);
+
+    /// <summary>
+    /// Занять день под принятый заказ: период, в который он попадает, делится на два.
+    /// Другие заказы на этот день блогер уже не сможет принять.
+    /// </summary>
+    public Result ReserveDay(DateOnly day, DateTimeOffset now)
+    {
+        var interval = _availability.Find(a => a.From <= day && day <= a.To);
+        if (interval is null)
+        {
+            return Result.Failure(Orders.OrderErrors.DayNotFree);
+        }
+
+        _availability.Remove(interval);
+        if (interval.From < day)
+        {
+            _availability.Add(new AvailabilityInterval(Id, interval.From, day.AddDays(-1)));
+        }
+
+        if (day < interval.To)
+        {
+            _availability.Add(new AvailabilityInterval(Id, day.AddDays(1), interval.To));
+        }
+
+        Touch(now);
+        return Result.Success();
+    }
+
     private void Touch(DateTimeOffset now) => UpdatedAt = now;
 }
 

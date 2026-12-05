@@ -1865,6 +1865,916 @@
           }
         }
       }
+    },
+    "/api/wallet": {
+      "get": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "\u0411\u0430\u043B\u0430\u043D\u0441: \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E, \u0432 \u0437\u0430\u043A\u0430\u0437\u0430\u0445, \u0432\u044B\u043F\u043B\u0430\u0442\u044B \u0432 \u0440\u0430\u0431\u043E\u0442\u0435; \u043A\u043E\u043C\u0438\u0441\u0441\u0438\u044F \u0438 \u043C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u0443\u043C\u043C\u044B.",
+        "operationId": "GetWallet",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wallet/operations": {
+      "get": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "\u0414\u0432\u0438\u0436\u0435\u043D\u0438\u044F \u043F\u043E \u0431\u0430\u043B\u0430\u043D\u0441\u0443, \u043D\u043E\u0432\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443, \u043F\u043E 20 \u043D\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435.",
+        "operationId": "GetWalletOperations",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wallet/top-ups": {
+      "post": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "\u041F\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0431\u0430\u043B\u0430\u043D\u0441. \u0412 \u043E\u0442\u0432\u0435\u0442\u0435 paymentUrl \u2014 \u043A\u0443\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0430 \u043F\u043B\u0430\u0442\u0438\u0442\u044C.",
+        "operationId": "CreateTopUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTopUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wallet/top-ups/{topUpId}": {
+      "get": {
+        "tags": [
+          "Wallet"
+        ],
+        "operationId": "GetTopUp",
+        "parameters": [
+          {
+            "name": "topUpId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wallet/top-ups/{topUpId}/sandbox-complete": {
+      "post": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "\u0422\u043E\u043B\u044C\u043A\u043E \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 (Payments:Provider=Sandbox): \u00AB\u043E\u043F\u043B\u0430\u0442\u0438\u0442\u044C\u00BB \u043F\u043E\u043F\u043E\u043B\u043D\u0435\u043D\u0438\u0435 \u0431\u0435\u0437 \u0434\u0435\u043D\u0435\u0433. \u0418\u043D\u0430\u0447\u0435 404.",
+        "operationId": "CompleteSandboxTopUp",
+        "parameters": [
+          {
+            "name": "topUpId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wallet/payouts": {
+      "post": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "\u0412\u044B\u0432\u0435\u0441\u0442\u0438 \u0437\u0430\u0440\u0430\u0431\u043E\u0442\u043E\u043A \u043D\u0430 \u0431\u0430\u043D\u043A\u043E\u0432\u0441\u043A\u0438\u0439 \u0441\u0447\u0451\u0442. \u0414\u0435\u043D\u044C\u0433\u0438 \u0441\u0440\u0430\u0437\u0443 \u0441\u043F\u0438\u0441\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0430 \u0438 \u0436\u0434\u0443\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430.",
+        "operationId": "RequestPayout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePayoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Wallet"
+        ],
+        "operationId": "GetPayouts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PayoutResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0417\u0430\u043A\u0430\u0437\u0430\u0442\u044C \u0440\u0430\u0437\u043C\u0435\u0449\u0435\u043D\u0438\u0435: \u0446\u0435\u043D\u0430 \u0438\u0437 \u043F\u0440\u0430\u0439\u0441\u0430 \u0431\u043B\u043E\u0433\u0435\u0440\u0430 \u0441\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0430 \u0432 \u044D\u0441\u043A\u0440\u043E\u0443. \u041F\u043E\u0432\u0442\u043E\u0440 \u0441 \u0442\u0435\u043C \u0436\u0435 requestId \u0432\u0435\u0440\u043D\u0451\u0442 \u0442\u043E\u0442 \u0436\u0435 \u0437\u0430\u043A\u0430\u0437.",
+        "operationId": "CreateOrder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0421\u0432\u043E\u0438 \u0437\u0430\u043A\u0430\u0437\u044B (\u043A\u0430\u043A \u0437\u0430\u043A\u0430\u0437\u0447\u0438\u043A \u0438\u043B\u0438 \u043A\u0430\u043A \u0431\u043B\u043E\u0433\u0435\u0440), \u043D\u043E\u0432\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443, \u0434\u043E 100.",
+        "operationId": "GetOrders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "GetOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/accept": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u0431\u0435\u0440\u0451\u0442 \u0437\u0430\u043A\u0430\u0437: \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442 \u0438\u0437 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0445.",
+        "operationId": "AcceptOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/decline": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043E\u0442\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0441\u0440\u0430\u0437\u0443 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438.",
+        "operationId": "DeclineOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/publish": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0435\u0442 \u0441\u0441\u044B\u043B\u043A\u0443 \u043D\u0430 \u043F\u043E\u0441\u0442 (\u0441 \u0434\u043D\u044F \u0432\u044B\u0445\u043E\u0434\u0430). \u0423 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 \u0435\u0441\u0442\u044C Orders:ConfirmHours \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443.",
+        "operationId": "PublishOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/cancel": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u0442 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430 \u0431\u043B\u043E\u0433\u0435\u0440\u0430 \u0438\u043B\u0438 \u0435\u0441\u043B\u0438 \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u043F\u0440\u043E\u0448\u0451\u043B \u0431\u0435\u0437 \u043F\u043E\u0441\u0442\u0430. \u0414\u0435\u043D\u044C\u0433\u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F.",
+        "operationId": "CancelOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/confirm": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u043F\u043E\u0441\u0442 \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0443\u0445\u043E\u0434\u044F\u0442 \u0431\u043B\u043E\u0433\u0435\u0440\u0443 \u0437\u0430 \u0432\u044B\u0447\u0435\u0442\u043E\u043C \u043A\u043E\u043C\u0438\u0441\u0441\u0438\u0438.",
+        "operationId": "ConfirmOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/payouts": {
+      "get": {
+        "tags": [
+          "Payments admin"
+        ],
+        "summary": "\u0412\u044B\u043F\u043B\u0430\u0442\u044B \u0431\u043B\u043E\u0433\u0435\u0440\u0430\u043C \u0441 \u043F\u043E\u043B\u043D\u044B\u043C\u0438 \u0440\u0435\u043A\u0432\u0438\u0437\u0438\u0442\u0430\u043C\u0438 \u2014 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u0432 \u0431\u0430\u043D\u043A\u0435. \u0421\u0442\u0430\u0440\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443.",
+        "operationId": "GetStaffPayouts",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffPayoutResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/payouts/{payoutId}/paid": {
+      "post": {
+        "tags": [
+          "Payments admin"
+        ],
+        "summary": "\u041F\u0435\u0440\u0435\u0432\u043E\u0434 \u0441\u0434\u0435\u043B\u0430\u043D \u0432 \u0431\u0430\u043D\u043A\u0435: \u043D\u043E\u043C\u0435\u0440 \u043F\u043B\u0430\u0442\u0451\u0436\u043D\u043E\u0433\u043E \u043F\u043E\u0440\u0443\u0447\u0435\u043D\u0438\u044F.",
+        "operationId": "MarkPayoutPaid",
+        "parameters": [
+          {
+            "name": "payoutId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkPayoutPaidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/payouts/{payoutId}/reject": {
+      "post": {
+        "tags": [
+          "Payments admin"
+        ],
+        "summary": "\u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C \u0432\u044B\u043F\u043B\u0430\u0442\u0443 \u0441 \u043F\u0440\u0438\u0447\u0438\u043D\u043E\u0439 \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0432\u0435\u0440\u043D\u0443\u0442\u0441\u044F \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0431\u043B\u043E\u0433\u0435\u0440\u0430.",
+        "operationId": "RejectPayout",
+        "parameters": [
+          {
+            "name": "payoutId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPayoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ledger/check": {
+      "get": {
+        "tags": [
+          "Payments admin"
+        ],
+        "summary": "\u0421\u0432\u0435\u0440\u043A\u0430 \u0434\u0435\u043D\u0435\u0433: \u0432\u0441\u0435 \u0441\u0447\u0435\u0442\u0430 \u0432 \u0441\u0443\u043C\u043C\u0435 \u043D\u043E\u043B\u044C, \u043E\u0441\u0442\u0430\u0442\u043A\u0438 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u044E\u0442 \u0441 \u043F\u0440\u043E\u0432\u043E\u0434\u043A\u0430\u043C\u0438.",
+        "operationId": "CheckLedger",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1911,6 +2821,20 @@
           },
           "user": {
             "$ref": "#/components/schemas/MeResponse"
+          }
+        }
+      },
+      "CancelOrderRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2245,6 +3169,67 @@
           }
         }
       },
+      "CreateOrderRequest": {
+        "required": [
+          "requestId",
+          "channelId",
+          "format",
+          "publishOn",
+          "brief"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "brief": {
+            "type": "string"
+          }
+        }
+      },
+      "CreatePayoutRequest": {
+        "required": [
+          "requestId",
+          "amount",
+          "requisites"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "requisites": {
+            "$ref": "#/components/schemas/PayoutRequisites"
+          }
+        }
+      },
+      "CreateTopUpRequest": {
+        "required": [
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        }
+      },
       "DateRangeDto": {
         "required": [
           "from",
@@ -2259,6 +3244,17 @@
           "to": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "DeclineOrderRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -2299,6 +3295,35 @@
             "type": "string"
           },
           "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LedgerCheckResponse": {
+        "required": [
+          "balanced",
+          "accountsSum",
+          "mismatchedAccounts"
+        ],
+        "type": "object",
+        "properties": {
+          "balanced": {
+            "type": "boolean"
+          },
+          "accountsSum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "mismatchedAccounts": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -2404,6 +3429,17 @@
           }
         }
       },
+      "MarkPayoutPaidRequest": {
+        "required": [
+          "bankReference"
+        ],
+        "type": "object",
+        "properties": {
+          "bankReference": {
+            "type": "string"
+          }
+        }
+      },
       "MeResponse": {
         "required": [
           "id",
@@ -2446,6 +3482,248 @@
             "type": "string"
           }
         }
+      },
+      "OperationKind": {
+        "enum": [
+          "topUp",
+          "orderPayment",
+          "orderRefund",
+          "orderIncome",
+          "payout",
+          "payoutReturned"
+        ]
+      },
+      "OperationResponse": {
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "balanceAfter",
+          "orderId",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OperationKind"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "balanceAfter": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperationsPageResponse": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "OrderResponse": {
+        "required": [
+          "id",
+          "status",
+          "companyProfileId",
+          "companyName",
+          "bloggerProfileId",
+          "bloggerName",
+          "platform",
+          "handle",
+          "channelUrl",
+          "format",
+          "price",
+          "bloggerPayout",
+          "pinHours",
+          "keepDays",
+          "publishOn",
+          "brief",
+          "publicationUrl",
+          "closeReason",
+          "createdAt",
+          "respondBy",
+          "acceptedAt",
+          "publishedAt",
+          "autoCompleteAt",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderState"
+          },
+          "companyProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "bloggerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bloggerName": {
+            "type": "string"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "channelUrl": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "bloggerPayout": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "pinHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "keepDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "brief": {
+            "type": "string"
+          },
+          "publicationUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "respondBy": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "autoCompleteAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderState": {
+        "enum": [
+          "awaitingBlogger",
+          "accepted",
+          "published",
+          "completed",
+          "declined",
+          "cancelled",
+          "expired"
+        ]
       },
       "OwnBloggerProfileResponse": {
         "required": [
@@ -2603,6 +3881,80 @@
             "type": "string"
           }
         }
+      },
+      "PayoutRequisites": {
+        "required": [
+          "recipient",
+          "bankName",
+          "mfo",
+          "accountNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "mfo": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          }
+        }
+      },
+      "PayoutResponse": {
+        "required": [
+          "id",
+          "amount",
+          "status",
+          "requisites",
+          "rejectReason",
+          "createdAt",
+          "processedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PayoutState"
+          },
+          "requisites": {
+            "type": "string"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PayoutState": {
+        "enum": [
+          "requested",
+          "paid",
+          "rejected"
+        ]
       },
       "PendingOwnershipResponse": {
         "required": [
@@ -2888,6 +4240,17 @@
           }
         }
       },
+      "PublishOrderRequest": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "RegisterRequest": {
         "required": [
           "email",
@@ -2920,6 +4283,17 @@
         }
       },
       "RejectOwnershipRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RejectPayoutRequest": {
         "required": [
           "reason"
         ],
@@ -3174,6 +4548,66 @@
           }
         }
       },
+      "StaffPayoutResponse": {
+        "required": [
+          "id",
+          "userId",
+          "email",
+          "amount",
+          "status",
+          "requisites",
+          "bankReference",
+          "rejectReason",
+          "createdAt",
+          "processedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PayoutState"
+          },
+          "requisites": {
+            "$ref": "#/components/schemas/PayoutRequisites"
+          },
+          "bankReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "StatsLevel": {
         "enum": [
           "declared",
@@ -3192,6 +4626,46 @@
             "type": "string"
           }
         }
+      },
+      "TopUpResponse": {
+        "required": [
+          "id",
+          "amount",
+          "status",
+          "provider",
+          "paymentUrl",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TopUpState"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "paymentUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TopUpState": {
+        "enum": [
+          "pending",
+          "succeeded",
+          "failed"
+        ]
       },
       "TwoFactorCodeRequest": {
         "required": [
@@ -3232,6 +4706,42 @@
             "type": "string"
           }
         }
+      },
+      "WalletResponse": {
+        "required": [
+          "available",
+          "inOrders",
+          "payoutsInProgress",
+          "commissionPercent",
+          "minTopUp",
+          "minPayout"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "inOrders": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "payoutsInProgress": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "commissionPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "minTopUp": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "minPayout": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        }
       }
     }
   },
@@ -3259,6 +4769,15 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Wallet"
+    },
+    {
+      "name": "Orders"
+    },
+    {
+      "name": "Payments admin"
     }
   ]
 }

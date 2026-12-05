@@ -29,6 +29,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["ConnectionStrings:Redis"] = "127.0.0.1:1",
         ["Infrastructure:RabbitMqUri"] = "amqp://x:x@127.0.0.1:1/",
         ["Infrastructure:MinioEndpoint"] = "http://127.0.0.1:1",
+
+        // Сроки заказов тесты проверяют сами (IOrderService.SweepAsync), фоновая задача не мешает.
+        ["Orders:BackgroundSweep"] = "false",
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

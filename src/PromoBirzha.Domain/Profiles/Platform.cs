@@ -90,6 +90,18 @@ public static partial class PlatformRules
         _ => throw new ArgumentOutOfRangeException(nameof(platform), platform, null),
     };
 
+    /// <summary>Ссылка на публикацию на этой площадке: https и домен площадки (для YouTube — и youtu.be).</summary>
+    public static bool IsPublicationUrl(Platform platform, string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return false;
+        }
+
+        var host = uri.Host.ToLowerInvariant();
+        return HostMatches(platform, host) || (platform == Platform.YouTube && host == "youtu.be");
+    }
+
     private static bool HostMatches(Platform platform, string host) => platform switch
     {
         Platform.Instagram => host is "instagram.com" or "www.instagram.com",
