@@ -9,6 +9,9 @@ public enum OneTimeTokenPurpose
 
     /// <summary>Смена почты: ссылка уходит на новый адрес, сам адрес лежит в <see cref="OneTimeToken.NewEmail"/>.</summary>
     EmailChange = 3,
+
+    /// <summary>Привязка Telegram: код уходит боту в /start, а не в письме.</summary>
+    TelegramLink = 4,
 }
 
 /// <summary>Одноразовая ссылка из письма. Хранится только хэш, срок короткий.</summary>

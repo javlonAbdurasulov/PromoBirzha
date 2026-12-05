@@ -47,9 +47,12 @@ public sealed class OrderHub(IOrderChatService chat) : Hub
     public Task Unwatch(Guid orderId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, OrderGroup(orderId));
 }
 
-/// <summary>Доставка обновлений заказов через SignalR.</summary>
-internal sealed class HubOrderRealtime(IHubContext<OrderHub> hub) : IOrderRealtime
+/// <summary>Доставка обновлений заказов и уведомлений через SignalR.</summary>
+internal sealed class HubOrderRealtime(IHubContext<OrderHub> hub) : IOrderRealtime, PromoBirzha.Application.Notifications.INotificationRealtime
 {
+    public Task NotificationAddedAsync(Guid userId, PromoBirzha.Application.Notifications.NotificationResponse notification, CancellationToken cancellationToken) =>
+        hub.Clients.Group(OrderHub.UserGroup(userId)).SendAsync("notificationAdded", notification, cancellationToken);
+
     public Task MessageAddedAsync(MessageResponse message, Guid companyUserId, Guid bloggerUserId, CancellationToken cancellationToken) =>
         Task.WhenAll(
             hub.Clients.Group(OrderHub.OrderGroup(message.OrderId)).SendAsync("messageAdded", message, cancellationToken),

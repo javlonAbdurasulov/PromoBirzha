@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using PromoBirzha.Application.Abstractions;
 
 namespace PromoBirzha.Api.IntegrationTests;
 
@@ -132,7 +133,16 @@ internal sealed partial class AuthClient(ApiFactory factory)
     /// <summary>Токен из последнего письма со ссылкой на <paramref name="path"/>.</summary>
     public string LastToken(string email, string path)
     {
-        var message = _factory.Emails.To(email).LastOrDefault(m => m.Body.Contains($"/{path}#token=", StringComparison.Ordinal));
+        // С настоящей очередью (CaptureOutbox = false) письмо приходит не сразу — ждём до 20 секунд.
+        var deadline = DateTime.UtcNow.AddSeconds(_factory.CaptureOutbox ? 0 : 20);
+        EmailMessage? message;
+        while ((message = _factory.Emails.To(email).Concat(_factory.Sent.To(email))
+                   .LastOrDefault(m => m.Body.Contains($"/{path}#token=", StringComparison.Ordinal))) is null
+               && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(100);
+        }
+
         Assert.NotNull(message);
         return TokenRegex().Match(message.Body).Groups[1].Value;
     }

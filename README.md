@@ -115,6 +115,19 @@ Redis не отвечает — каталог читается из базы. �
 (`/admin/disputes/:id`); отзыв — в карточке выполненного заказа; отзывы компаний — в профиле блогера. Как устроено —
 `docs/adr/0013-chat-disputes-reviews.md`.
 
+## Уведомления и журнал действий
+
+Письма и уведомления сохраняются вместе с изменением (outbox) и уходят через RabbitMQ: если брокер или почта
+недоступны, они дождутся и придут. Колокольчик — `GET /api/notifications` и событие `notificationAdded` в хабе
+`/hubs/orders`; куда ещё слать (почта, Telegram) по категориям — `/api/notifications/settings`.
+Панель RabbitMQ: http://localhost:15672 (логин и пароль — из `docker-compose.yml`), неразобранные события — в очередях `*.dead`.
+
+Telegram локально: создайте бота у @BotFather и задайте в user-secrets проекта API
+`Telegram:Mode=Polling`, `Telegram:BotToken`, `Telegram:BotUsername` (без @). Токен в файлы не кладите.
+
+Журнал действий сотрудников (выплаты, споры, владение площадками) — `GET /api/admin/audit`, только админ с 2FA;
+изменить или удалить записи нельзя даже из базы. Как устроено — `docs/adr/0014-outbox-notifications-audit.md`.
+
 ## Вход и учётные записи
 
 Как устроено и почему — `docs/adr/0007-authentication.md`. Коротко для фронта:
@@ -171,6 +184,18 @@ npm run build          # продовая сборка в web/dist
 | Поле, которого нет во входном DTO (role, rating), игнорируется | `AuthFlowTests.Fields_missing_from_the_input_dto_are_ignored` |
 | Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
 | Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
+
+## Definition of Done фазы 05 (бэкенд)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Письмо уходит через outbox и RabbitMQ и переживает сбой почты, не дублируясь | `NotificationsTests.Letters_go_through_the_queue_…` |
+| Новый заказ появляется в колокольчике сразу (SignalR) и отмечается прочитанным; чужие не видны | `NotificationsTests.The_bell_shows_new_orders_live_…` |
+| Поток сообщений в переписке — одно уведомление, пока не прочитано | `NotificationsTests.A_burst_of_chat_messages_…` |
+| Настройки отключают письма по категории, колокольчик остаётся | `NotificationsTests.Settings_turn_off_letters_…` |
+| Telegram привязывается одноразовым кодом, webhook проверяет секрет, блокировка бота снимает привязку | `NotificationsTests.Telegram_is_linked_…`, `The_webhook_is_closed_…` |
+| Действия сотрудников с деньгами и спорами записаны; читает только админ с 2FA; изменить нельзя | `AuditTests` |
+| Повторы считаются только по отказам своей очереди | `NotificationTests.Failed_attempts_…` |
 
 ## Definition of Done фазы 04
 
@@ -260,6 +285,6 @@ openapi/v1.json              контракт для фронтенда
 Никаких секретов в файлах. Только переменные окружения:
 `ConnectionStrings__Postgres`, `ConnectionStrings__Redis`, `Infrastructure__RabbitMqUri`, `Infrastructure__MinioEndpoint`, `ASPNETCORE_ENVIRONMENT=Production`,
 `Auth__SigningKey` (base64 от 32 байт, например `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))`),
-`Auth__FrontendBaseUrl`, `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
+`Auth__FrontendBaseUrl`, `Telegram__Mode=Webhook`, `Telegram__BotToken`, `Telegram__BotUsername`, `Telegram__WebhookSecret` (от 32 символов), `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
 Без `Auth__SigningKey` API в Production не стартует. Локально ключ не нужен: он создаётся при старте.
 В Production `/openapi/v1.json` не публикуется.

@@ -5,10 +5,12 @@ using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Profiles;
+using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Reviews;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
@@ -17,14 +19,15 @@ using PromoBirzha.SharedKernel;
 namespace PromoBirzha.Infrastructure.Orders;
 
 /// <summary>
-/// Заказы и эскроу. Каждый переход статуса и движение денег сохраняются одним SaveChanges — одной транзакцией базы:
-/// не бывает «статус сменился, а деньги не вернулись». Конфликт версий (две вкладки, фоновая задача)
-/// повторяет операцию по свежим данным.
+/// Заказы и эскроу. Каждый переход статуса, движение денег и уведомления сторонам (outbox) сохраняются одним
+/// SaveChanges — одной транзакцией базы: не бывает «статус сменился, а деньги не вернулись» или «заказ принят,
+/// а уведомление потерялось». Конфликт версий (две вкладки, фоновая задача) повторяет операцию по свежим данным.
 /// </summary>
 internal sealed partial class OrderService(
     AppDbContext db,
     LedgerBook book,
     Notifier notifier,
+    Application.Audit.IAuditLog audit,
     IOptions<OrdersOptions> orders,
     IOptions<PaymentsOptions> payments,
     IOptions<MarketOptions> market,
@@ -144,6 +147,23 @@ internal sealed partial class OrderService(
 
             db.Orders.Add(order);
             book.Record(hold.Value);
+            await notifier.StageAsync(
+                order.BloggerUserId,
+                NotificationCategory.Orders,
+                $"Новый заказ от {order.CompanyName}",
+                $"{FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} вам. Ответьте до {Local(order.RespondBy, order)}.",
+                $"orders/{order.Id}",
+                $"""
+                Здравствуйте!
+
+                {order.CompanyName} заказывает {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}.
+                Оплата {MoneyText.Format(order.PriceMinor, order.Currency)} уже заморожена на платформе; вы получите
+                {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} после выхода поста.
+
+                Ответьте до {Local(order.RespondBy, order)}, иначе заказ отменится: {notifier.Link($"orders/{order.Id}")}
+                """,
+                order.Id,
+                cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             created = true;
             return Result.Success(order);
@@ -155,23 +175,6 @@ internal sealed partial class OrderService(
         }
 
         var placed = result.Value;
-        if (created)
-        {
-            await notifier.SendAsync(
-                placed.BloggerUserId,
-                $"Новый заказ от {placed.CompanyName}",
-                $"""
-                Здравствуйте!
-
-                {placed.CompanyName} заказывает {FormatText(placed)} на {placed.PublishOn:dd.MM.yyyy}.
-                Оплата {MoneyText.Format(placed.PriceMinor, placed.Currency)} уже заморожена на платформе; вы получите
-                {MoneyText.Format(placed.BloggerPayoutMinor, placed.Currency)} после выхода поста.
-
-                Ответьте до {Local(placed.RespondBy, placed)}, иначе заказ отменится: {notifier.Link($"orders/{placed.Id}")}
-                """,
-                cancellationToken);
-        }
-
         if (created)
         {
             await realtime.OrderChangedAsync(placed.Id, placed.CompanyUserId, placed.BloggerUserId, cancellationToken);
@@ -202,7 +205,7 @@ internal sealed partial class OrderService(
 
     public async Task<Result<OrderResponse>> AcceptAsync(Guid bloggerUserId, Guid orderId, CancellationToken cancellationToken)
     {
-        var result = await ConflictRetry.RunAsync(db, async () =>
+        var result = await TransitionAsync(async () =>
         {
             var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.BloggerUserId == bloggerUserId, cancellationToken);
             if (order is null)
@@ -225,20 +228,25 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(reserved.Error);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
             return Result.Success(order);
-        });
-
-        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
+        },
+        order => notifier.StageAsync(
             order.CompanyUserId,
+            NotificationCategory.Orders,
             $"{order.BloggerName} принял заказ",
+            $"{order.BloggerName} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. Когда пост выйдет, попросим вас его проверить.",
+            $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
             {order.BloggerName} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)} в @{order.Handle}.
             Когда пост выйдет, блогер пришлёт ссылку, а мы попросим вас подтвердить: {notifier.Link($"orders/{order.Id}")}
             """,
-            cancellationToken));
+            order.Id,
+            cancellationToken),
+        cancellationToken);
+
+        return await AfterAsync(result, bloggerUserId, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> DeclineAsync(Guid bloggerUserId, Guid orderId, DeclineOrderRequest request, CancellationToken cancellationToken)
@@ -249,7 +257,7 @@ internal sealed partial class OrderService(
             return Result.Failure<OrderResponse>(FieldErrors.Single("reason", $"Коротко объясните заказчику причину: до {Order.ReasonMaxLength} символов."));
         }
 
-        var result = await ConflictRetry.RunAsync(db, async () =>
+        var result = await TransitionAsync(async () =>
         {
             var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.BloggerUserId == bloggerUserId, cancellationToken);
             if (order is null)
@@ -265,13 +273,14 @@ internal sealed partial class OrderService(
             }
 
             await RefundAsync(order, now, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
             return Result.Success(order);
-        });
-
-        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
+        },
+        order => notifier.StageAsync(
             order.CompanyUserId,
+            NotificationCategory.Orders,
             $"{order.BloggerName} отказался от заказа",
+            $"Причина: {order.CloseReason} Деньги вернулись на баланс.",
+            $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
@@ -279,7 +288,11 @@ internal sealed partial class OrderService(
 
             {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс — можно выбрать другого блогера: {notifier.Link("catalog")}
             """,
-            cancellationToken));
+            order.Id,
+            cancellationToken),
+        cancellationToken);
+
+        return await AfterAsync(result, bloggerUserId, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> CancelAsync(Guid companyUserId, Guid orderId, CancelOrderRequest request, CancellationToken cancellationToken)
@@ -290,7 +303,7 @@ internal sealed partial class OrderService(
             return Result.Failure<OrderResponse>(FieldErrors.Single("reason", $"Не длиннее {Order.ReasonMaxLength} символов."));
         }
 
-        var result = await ConflictRetry.RunAsync(db, async () =>
+        var result = await TransitionAsync(async () =>
         {
             var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
             if (order is null)
@@ -306,26 +319,31 @@ internal sealed partial class OrderService(
             }
 
             await RefundAsync(order, now, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
             return Result.Success(order);
-        });
-
-        return await AfterAsync(result, companyUserId, cancellationToken, order => notifier.SendAsync(
+        },
+        order => notifier.StageAsync(
             order.BloggerUserId,
+            NotificationCategory.Orders,
             $"{order.CompanyName} отменила заказ",
+            $"Заказ на {order.PublishOn:dd.MM.yyyy} отменён, деньги вернулись заказчику.",
+            $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
             {order.CompanyName} отменила заказ на {order.PublishOn:dd.MM.yyyy}.{(order.CloseReason is null ? string.Empty : $" Причина: {order.CloseReason}")}
             Деньги вернулись заказчику. Подробности: {notifier.Link($"orders/{order.Id}")}
             """,
-            cancellationToken));
+            order.Id,
+            cancellationToken),
+        cancellationToken);
+
+        return await AfterAsync(result, companyUserId, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> PublishAsync(Guid bloggerUserId, Guid orderId, PublishOrderRequest request, CancellationToken cancellationToken)
     {
         var url = request.Url?.Trim() ?? string.Empty;
-        var result = await ConflictRetry.RunAsync(db, async () =>
+        var result = await TransitionAsync(async () =>
         {
             var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.BloggerUserId == bloggerUserId, cancellationToken);
             if (order is null)
@@ -349,13 +367,14 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(published.Error);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
             return Result.Success(order);
-        });
-
-        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
+        },
+        order => notifier.StageAsync(
             order.CompanyUserId,
+            NotificationCategory.Orders,
             $"{order.BloggerName}: пост вышел, проверьте",
+            $"Проверьте пост и подтвердите до {Local(order.AutoCompleteAt!.Value, order)} — иначе оплата уйдёт автоматически.",
+            $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
@@ -364,23 +383,30 @@ internal sealed partial class OrderService(
             Проверьте пост и подтвердите заказ: {notifier.Link($"orders/{order.Id}")}
             Если не подтвердите до {Local(order.AutoCompleteAt!.Value, order)}, оплата уйдёт блогеру автоматически.
             """,
-            cancellationToken));
+            order.Id,
+            cancellationToken),
+        cancellationToken);
+
+        return await AfterAsync(result, bloggerUserId, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> ConfirmAsync(Guid companyUserId, Guid orderId, CancellationToken cancellationToken)
     {
-        var result = await ConflictRetry.RunAsync(db, async () =>
-        {
-            var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
-            if (order is null)
+        var result = await TransitionAsync(
+            async () =>
             {
-                return Result.Failure<Order>(OrderErrors.NotFound);
-            }
+                var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
+                if (order is null)
+                {
+                    return Result.Failure<Order>(OrderErrors.NotFound);
+                }
 
-            return await CompleteAsync(order, automatic: false, cancellationToken);
-        });
+                return await CompleteAsync(order, automatic: false, cancellationToken);
+            },
+            order => StageCompletedAsync(order, cancellationToken),
+            cancellationToken);
 
-        return await AfterAsync(result, companyUserId, cancellationToken, order => NotifyCompletedAsync(order, cancellationToken));
+        return await AfterAsync(result, companyUserId, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> GetForStaffAsync(Guid orderId, CancellationToken cancellationToken)
@@ -397,7 +423,7 @@ internal sealed partial class OrderService(
             return Result.Failure<OrderResponse>(FieldErrors.Single("reason", $"Опишите, что не так с постом: от 10 до {Order.ReasonMaxLength * 3} символов."));
         }
 
-        var result = await ConflictRetry.RunAsync(db, async () =>
+        var result = await TransitionAsync(async () =>
         {
             var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
             if (order is null)
@@ -411,13 +437,14 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(opened.Error);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
             return Result.Success(order);
-        });
-
-        return await AfterAsync(result, companyUserId, cancellationToken, order => notifier.SendAsync(
+        },
+        order => notifier.StageAsync(
             order.BloggerUserId,
+            NotificationCategory.Orders,
             $"{order.CompanyName} оспорила пост",
+            $"Оплата заморожена до решения модератора. Ответьте в переписке заказа.",
+            $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
@@ -426,7 +453,11 @@ internal sealed partial class OrderService(
 
             Оплата заморожена до решения модератора. Ответьте в переписке заказа — модератор её прочитает: {notifier.Link($"orders/{order.Id}")}
             """,
-            cancellationToken));
+            order.Id,
+            cancellationToken),
+        cancellationToken);
+
+        return await AfterAsync(result, companyUserId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<OrderResponse>> DisputesAsync(CancellationToken cancellationToken)
@@ -477,6 +508,34 @@ internal sealed partial class OrderService(
                 await RefundAsync(disputed, now, cancellationToken);
             }
 
+            var outcome = forBlogger
+                ? $"Оплата {MoneyText.Format(disputed.BloggerPayoutMinor, disputed.Currency)} ушла блогеру."
+                : $"{MoneyText.Format(disputed.PriceMinor, disputed.Currency)} вернулись заказчику.";
+            foreach (var userId in new[] { disputed.CompanyUserId, disputed.BloggerUserId })
+            {
+                await notifier.StageAsync(
+                    userId,
+                    NotificationCategory.Orders,
+                    "Спор по заказу решён",
+                    $"{outcome} Комментарий модератора: {disputed.Resolution}",
+                    $"orders/{disputed.Id}",
+                    $"""
+                    Здравствуйте!
+
+                    Модератор рассмотрел спор по заказу на {disputed.PublishOn:dd.MM.yyyy}. {outcome}
+                    Комментарий модератора: {disputed.Resolution}
+
+                    Подробности: {notifier.Link($"orders/{disputed.Id}")}
+                    """,
+                    disputed.Id,
+                    cancellationToken);
+            }
+
+            audit.Record(
+                Domain.Audit.AuditActions.DisputeResolved,
+                "order",
+                disputed.Id,
+                $"{(forBlogger ? "Оплата блогеру" : "Возврат компании")}. {comment}");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(disputed);
         });
@@ -487,25 +546,6 @@ internal sealed partial class OrderService(
         }
 
         var order = result.Value;
-        var outcome = forBlogger
-            ? $"Оплата {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} ушла блогеру."
-            : $"{MoneyText.Format(order.PriceMinor, order.Currency)} вернулись заказчику.";
-        foreach (var userId in new[] { order.CompanyUserId, order.BloggerUserId })
-        {
-            await notifier.SendAsync(
-                userId,
-                "Спор по заказу решён",
-                $"""
-                Здравствуйте!
-
-                Модератор рассмотрел спор по заказу на {order.PublishOn:dd.MM.yyyy}. {outcome}
-                Комментарий модератора: {order.Resolution}
-
-                Подробности: {notifier.Link($"orders/{order.Id}")}
-                """,
-                cancellationToken);
-        }
-
         await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
         return Result.Success(ToResponse(order, OrderView.Staff));
     }
@@ -531,7 +571,15 @@ internal sealed partial class OrderService(
                 var moment = time.GetUtcNow();
                 if (order.Status == OrderStatus.Published)
                 {
-                    return await CompleteAsync(order, automatic: true, cancellationToken);
+                    var completed = await CompleteAsync(order, automatic: true, cancellationToken);
+                    if (completed.IsFailure)
+                    {
+                        return completed;
+                    }
+
+                    await StageCompletedAsync(order, cancellationToken);
+                    await db.SaveChangesAsync(cancellationToken);
+                    return completed;
                 }
 
                 var expired = order.Expire(moment);
@@ -541,6 +589,7 @@ internal sealed partial class OrderService(
                 }
 
                 await RefundAsync(order, moment, cancellationToken);
+                await StageExpiredAsync(order, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success(order);
             });
@@ -555,39 +604,12 @@ internal sealed partial class OrderService(
             processed++;
             var closed = result.Value;
             await realtime.OrderChangedAsync(closed.Id, closed.CompanyUserId, closed.BloggerUserId, cancellationToken);
-            if (closed.Status == OrderStatus.Completed)
-            {
-                await NotifyCompletedAsync(closed, cancellationToken);
-            }
-            else
-            {
-                await notifier.SendAsync(
-                    closed.CompanyUserId,
-                    $"{closed.BloggerName} не ответил на заказ",
-                    $"""
-                    Здравствуйте!
-
-                    {closed.BloggerName} не ответил на заказ на {closed.PublishOn:dd.MM.yyyy} вовремя.
-                    {MoneyText.Format(closed.PriceMinor, closed.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
-                    """,
-                    cancellationToken);
-                await notifier.SendAsync(
-                    closed.BloggerUserId,
-                    "Заказ отменён: не было ответа",
-                    $"""
-                    Здравствуйте!
-
-                    Вы не ответили на заказ {closed.CompanyName} на {closed.PublishOn:dd.MM.yyyy}, и он отменился.
-                    Чтобы не пропускать заказы, держите календарь свободных дат актуальным: {notifier.Link("blogger")}
-                    """,
-                    cancellationToken);
-            }
         }
 
         return processed;
     }
 
-    /// <summary>Компания подтвердила пост или истёк срок проверки: переход и выплата блогеру одной транзакцией.</summary>
+    /// <summary>Компания подтвердила пост или истёк срок проверки: переход и выплата блогеру. Сохраняет вызывающий — вместе с уведомлением.</summary>
     private async Task<Result<Order>> CompleteAsync(Order order, bool automatic, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -598,7 +620,6 @@ internal sealed partial class OrderService(
         }
 
         await ReleaseAsync(order, now, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
         return Result.Success(order);
     }
 
@@ -634,9 +655,12 @@ internal sealed partial class OrderService(
             new Leg(wallet, order.PriceMinor)).Value);
     }
 
-    private Task NotifyCompletedAsync(Order order, CancellationToken cancellationToken) => notifier.SendAsync(
+    private Task StageCompletedAsync(Order order, CancellationToken cancellationToken) => notifier.StageAsync(
         order.BloggerUserId,
+        NotificationCategory.Money,
         "Оплата за пост пришла",
+        $"{MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} за заказ {order.CompanyName} — на вашем балансе.",
+        "wallet",
         $"""
         Здравствуйте!
 
@@ -644,13 +668,58 @@ internal sealed partial class OrderService(
         (цена {MoneyText.Format(order.PriceMinor, order.Currency)} минус комиссия платформы).
         Вывести деньги на счёт: {notifier.Link("wallet")}
         """,
+        order.Id,
         cancellationToken);
 
-    private async Task<Result<OrderResponse>> AfterAsync(
-        Result<Order> result,
-        Guid viewerId,
-        CancellationToken cancellationToken,
-        Func<Order, Task> notify)
+    /// <summary>Блогер не ответил вовремя: обеим сторонам.</summary>
+    private async Task StageExpiredAsync(Order order, CancellationToken cancellationToken)
+    {
+        await notifier.StageAsync(
+            order.CompanyUserId,
+            NotificationCategory.Orders,
+            $"{order.BloggerName} не ответил на заказ",
+            $"{MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на баланс — можно выбрать другого блогера.",
+            $"orders/{order.Id}",
+            $"""
+            Здравствуйте!
+
+            {order.BloggerName} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
+            {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
+            """,
+            order.Id,
+            cancellationToken);
+        await notifier.StageAsync(
+            order.BloggerUserId,
+            NotificationCategory.Orders,
+            "Заказ отменён: не было ответа",
+            $"Вы не ответили на заказ {order.CompanyName} на {order.PublishOn:dd.MM.yyyy}. Держите календарь свободных дат актуальным.",
+            $"orders/{order.Id}",
+            $"""
+            Здравствуйте!
+
+            Вы не ответили на заказ {order.CompanyName} на {order.PublishOn:dd.MM.yyyy}, и он отменился.
+            Чтобы не пропускать заказы, держите календарь свободных дат актуальным: {notifier.Link("blogger")}
+            """,
+            order.Id,
+            cancellationToken);
+    }
+
+    /// <summary>Изменение и уведомление сторонам — одним SaveChanges; конфликт версий повторяет всё по свежим данным.</summary>
+    private Task<Result<Order>> TransitionAsync(Func<Task<Result<Order>>> change, Func<Order, Task> stage, CancellationToken cancellationToken) =>
+        ConflictRetry.RunAsync(db, async () =>
+        {
+            var changed = await change();
+            if (changed.IsFailure)
+            {
+                return changed;
+            }
+
+            await stage(changed.Value);
+            await db.SaveChangesAsync(cancellationToken);
+            return changed;
+        });
+
+    private async Task<Result<OrderResponse>> AfterAsync(Result<Order> result, Guid viewerId, CancellationToken cancellationToken)
     {
         if (result.IsFailure)
         {
@@ -658,7 +727,6 @@ internal sealed partial class OrderService(
         }
 
         var order = result.Value;
-        await notify(order);
         await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
         return Result.Success(await RespondAsync(order, viewerId, cancellationToken));
     }

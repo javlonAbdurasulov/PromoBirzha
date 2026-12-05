@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Reviews;
 using PromoBirzha.Domain.Users;
+using PromoBirzha.Infrastructure.Messaging;
 
 namespace PromoBirzha.Infrastructure.Persistence;
 
@@ -46,6 +49,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TopUp> TopUps => Set<TopUp>();
 
     public DbSet<Payout> Payouts => Set<Payout>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<InboxRecord> InboxRecords => Set<InboxRecord>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+
+    public DbSet<TelegramLink> TelegramLinks => Set<TelegramLink>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
