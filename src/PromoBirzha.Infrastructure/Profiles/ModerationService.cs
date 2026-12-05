@@ -10,7 +10,7 @@ namespace PromoBirzha.Infrastructure.Profiles;
 /// Модератор открывает аккаунт по ссылке, ищет код в описании и подтверждает или отклоняет.
 /// Подтвердить один аккаунт площадки у двух блогеров нельзя: это держит уникальный индекс в базе.
 /// </summary>
-internal sealed class ModerationService(AppDbContext db, TimeProvider time) : IModerationService
+internal sealed class ModerationService(AppDbContext db, Application.Audit.IAuditLog audit, TimeProvider time) : IModerationService
 {
     public async Task<IReadOnlyList<PendingOwnershipResponse>> GetPendingOwnershipAsync(CancellationToken cancellationToken)
     {
@@ -49,6 +49,7 @@ internal sealed class ModerationService(AppDbContext db, TimeProvider time) : IM
             return approved;
         }
 
+        audit.Record(Domain.Audit.AuditActions.OwnershipApproved, "channel", channel.Id, $"{channel.Platform} @{channel.Handle}");
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -78,6 +79,7 @@ internal sealed class ModerationService(AppDbContext db, TimeProvider time) : IM
             return rejected;
         }
 
+        audit.Record(Domain.Audit.AuditActions.OwnershipRejected, "channel", channel.Id, $"{channel.Platform} @{channel.Handle}. Причина: {channel.OwnershipRejectReason}");
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

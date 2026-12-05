@@ -8,22 +8,28 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Auth;
 using PromoBirzha.Application.Catalog;
+using PromoBirzha.Application.Notifications;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Payments;
 using PromoBirzha.Application.Reviews;
 using PromoBirzha.Application.Profiles;
+using PromoBirzha.Infrastructure.Audit;
 using PromoBirzha.Infrastructure.Caching;
 using PromoBirzha.Infrastructure.Catalog;
 using PromoBirzha.Infrastructure.Email;
 using PromoBirzha.Infrastructure.HealthChecks;
 using PromoBirzha.Infrastructure.Identity;
+using PromoBirzha.Infrastructure.Messaging;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Orders;
 using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
 using PromoBirzha.Infrastructure.Reviews;
+using PromoBirzha.Infrastructure.Telegram;
 
 namespace PromoBirzha.Infrastructure;
 
@@ -55,13 +61,20 @@ public static class DependencyInjection
         services.AddSingleton<RedisConnection>();
         services.AddSingleton<ICatalogCache, RedisCatalogCache>();
         services.AddSingleton<CatalogInvalidationInterceptor>();
+        services.AddSingleton<OutboxSignal>();
+        services.AddSingleton<OutboxSignalInterceptor>();
 
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<IConfiguration>().GetConnectionString("Postgres"))
-            .AddInterceptors(provider.GetRequiredService<CatalogInvalidationInterceptor>()));
+            .AddInterceptors(
+                provider.GetRequiredService<CatalogInvalidationInterceptor>(),
+                provider.GetRequiredService<OutboxSignalInterceptor>()));
 
         services.AddAuthServices();
+        services.AddMessaging();
         services.AddEmail();
+        services.AddNotifications();
+        services.AddAudit();
         services.AddProfiles();
         services.AddPaymentsAndOrders();
 
@@ -185,7 +198,6 @@ public static class DependencyInjection
 
         services.AddSingleton<RequisitesProtection>();
         services.AddScoped<LedgerBook>();
-        services.AddScoped<Notifier>();
         services.AddScoped<IWalletService, WalletService>();
         services.AddScoped<IPayoutAdminService, PayoutAdminService>();
         services.AddScoped<IOrderService, OrderService>();
@@ -197,6 +209,35 @@ public static class DependencyInjection
         services.AddHostedService<OrderLifecycleWorker>();
     }
 
+    /// <summary>Transactional outbox → RabbitMQ → обработчики очередей (ADR 0014).</summary>
+    private static void AddMessaging(this IServiceCollection services)
+    {
+        services.AddOptions<MessagingOptions>()
+            .BindConfiguration(MessagingOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<RabbitMqConnection>();
+        services.AddScoped<Outbox>();
+        services.AddSingleton<EmailSealing>();
+
+        // Публикатор и обработчики живут в процессе API. Выключаются настройкой Messaging:Enabled=false.
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<OutboxPublisher>(provider)));
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<EmailConsumer>(provider)));
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<InAppNotificationConsumer>(provider)));
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<TelegramNotificationConsumer>(provider)));
+    }
+
+    private static IHostedService Gate(IServiceProvider provider, BackgroundService service) =>
+        provider.GetRequiredService<IOptions<MessagingOptions>>().Value.Enabled ? service : new DisabledHostedService();
+
+    private sealed class DisabledHostedService : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     private static void AddEmail(this IServiceCollection services)
     {
         services.AddOptions<EmailOptions>()
@@ -204,8 +245,46 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddSingleton<ChannelEmailOutbox>();
-        services.AddSingleton<IEmailOutbox>(provider => provider.GetRequiredService<ChannelEmailOutbox>());
-        services.AddHostedService<EmailDeliveryService>();
+        services.AddScoped<IEmailOutbox, OutboxEmailWriter>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+    }
+
+    private static void AddNotifications(this IServiceCollection services)
+    {
+        services.AddOptions<TelegramOptions>()
+            .BindConfiguration(TelegramOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(
+                options => !options.Enabled || (!string.IsNullOrWhiteSpace(options.BotToken) && !string.IsNullOrWhiteSpace(options.BotUsername)),
+                "Telegram: при Mode=Webhook или Polling нужны BotToken и BotUsername (Telegram__BotToken — из секретов, не из git).")
+            .Validate(
+                options => options.Mode != TelegramMode.Webhook || options.WebhookSecret is { Length: >= 32 },
+                "Telegram:WebhookSecret — не короче 32 символов при Mode=Webhook.")
+            .ValidateOnStart();
+
+        // Токен бота — в адресе запроса, поэтому журнал HttpClient для Telegram выключен целиком.
+        services.AddHttpClient<ITelegramBot, TelegramBot>((provider, client) =>
+            {
+                client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<TelegramOptions>>().Value.ApiBaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(40);
+            })
+            .RemoveAllLoggers();
+
+        services.AddScoped<Notifier>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ITelegramLinkService, TelegramLinkService>();
+        services.AddScoped<TelegramUpdateHandler>();
+        services.AddHostedService<TelegramPollingWorker>();
+
+        // Веб-слой подменяет на SignalR.
+        services.TryAddSingleton<INotificationRealtime, NoNotificationRealtime>();
+    }
+
+    private static void AddAudit(this IServiceCollection services)
+    {
+        // Веб-слой подменяет на сотрудника из запроса; в фоновых задачах действует «система».
+        services.TryAddScoped<IAuditActor, SystemAuditActor>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IAuditReader, AuditReader>();
     }
 }

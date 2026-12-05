@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Catalog;
 using PromoBirzha.Api.Observability;
+using PromoBirzha.Api.Notifications;
 using PromoBirzha.Api.Orders;
 using PromoBirzha.Api.Payments;
 using PromoBirzha.Api.Profiles;
@@ -44,7 +45,13 @@ builder.Services.AddFrontendCors(builder.Configuration);
 
 // Переписка и статусы заказов в реальном времени. Один экземпляр API; несколько — через Redis-backplane (BACKLOG).
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<PromoBirzha.Application.Abstractions.IOrderRealtime, HubOrderRealtime>();
+builder.Services.AddSingleton<HubOrderRealtime>();
+builder.Services.AddSingleton<PromoBirzha.Application.Abstractions.IOrderRealtime>(provider => provider.GetRequiredService<HubOrderRealtime>());
+builder.Services.AddSingleton<PromoBirzha.Application.Notifications.INotificationRealtime>(provider => provider.GetRequiredService<HubOrderRealtime>());
+
+// Журнал действий: кто из сотрудников действует и откуда — из текущего запроса.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<PromoBirzha.Application.Audit.IAuditActor, PromoBirzha.Api.Notifications.HttpAuditActor>();
 
 var app = builder.Build();
 
@@ -87,6 +94,7 @@ app.MapProfileEndpoints();
 app.MapCatalogEndpoints();
 app.MapPaymentEndpoints();
 app.MapOrderTrustEndpoints();
+app.MapNotificationEndpoints();
 app.MapHub<OrderHub>(OrderHub.Path);
 
 if (app.Environment.IsEnvironment("Testing"))

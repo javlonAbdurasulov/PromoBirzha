@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Orders;
+using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
 
@@ -12,8 +16,15 @@ namespace PromoBirzha.Infrastructure.Orders;
 /// <summary>
 /// Переписка в заказе. Стороны пишут, пока заказ открыт и ещё 30 дней после закрытия;
 /// модератор читает всегда, а пишет только в открытом споре.
+/// Уведомление о сообщении уходит, только если у получателя не было непрочитанных в этом заказе:
+/// один разговор — одно уведомление, пока человек не откроет переписку.
 /// </summary>
-internal sealed class OrderChatService(AppDbContext db, IOrderRealtime realtime, TimeProvider time) : IOrderChatService
+internal sealed class OrderChatService(
+    AppDbContext db,
+    IOrderRealtime realtime,
+    Notifier notifier,
+    IAuditLog audit,
+    TimeProvider time) : IOrderChatService
 {
     public const int PageSize = 50;
     public const int ClosedChatDays = 30;
@@ -92,6 +103,12 @@ internal sealed class OrderChatService(AppDbContext db, IOrderRealtime realtime,
         var message = OrderMessage.Write(orderId, userId, side, text, request.ClientId, now);
         db.OrderMessages.Add(message);
         await MoveReadMarkAsync(orderId, userId, now, cancellationToken);
+        await StageNotificationsAsync(order, userId, side, text, cancellationToken);
+        if (side == OrderSide.Staff)
+        {
+            audit.Record(AuditActions.StaffMessage, "order", orderId, Preview(text));
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -151,6 +168,56 @@ internal sealed class OrderChatService(AppDbContext db, IOrderRealtime realtime,
             mark.MoveTo(now);
         }
     }
+
+    private async Task StageNotificationsAsync(Order order, Guid authorId, OrderSide side, string text, CancellationToken cancellationToken)
+    {
+        var from = side switch
+        {
+            OrderSide.Company => order.CompanyName,
+            OrderSide.Blogger => order.BloggerName,
+            _ => "Модератор",
+        };
+        var preview = Preview(text);
+        foreach (var recipient in new[] { order.CompanyUserId, order.BloggerUserId })
+        {
+            if (recipient == authorId || await HasUnreadAsync(order.Id, recipient, cancellationToken))
+            {
+                continue;
+            }
+
+            await notifier.StageAsync(
+                recipient,
+                NotificationCategory.Messages,
+                $"Новое сообщение: {from}",
+                preview,
+                $"orders/{order.Id}",
+                $"""
+                Здравствуйте!
+
+                {from} — в переписке заказа на {order.PublishOn:dd.MM.yyyy}:
+
+                {preview}
+
+                Ответить: {notifier.Link($"orders/{order.Id}")}
+                """,
+                order.Id,
+                cancellationToken);
+        }
+    }
+
+    /// <summary>Есть ли у получателя непрочитанные сообщения в заказе (до нового).</summary>
+    private async Task<bool> HasUnreadAsync(Guid orderId, Guid userId, CancellationToken cancellationToken)
+    {
+        var readAt = await db.OrderReadMarks.AsNoTracking()
+            .Where(m => m.OrderId == orderId && m.UserId == userId)
+            .Select(m => (DateTimeOffset?)m.ReadAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        return await db.OrderMessages.AnyAsync(
+            m => m.OrderId == orderId && m.AuthorUserId != userId && (readAt == null || m.CreatedAt > readAt),
+            cancellationToken);
+    }
+
+    private static string Preview(string text) => text.Length <= 300 ? text : text[..299] + "…";
 
     private static OrderSide SideOf(Order order, Guid userId) =>
         order.CompanyUserId == userId ? OrderSide.Company : order.BloggerUserId == userId ? OrderSide.Blogger : OrderSide.Staff;

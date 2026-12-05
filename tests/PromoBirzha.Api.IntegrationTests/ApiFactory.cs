@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Infrastructure.Telegram;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -15,13 +16,22 @@ namespace PromoBirzha.Api.IntegrationTests;
 /// API в окружении Testing. По умолчанию все зависимости указывают на закрытый порт,
 /// чтобы тесты, которым инфраструктура не нужна, не требовали Docker.
 /// Перед первым обращением к фабрике можно поменять <see cref="Settings"/>.
-/// Письма не уходят по SMTP, а складываются в <see cref="Emails"/>.
+/// Письма не уходят по SMTP, а складываются в <see cref="Emails"/> (сразу, без очереди)
+/// или — при <see cref="CaptureOutbox"/> = false — проходят outbox и RabbitMQ и попадают в <see cref="Sent"/>.
+/// Telegram подменён на <see cref="Telegram"/>. Очередь по умолчанию выключена (Messaging:Enabled = false).
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public CollectingSink Logs { get; } = new();
 
     public CapturingEmailOutbox Emails { get; } = new();
+
+    public CapturingEmailSender Sent { get; } = new();
+
+    public FakeTelegramBot Telegram { get; } = new();
+
+    /// <summary>true — письма перехватываются до outbox; false — идут настоящим путём через очередь.</summary>
+    public bool CaptureOutbox { get; set; } = true;
 
     public Dictionary<string, string?> Settings { get; } = new()
     {
@@ -32,6 +42,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         // Сроки заказов тесты проверяют сами (IOrderService.SweepAsync), фоновая задача не мешает.
         ["Orders:BackgroundSweep"] = "false",
+
+        // Без брокера: события копятся в outbox. Тесты очереди включают её сами (MessagingFixture).
+        ["Messaging:Enabled"] = "false",
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -41,8 +54,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<ILogEventSink>(Logs);
-            services.RemoveAll<IEmailOutbox>();
-            services.AddSingleton<IEmailOutbox>(Emails);
+            if (CaptureOutbox)
+            {
+                services.RemoveAll<IEmailOutbox>();
+                services.AddSingleton<IEmailOutbox>(Emails);
+            }
+
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Sent);
+            services.RemoveAll<ITelegramBot>();
+            services.AddSingleton<ITelegramBot>(Telegram);
         });
     }
 }
@@ -66,4 +87,86 @@ public sealed class CapturingEmailOutbox : IEmailOutbox
 
     public IReadOnlyList<EmailMessage> To(string email) =>
         Messages.Where(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase)).ToList();
+}
+
+/// <summary>Письма, которые дошли до отправки через очередь.</summary>
+public sealed class CapturingEmailSender : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _messages = new();
+
+    public IReadOnlyCollection<EmailMessage> Messages => _messages.ToArray();
+
+    private int _failuresLeft;
+
+    /// <summary>Следующие <paramref name="times"/> отправок упадут — для проверки повторов.</summary>
+    public void FailNext(int times) => Volatile.Write(ref _failuresLeft, times);
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Decrement(ref _failuresLeft) >= 0)
+        {
+            throw new InvalidOperationException("SMTP недоступен (тест)");
+        }
+
+        _messages.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyList<EmailMessage> To(string email) =>
+        Messages.Where(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase)).ToList();
+}
+
+/// <summary>Бот без сети: запоминает, что отправлено, и может «быть заблокирован» в чате.</summary>
+public sealed class FakeTelegramBot : ITelegramBot
+{
+    private readonly ConcurrentQueue<(long ChatId, string Text)> _sent = new();
+
+    public ConcurrentDictionary<long, bool> BlockedChats { get; } = new();
+
+    public IReadOnlyCollection<(long ChatId, string Text)> Sent => _sent.ToArray();
+
+    public bool Enabled => true;
+
+    public Task<TelegramSendResult> SendMessageAsync(long chatId, string text, CancellationToken cancellationToken)
+    {
+        if (BlockedChats.ContainsKey(chatId))
+        {
+            return Task.FromResult(TelegramSendResult.Blocked);
+        }
+
+        _sent.Enqueue((chatId, text));
+        return Task.FromResult(TelegramSendResult.Sent);
+    }
+
+    public Task<IReadOnlyList<TelegramUpdate>> GetUpdatesAsync(long offset, int timeoutSeconds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TelegramUpdate>>([]);
+
+    public IReadOnlyList<string> To(long chatId) => Sent.Where(m => m.ChatId == chatId).Select(m => m.Text).ToList();
+}
+
+internal static class Eventually
+{
+    /// <summary>Ждать, пока условие станет истинным: очередь работает асинхронно.</summary>
+    public static async Task<T> WaitAsync<T>(Func<Task<T>> probe, Func<T, bool> done, string what, int timeoutSeconds = 20)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (true)
+        {
+            var value = await probe();
+            if (done(value))
+            {
+                return value;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new Xunit.Sdk.XunitException($"Не дождались: {what}");
+            }
+
+            await Task.Delay(100);
+        }
+    }
+
+    public static Task<T> WaitAsync<T>(Func<T> probe, Func<T, bool> done, string what, int timeoutSeconds = 20) =>
+        WaitAsync(() => Task.FromResult(probe()), done, what, timeoutSeconds);
 }

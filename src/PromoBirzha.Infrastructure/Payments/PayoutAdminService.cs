@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Payments;
+using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Payments;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
 
@@ -12,6 +16,7 @@ internal sealed class PayoutAdminService(
     LedgerBook book,
     RequisitesProtection requisites,
     Notifier notifier,
+    IAuditLog audit,
     TimeProvider time) : IPayoutAdminService
 {
     public async Task<IReadOnlyList<StaffPayoutResponse>> ListAsync(PayoutState? status, CancellationToken cancellationToken)
@@ -51,7 +56,6 @@ internal sealed class PayoutAdminService(
             return Result.Failure(FieldErrors.Single("bankReference", "Номер платёжного поручения из банка."));
         }
 
-        Payout? paid = null;
         var result = await ConflictRetry.RunUnitAsync(db, async () =>
         {
             var payout = await db.Payouts.FirstOrDefaultAsync(p => p.Id == payoutId, cancellationToken);
@@ -76,24 +80,29 @@ internal sealed class PayoutAdminService(
                 new Leg(clearing, -payout.AmountMinor),
                 new Leg(external, payout.AmountMinor)).Value);
 
-            await db.SaveChangesAsync(cancellationToken);
-            paid = payout;
-            return Result.Success();
-        });
-
-        if (result.IsSuccess && paid is not null)
-        {
-            await notifier.SendAsync(
-                paid.UserId,
+            await notifier.StageAsync(
+                payout.UserId,
+                NotificationCategory.Money,
                 "Выплата отправлена",
+                $"{MoneyText.Format(payout.AmountMinor, payout.Currency)} на {payout.MaskedRequisites}. Обычно деньги приходят в течение банковского дня.",
+                "wallet",
                 $"""
                 Здравствуйте!
 
-                Мы отправили {MoneyText.Format(paid.AmountMinor, paid.Currency)} на {paid.MaskedRequisites}.
-                Номер платёжного поручения: {paid.BankReference}. Обычно деньги приходят в течение банковского дня.
+                Мы отправили {MoneyText.Format(payout.AmountMinor, payout.Currency)} на {payout.MaskedRequisites}.
+                Номер платёжного поручения: {payout.BankReference}. Обычно деньги приходят в течение банковского дня.
                 """,
+                orderId: null,
                 cancellationToken);
-        }
+            // В журнал — сумма и номер поручения; реквизиты получателя — только маской.
+            audit.Record(
+                AuditActions.PayoutPaid,
+                "payout",
+                payout.Id,
+                $"{MoneyText.Format(payout.AmountMinor, payout.Currency)} на {payout.MaskedRequisites}, поручение {payout.BankReference}");
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        });
 
         return result;
     }
@@ -106,7 +115,6 @@ internal sealed class PayoutAdminService(
             return Result.Failure(FieldErrors.Single("reason", $"Напишите блогеру, что исправить, — до {Payout.MaxRejectReasonLength} символов."));
         }
 
-        Payout? rejected = null;
         var result = await ConflictRetry.RunUnitAsync(db, async () =>
         {
             var payout = await db.Payouts.FirstOrDefaultAsync(p => p.Id == payoutId, cancellationToken);
@@ -131,26 +139,30 @@ internal sealed class PayoutAdminService(
                 new Leg(clearing, -payout.AmountMinor),
                 new Leg(wallet, payout.AmountMinor)).Value);
 
-            await db.SaveChangesAsync(cancellationToken);
-            rejected = payout;
-            return Result.Success();
-        });
-
-        if (result.IsSuccess && rejected is not null)
-        {
-            await notifier.SendAsync(
-                rejected.UserId,
+            await notifier.StageAsync(
+                payout.UserId,
+                NotificationCategory.Money,
                 "Выплата не прошла",
+                $"Причина: {payout.RejectReason} Деньги вернулись на баланс — проверьте реквизиты и закажите выплату снова.",
+                "wallet",
                 $"""
                 Здравствуйте!
 
-                Выплату {MoneyText.Format(rejected.AmountMinor, rejected.Currency)} на {rejected.MaskedRequisites} не удалось отправить.
-                Причина: {rejected.RejectReason}
+                Выплату {MoneyText.Format(payout.AmountMinor, payout.Currency)} на {payout.MaskedRequisites} не удалось отправить.
+                Причина: {payout.RejectReason}
 
                 Деньги вернулись на баланс. Проверьте реквизиты и закажите выплату снова: {notifier.Link("wallet")}
                 """,
+                orderId: null,
                 cancellationToken);
-        }
+            audit.Record(
+                AuditActions.PayoutRejected,
+                "payout",
+                payout.Id,
+                $"{MoneyText.Format(payout.AmountMinor, payout.Currency)} на {payout.MaskedRequisites}. Причина: {payout.RejectReason}");
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        });
 
         return result;
     }

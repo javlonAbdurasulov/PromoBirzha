@@ -77,6 +77,8 @@ internal sealed partial class AuthService(
             db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Marketing, legal.PrivacyVersion, now, client.IpAddress));
         }
         var token = AddOneTimeToken(user.Id, OneTimeTokenPurpose.EmailConfirmation, now, Options.EmailConfirmationLifetime);
+        // Письмо — в той же транзакции (outbox): не сохранился пользователь — письма нет.
+        emails.Enqueue(EmailTemplates.ConfirmEmail(user.Email, Options.FrontendBaseUrl, token, Options.EmailConfirmationLifetime));
 
         try
         {
@@ -88,7 +90,6 @@ internal sealed partial class AuthService(
             return Result.Success();
         }
 
-        emails.Enqueue(EmailTemplates.ConfirmEmail(user.Email, Options.FrontendBaseUrl, token, Options.EmailConfirmationLifetime));
         LogRegistered(logger, user.Id, role);
         return Result.Success();
     }
@@ -311,8 +312,8 @@ internal sealed partial class AuthService(
             var now = time.GetUtcNow();
             await InvalidateOneTimeTokensAsync(user.Id, OneTimeTokenPurpose.PasswordReset, now, cancellationToken);
             var token = AddOneTimeToken(user.Id, OneTimeTokenPurpose.PasswordReset, now, Options.PasswordResetLifetime);
-            await db.SaveChangesAsync(cancellationToken);
             emails.Enqueue(EmailTemplates.ResetPassword(user.Email, Options.FrontendBaseUrl, token, Options.PasswordResetLifetime));
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         return Result.Success();
@@ -351,11 +352,10 @@ internal sealed partial class AuthService(
         user.ChangePassword(passwords.Hash(request.NewPassword));
         // Ссылку из письма открыл владелец почты — значит, почта подтверждена.
         user.ConfirmEmail(now);
+        emails.Enqueue(EmailTemplates.PasswordChanged(user.Email));
         await db.SaveChangesAsync(cancellationToken);
         await RevokeSessionsAsync(user.Id, exceptSessionId: null, SessionRevokeReasons.PasswordReset, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        emails.Enqueue(EmailTemplates.PasswordChanged(user.Email));
         return Result.Success();
     }
 
@@ -387,12 +387,11 @@ internal sealed partial class AuthService(
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         user.ChangePassword(passwords.Hash(request.NewPassword));
+        emails.Enqueue(EmailTemplates.PasswordChanged(user.Email));
         await db.SaveChangesAsync(cancellationToken);
         // Текущее устройство остаётся в системе, остальные выходят.
         await RevokeSessionsAsync(user.Id, sessionId, SessionRevokeReasons.PasswordChanged, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        emails.Enqueue(EmailTemplates.PasswordChanged(user.Email));
         return Result.Success();
     }
 
@@ -428,16 +427,16 @@ internal sealed partial class AuthService(
         if (await db.Users.AnyAsync(u => u.Email == newEmail, cancellationToken))
         {
             emails.Enqueue(EmailTemplates.EmailChangeTaken(newEmail));
+            await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         }
 
         await InvalidateOneTimeTokensAsync(user.Id, OneTimeTokenPurpose.EmailChange, now, cancellationToken);
         var value = SecureTokens.Create();
         db.OneTimeTokens.Add(OneTimeToken.IssueEmailChange(user.Id, newEmail, SecureTokens.Hash(value), now, Options.EmailChangeLifetime));
-        await db.SaveChangesAsync(cancellationToken);
-
         emails.Enqueue(EmailTemplates.ConfirmEmailChange(newEmail, Options.FrontendBaseUrl, value, Options.EmailChangeLifetime));
         emails.Enqueue(EmailTemplates.EmailChangeRequested(user.Email, newEmail));
+        await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 
@@ -466,6 +465,7 @@ internal sealed partial class AuthService(
         }
 
         user.ChangeEmail(newEmail, now);
+        emails.Enqueue(EmailTemplates.EmailChanged(oldEmail, newEmail));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -478,8 +478,6 @@ internal sealed partial class AuthService(
         // Почта — ключ к сбросу пароля. После смены выходим везде: если меняла не владелица, она это увидит.
         await RevokeSessionsAsync(user.Id, exceptSessionId: null, SessionRevokeReasons.EmailChanged, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        emails.Enqueue(EmailTemplates.EmailChanged(oldEmail, newEmail));
         return Result.Success();
     }
 
@@ -594,9 +592,9 @@ internal sealed partial class AuthService(
 
         var codes = RecoveryCodes.Generate();
         user.EnableTwoFactor(step.Value, codes.Select(RecoveryCodes.Hash));
+        emails.Enqueue(EmailTemplates.TwoFactorChanged(user.Email, enabled: true));
         await db.SaveChangesAsync(cancellationToken);
 
-        emails.Enqueue(EmailTemplates.TwoFactorChanged(user.Email, enabled: true));
         return Result.Success(new TwoFactorEnabledResponse(codes));
     }
 
@@ -635,9 +633,9 @@ internal sealed partial class AuthService(
         }
 
         user.DisableTwoFactor();
+        emails.Enqueue(EmailTemplates.TwoFactorChanged(user.Email, enabled: false));
         await db.SaveChangesAsync(cancellationToken);
 
-        emails.Enqueue(EmailTemplates.TwoFactorChanged(user.Email, enabled: false));
         return Result.Success();
     }
 
@@ -702,8 +700,8 @@ internal sealed partial class AuthService(
         // Новая ссылка отменяет прежние: в почте работает только последнее письмо.
         await InvalidateOneTimeTokensAsync(user.Id, OneTimeTokenPurpose.EmailConfirmation, now, cancellationToken);
         var token = AddOneTimeToken(user.Id, OneTimeTokenPurpose.EmailConfirmation, now, Options.EmailConfirmationLifetime);
-        await db.SaveChangesAsync(cancellationToken);
         emails.Enqueue(EmailTemplates.ConfirmEmail(user.Email, Options.FrontendBaseUrl, token, Options.EmailConfirmationLifetime));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task NotifyExistingAccountAsync(User user, DateTimeOffset now, CancellationToken cancellationToken)
@@ -711,6 +709,7 @@ internal sealed partial class AuthService(
         if (user.IsEmailConfirmed)
         {
             emails.Enqueue(EmailTemplates.AccountAlreadyExists(user.Email, Options.FrontendBaseUrl));
+            await db.SaveChangesAsync(cancellationToken);
         }
         else
         {

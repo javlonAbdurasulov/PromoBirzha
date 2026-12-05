@@ -1,0 +1,27 @@
+using System.Text.Json;
+using PromoBirzha.Domain.Notifications;
+
+namespace PromoBirzha.Infrastructure.Messaging;
+
+/// <summary>Типы событий — они же routing key. Меняется формат — новая версия (<c>.v2</c>), старая обрабатывается, пока есть в очереди.</summary>
+public static class MessageTypes
+{
+    /// <summary>Письмо конкретному адресу. Тело зашифровано (Data Protection): в нём бывают ссылки с токенами.</summary>
+    public const string Email = "email.v1";
+
+    /// <summary>Уведомление пользователю: в приложение и в Telegram. Письмо по нему ставится отдельно, сразу.</summary>
+    public const string Notification = "notification.v1";
+}
+
+public sealed record NotificationPayload(
+    Guid UserId,
+    NotificationCategory Category,
+    string Title,
+    string Text,
+    string Link,
+    Guid? OrderId);
+
+internal static class MessageJson
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+}
