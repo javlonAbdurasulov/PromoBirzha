@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
+import { MessageCircle } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { needsMyAction, isOpen, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { ApiError } from '@/shared/api/problem';
+import { toNumber } from '@/shared/api/required';
 import type { AccountRole, Order } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth } from '@/shared/lib/date';
+import { plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import './orders.css';
@@ -93,11 +96,27 @@ function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; r
               </span>
               <span className="order-row__date">{formatWeekdayDayMonth(order.publishOn)}</span>
               <span className="order-row__money">{formatMoney(role === 'blogger' ? order.bloggerPayout : order.price)}</span>
-              <span className={`order-status order-status--${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
+              <span className="order-row__status">
+                <span className={`order-status order-status--${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
+                <UnreadBadge count={toNumber(order.unreadMessages) ?? 0} />
+              </span>
             </Link>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+const MESSAGES = { one: 'новое сообщение', few: 'новых сообщения', many: 'новых сообщений' };
+
+function UnreadBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="unread" title={plural(count, MESSAGES)}>
+      <MessageCircle size={13} strokeWidth={2} aria-hidden="true" />
+      {count}
+      <span className="visually-hidden"> {pluralWord(count, MESSAGES)}</span>
+    </span>
   );
 }

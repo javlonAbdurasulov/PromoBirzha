@@ -187,3 +187,183 @@
   color: var(--ishkor-deep);
   text-underline-offset: 3px;
 }
+
+/* Непрочитанные сообщения в строке заказа */
+.order-row__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+/* Цитата: причина спора, решение модератора */
+.order__quote {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+}
+.order__quote p {
+  white-space: pre-line;
+}
+
+/* Переписка. Свои сообщения справа бирюзой, чужие слева на глазури, модератор — шафрановой полосой. */
+.chat__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.chat__offline,
+.chat__empty,
+.chat__closed {
+  font-size: var(--text-xs);
+  color: var(--color-text-2);
+}
+.chat__older {
+  justify-self: center;
+}
+.chat__list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat__msg {
+  display: grid;
+  gap: 2px;
+  max-width: min(78%, 60ch);
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px var(--radius-card) var(--radius-card) var(--radius-card);
+  background: var(--color-bg);
+}
+.chat__msg--mine {
+  align-self: flex-end;
+  border-radius: var(--radius-card) 4px var(--radius-card) var(--radius-card);
+  background: var(--ishkor-wash);
+}
+.chat__msg--staff {
+  align-self: stretch;
+  max-width: none;
+  border-left: 4px solid var(--saffron);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--saffron) 12%, var(--porcelain));
+}
+.chat__msg--pending {
+  opacity: 0.75;
+}
+.chat__author {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text-2);
+}
+.chat__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat__time {
+  justify-self: end;
+  font-size: 0.75rem;
+  color: var(--color-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.chat__failed {
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+}
+.chat__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+.chat__input {
+  min-height: 0;
+  resize: vertical;
+}
+.chat__error {
+  grid-column: 1 / -1;
+}
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ishkor-deep);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Отзыв: пять звёзд-радиокнопок */
+.review-form__body {
+  display: grid;
+  gap: var(--space-4);
+}
+.stars {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.stars__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.stars__star {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  color: var(--thread-strong);
+  cursor: pointer;
+}
+.stars__star--on {
+  color: var(--saffron-deep);
+}
+.stars__star--on svg {
+  fill: var(--saffron);
+}
+.stars__star:hover {
+  background: var(--color-bg);
+}
+.stars__star:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.stars__caption {
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-2);
+}

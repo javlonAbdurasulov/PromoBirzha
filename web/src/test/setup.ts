@@ -7,15 +7,21 @@ import { server } from '@/mocks/server';
 import { queryClient } from '@/shared/api/queryClient';
 import { resetLifecycleForTests } from '@/shared/auth/lifecycle';
 import { resetSessionForTests } from '@/shared/auth/session';
+import { configureOrderHub } from '@/shared/realtime/orderHub';
+import { fakeHubFactory, resetFakeHub } from './fakeHub';
 
 // jsdom не умеет прокручивать: каталог прокручивает список к началу при смене страницы.
 Element.prototype.scrollIntoView = () => undefined;
 
 // В тестах неперехваченный запрос — ошибка: тест не должен ходить в настоящую сеть.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+// Вместо SignalR — подделка: тесты сами присылают события хаба.
+beforeEach(() => configureOrderHub(fakeHubFactory));
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  configureOrderHub(null);
+  resetFakeHub();
   resetAuthMocks();
   resetProfileMocks();
   resetPaymentMocks();

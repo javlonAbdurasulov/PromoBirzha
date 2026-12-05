@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
+import { latestFor, reviewsPage, trustFor } from './trust';
 
 /**
  * Заглушки профилей: рынок, кабинет блогера и компании, публичный профиль, очередь модерации.
@@ -212,8 +213,8 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
     prices: c.adsAllowed ? c.prices : [],
     id: c.id,
   })),
-  trust: { rating: null, reviews: 0, completedDeals: 0 },
-  latestReviews: [],
+  trust: trustFor(profile.id),
+  latestReviews: latestFor(profile.id),
 });
 
 export const allProfiles = () => [demo, ...own.values()];
@@ -234,6 +235,13 @@ export const profileHandlers = [
   http.get('/api/bloggers/:profileId', ({ params }) => {
     const profile = allProfiles().find((p) => p.id === params['profileId']);
     return profile ? HttpResponse.json(toPublic(profile)) : notFound();
+  }),
+
+  http.get('/api/bloggers/:profileId/reviews', ({ request, params }) => {
+    const profile = allProfiles().find((p) => p.id === params['profileId']);
+    if (!profile) return notFound();
+    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page') ?? 1));
+    return HttpResponse.json(reviewsPage(profile.id, page));
   }),
 
   http.get('/api/blogger/profile', ({ request }) => {

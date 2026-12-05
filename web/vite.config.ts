@@ -20,6 +20,8 @@ export default defineConfig({
     proxy: {
       '/api': { target: apiTarget, changeOrigin: false },
       '/health': { target: apiTarget, changeOrigin: false },
+      // Живые обновления заказов (SignalR): WebSocket через тот же адрес.
+      '/hubs': { target: apiTarget, changeOrigin: false, ws: true },
     },
   },
   build: {

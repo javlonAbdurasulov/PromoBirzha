@@ -16,6 +16,8 @@ import { formatOnDate, formatWeekdayDayMonth } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
+import { OrderChat } from './OrderChat';
+import { ReviewCard } from './ReviewCard';
 import './orders.css';
 
 const DAYS = { one: 'день', few: 'дня', many: 'дней' };
@@ -72,6 +74,7 @@ export function OrderPage() {
             <h2 id="brief-title">Задача от заказчика</h2>
             <p className="order__brief">{data.brief}</p>
           </Card>
+          {data.disputeReason && data.status !== 'disputed' && <DisputeOutcome order={data} />}
           {data.publicationUrl && (
             <Card className="order__section">
               <h2>Публикация</h2>
@@ -82,6 +85,8 @@ export function OrderPage() {
               </a>
             </Card>
           )}
+          {(data.canReview || data.reviewedByMe) && <ReviewCard order={data} role={role} />}
+          <OrderChat order={data} viewer={role === 'blogger' ? 'blogger' : 'company'} />
         </div>
 
         <Card className="order__terms" aria-label="Условия">
@@ -178,6 +183,30 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
           </p>
         </Step>
       );
+    case 'disputed':
+      return role === 'company' ? (
+        <Step title="Спор у модератора">
+          <p>
+            {formatMoney(order.price)} заморожены, пока модератор не решит. Он посмотрит пост и переписку и либо оплатит работу
+            блогеру, либо вернёт деньги вам. Ответить модератору можно в переписке ниже.
+          </p>
+          <Quote label="Ваша причина">{order.disputeReason}</Quote>
+        </Step>
+      ) : (
+        <Step title="Заказчик не согласен с постом">
+          <p>
+            Оплата заморожена до решения модератора. Объясните в переписке, как пост соответствует задаче: модератор прочитает её
+            и решит, кому уйдут деньги.
+          </p>
+          <Quote label="Причина заказчика">{order.disputeReason}</Quote>
+        </Step>
+      );
+    case 'refunded':
+      return (
+        <Step title="Деньги возвращены по спору" tone="closed">
+          <p>{role === 'company' ? `${formatMoney(order.price)} вернулись на ваш баланс.` : 'Модератор вернул деньги заказчику.'}</p>
+        </Step>
+      );
     case 'completed':
       return (
         <Step title="Заказ выполнен" tone="done">
@@ -197,6 +226,30 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
         </Step>
       );
   }
+}
+
+function Quote({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="order__quote">
+      <span className="term__label">{label}</span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** Чем закончился спор: причина заказчика и решение модератора — обеим сторонам. */
+function DisputeOutcome({ order }: { order: Order }) {
+  return (
+    <Card className="order__section" aria-label="Спор">
+      <h2>Спор</h2>
+      <Quote label="Причина заказчика">{order.disputeReason}</Quote>
+      {order.resolution && (
+        <Quote label={order.status === 'refunded' ? 'Решение модератора: деньги заказчику' : 'Решение модератора: оплата блогеру'}>
+          {order.resolution}
+        </Quote>
+      )}
+    </Card>
+  );
 }
 
 function Step({ title, tone = 'active', children }: { title: string; tone?: 'active' | 'done' | 'closed'; children: ReactNode }) {
@@ -346,6 +399,7 @@ function PublishForm({ order }: { order: Order }) {
 
 function ConfirmStep({ order }: { order: Order }) {
   const toast = useToast();
+  const [disputing, setDisputing] = useState(false);
   const updated = useOrderUpdate();
   const confirm = useMutation({
     mutationFn: () => ordersApi.confirm(order.id),
@@ -359,15 +413,82 @@ function ConfirmStep({ order }: { order: Order }) {
     <Step title="Пост вышел — проверьте">
       <p>
         Откройте публикацию и сверьте с задачей. Подтвердите, и блогер получит оплату. Если ничего не сделать, оплата уйдёт
-        автоматически {order.autoCompleteAt ? formatMoment(order.autoCompleteAt) : 'через 3 дня'}.
+        автоматически {order.autoCompleteAt ? formatMoment(order.autoCompleteAt) : 'через 3 дня'}. Пост не по задаче — откройте
+        спор до этого срока.
       </p>
       {confirm.isError && <FormAlert>{describeError(confirm.error)}</FormAlert>}
       <div className="order__actions">
         <Button loading={confirm.isPending} loadingLabel="Подтверждаем" onClick={() => confirm.mutate()}>
           Подтвердить пост
         </Button>
+        <Button variant="secondary" onClick={() => setDisputing(true)}>
+          Не согласна с постом
+        </Button>
       </div>
+      {disputing && <DisputeDialog order={order} onClose={() => setDisputing(false)} />}
     </Step>
+  );
+}
+
+const DISPUTE_MIN = 10;
+const DISPUTE_MAX = 900;
+
+function DisputeDialog({ order, onClose }: { order: Order; onClose: () => void }) {
+  const toast = useToast();
+  const updated = useOrderUpdate();
+  const [reason, setReason] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const dispute = useMutation({
+    mutationFn: () => ordersApi.dispute(order.id, reason.trim()),
+    onSuccess: async (next) => {
+      await updated(next);
+      toast.show('Спор открыт. Модератор ответит в переписке заказа.', 'success');
+      onClose();
+    },
+  });
+
+  const serverField = dispute.error instanceof ApiError ? (dispute.error.fieldErrors['reason']?.[0] ?? null) : null;
+
+  const submit = () => {
+    if (reason.trim().length < DISPUTE_MIN) {
+      setFieldError('Опишите, что не так с постом: от 10 символов. Модератор будет решать по этому описанию и переписке.');
+      return;
+    }
+    setFieldError(null);
+    dispute.mutate();
+  };
+
+  return (
+    <Modal
+      open
+      title="Открыть спор по посту?"
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Не открывать
+          </Button>
+          <Button variant="danger" loading={dispute.isPending} loadingLabel="Открываем спор" onClick={submit}>
+            Открыть спор
+          </Button>
+        </>
+      }
+    >
+      <p>
+        Автоматическая оплата остановится, {formatMoney(order.price)} останутся замороженными. Модератор посмотрит пост и
+        переписку и решит: оплатить работу блогеру или вернуть деньги вам. Решение окончательное.
+      </p>
+      {dispute.isError && !serverField && <FormAlert>{describeError(dispute.error)}</FormAlert>}
+      <TextArea
+        label="Что не так с постом"
+        rows={4}
+        maxLength={DISPUTE_MAX}
+        value={reason}
+        hint="Например: пост удалили раньше срока, нет ссылки на сайт, не тот продукт."
+        error={fieldError ?? serverField ?? undefined}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </Modal>
   );
 }
 

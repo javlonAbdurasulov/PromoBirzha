@@ -66,8 +66,10 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
               <>
                 <strong>{formatRating(blogger.rating.value)}</strong>
                 <Star size={14} strokeWidth={1.75} className="blogger-row__star" aria-hidden="true" />
-                {plural(blogger.rating.reviews, REVIEWS)}
+                {plural(blogger.rating.reviews, REVIEWS)}, {plural(blogger.dealsCount, DEALS)}
               </>
+            ) : blogger.dealsCount > 0 ? (
+              `Пока без отзывов, ${plural(blogger.dealsCount, DEALS)}`
             ) : (
               `Новый на платформе, ${plural(blogger.dealsCount, DEALS)}`
             )}

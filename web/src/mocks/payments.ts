@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { findChannelOwner } from './profiles';
+import { addReview, hasReview, recordDeal, resetTrustMocks } from './trust';
 
 /**
  * Заглушки баланса, заказов и выплат. Деньги — BigInt в минимальных единицах, как на сервере.
@@ -19,6 +20,8 @@ let balances = new Map<string, bigint>();
 let operations = new Map<string, S['OperationResponse'][]>();
 let topUps = new Map<string, { owner: string; body: S['TopUpResponse'] }>();
 let orders: { body: Order; companyUserId: string; bloggerUserId: string; requestId: string }[] = [];
+let messages: { body: S['MessageResponse']; authorUserId: string; clientId: string }[] = [];
+let readMarks = new Map<string, string>();
 let payouts: { owner: string; email: string; body: S['PayoutResponse']; requisites: S['PayoutRequisites']; requestId: string }[] = [];
 let counter = 0;
 
@@ -34,7 +37,10 @@ export function resetPaymentMocks(): void {
   topUps = new Map();
   orders = [];
   payouts = [];
+  messages = [];
+  readMarks = new Map();
   counter = 0;
+  resetTrustMocks();
 }
 
 /** Для тестов: на балансе пользователя столько-то сумов. */
@@ -72,6 +78,32 @@ function withOrder(request: Request, id: string, side: 'company' | 'blogger' | '
   return found ? ({ order: found, who } as const) : ({ error: problem(404, 'order.not_found', 'Заказ не найден.') } as const);
 }
 
+type Entry = (typeof orders)[number];
+
+const sideOf = (entry: Entry, userId: string): 'company' | 'blogger' | null =>
+  entry.companyUserId === userId ? 'company' : entry.bloggerUserId === userId ? 'blogger' : null;
+
+/** Заказ глазами участника: непрочитанные сообщения и можно ли оставить отзыв — у каждого свои. */
+function view(entry: Entry, userId: string): Order {
+  const side = sideOf(entry, userId);
+  const readAt = readMarks.get(`${entry.body.id}:${userId}`) ?? '';
+  const unread = messages.filter((m) => m.body.orderId === entry.body.id && m.authorUserId !== userId && m.body.createdAt > readAt).length;
+  const reviewed = side !== null && hasReview(entry.body.id, side);
+  return {
+    ...entry.body,
+    unreadMessages: side === null ? 0 : unread,
+    reviewedByMe: reviewed,
+    canReview: side !== null && entry.body.status === 'completed' && !reviewed,
+  };
+}
+
+const isStaff = (who: NonNullable<ReturnType<typeof caller>>) =>
+  (who.user.me.role === 'admin' || who.user.me.role === 'moderator') && who.amr === 'mfa';
+
+let clock = 0;
+/** Время сообщений строго растёт даже внутри одной миллисекунды — иначе порядок в тестах плавает. */
+const tick = () => new Date(Math.max(Date.now(), clock + 1)).toISOString();
+
 const wrongStatus = () => problem(409, 'order.wrong_status', 'Заказ уже в другом статусе. Обновите страницу.');
 
 function close(entry: (typeof orders)[number], status: S['OrderState'], reason: string | null) {
@@ -85,10 +117,10 @@ export const paymentHandlers = [
     if (!who) return unauthorized();
     const me = who.user.me.id;
     const held = orders
-      .filter((o) => o.companyUserId === me && ['awaitingBlogger', 'accepted', 'published'].includes(o.body.status))
+      .filter((o) => o.companyUserId === me && ['awaitingBlogger', 'accepted', 'published', 'disputed'].includes(o.body.status))
       .reduce((sum, o) => sum + BigInt(o.body.price.amount), 0n);
     const expected = orders
-      .filter((o) => o.bloggerUserId === me && ['accepted', 'published'].includes(o.body.status))
+      .filter((o) => o.bloggerUserId === me && ['accepted', 'published', 'disputed'].includes(o.body.status))
       .reduce((sum, o) => sum + BigInt(o.body.bloggerPayout.amount), 0n);
     const inProgress = payouts
       .filter((p) => p.owner === me && p.body.status === 'requested')
@@ -189,12 +221,12 @@ export const paymentHandlers = [
     const who = caller(request);
     if (!who) return unauthorized();
     const me = who.user.me.id;
-    return HttpResponse.json(orders.filter((o) => o.companyUserId === me || o.bloggerUserId === me).map((o) => o.body).reverse());
+    return HttpResponse.json(orders.filter((o) => o.companyUserId === me || o.bloggerUserId === me).map((o) => view(o, me)).reverse());
   }),
 
   http.get('/api/orders/:orderId', ({ request, params }) => {
     const found = withOrder(request, str(params['orderId']), 'any');
-    return 'error' in found ? found.error : HttpResponse.json(found.order.body);
+    return 'error' in found ? found.error : HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
   http.post('/api/orders', async ({ request }) => {
@@ -260,7 +292,7 @@ export const paymentHandlers = [
     if ('error' in found) return found.error;
     if (found.order.body.status !== 'awaitingBlogger') return wrongStatus();
     found.order.body = { ...found.order.body, status: 'accepted', acceptedAt: now() };
-    return HttpResponse.json(found.order.body);
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
   http.post('/api/orders/:orderId/decline', async ({ request, params }) => {
@@ -270,7 +302,7 @@ export const paymentHandlers = [
     if (reason.length < 3) return validation('reason', 'Коротко объясните заказчику причину.');
     if (found.order.body.status !== 'awaitingBlogger') return wrongStatus();
     close(found.order, 'declined', reason);
-    return HttpResponse.json(found.order.body);
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
   http.post('/api/orders/:orderId/cancel', async ({ request, params }) => {
@@ -279,7 +311,7 @@ export const paymentHandlers = [
     const reason = (await json(request))['reason'];
     if (found.order.body.status !== 'awaitingBlogger' && found.order.body.status !== 'accepted') return wrongStatus();
     close(found.order, 'cancelled', typeof reason === 'string' ? reason : null);
-    return HttpResponse.json(found.order.body);
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
   http.post('/api/orders/:orderId/publish', async ({ request, params }) => {
@@ -297,7 +329,7 @@ export const paymentHandlers = [
       publishedAt: now(),
       autoCompleteAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
     };
-    return HttpResponse.json(found.order.body);
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
   http.post('/api/orders/:orderId/confirm', ({ request, params }) => {
@@ -306,7 +338,122 @@ export const paymentHandlers = [
     if (found.order.body.status !== 'published') return wrongStatus();
     found.order.body = { ...found.order.body, status: 'completed', closedAt: now() };
     move(found.order.bloggerUserId, BigInt(found.order.body.bloggerPayout.amount), 'orderIncome', found.order.body.id);
-    return HttpResponse.json(found.order.body);
+    recordDeal(found.order.body.bloggerProfileId);
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
+  }),
+
+  http.get('/api/orders/:orderId/messages', ({ request, params }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const entry = orders.find((o) => o.body.id === params['orderId']);
+    if (!entry || (sideOf(entry, who.user.me.id) === null && !isStaff(who))) return problem(404, 'order.not_found', 'Заказ не найден.');
+    const before = new URL(request.url).searchParams.get('before');
+    let list = messages.filter((m) => m.body.orderId === entry.body.id).map((m) => m.body);
+    const anchor = before ? list.find((m) => m.id === before) : undefined;
+    if (anchor) list = list.filter((m) => m.createdAt < anchor.createdAt);
+    const page = list.slice(-50);
+    const body: S['MessagesPageResponse'] = { items: page, hasMore: list.length > page.length };
+    return HttpResponse.json(body);
+  }),
+
+  http.post('/api/orders/:orderId/messages', async ({ request, params }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const entry = orders.find((o) => o.body.id === params['orderId']);
+    const side = entry ? sideOf(entry, who.user.me.id) : null;
+    if (!entry || (side === null && !isStaff(who))) return problem(404, 'order.not_found', 'Заказ не найден.');
+    if (side === null && entry.body.status !== 'disputed') {
+      return problem(403, 'order.chat_staff_only_in_dispute', 'Модератор пишет в переписку только во время спора.');
+    }
+    const body = await json(request);
+    const clientId = str(body['clientId']);
+    const repeat = messages.find((m) => m.authorUserId === who.user.me.id && m.clientId === clientId);
+    if (repeat) return HttpResponse.json(repeat.body, { status: 201 });
+    const text = str(body['text']).trim();
+    if (text.length === 0 || text.length > 2000) return validation('text', 'Сообщение — от 1 до 2000 символов.');
+    const createdAt = tick();
+    clock = Date.parse(createdAt);
+    const message: S['MessageResponse'] = { id: newId(), orderId: entry.body.id, side: side ?? 'staff', text, createdAt };
+    messages.push({ body: message, authorUserId: who.user.me.id, clientId });
+    readMarks.set(`${entry.body.id}:${who.user.me.id}`, createdAt);
+    return HttpResponse.json(message, { status: 201 });
+  }),
+
+  http.post('/api/orders/:orderId/messages/read', ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'any');
+    if ('error' in found) return found.error;
+    const last = messages.filter((m) => m.body.orderId === found.order.body.id).at(-1);
+    if (last) readMarks.set(`${found.order.body.id}:${found.who.user.me.id}`, last.body.createdAt);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post('/api/orders/:orderId/dispute', async ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'company');
+    if ('error' in found) return found.error;
+    const reason = str((await json(request))['reason']).trim();
+    if (reason.length < 10 || reason.length > 900) return validation('reason', 'Опишите, что не так с постом: от 10 до 900 символов.');
+    if (found.order.body.status !== 'published') return wrongStatus();
+    found.order.body = { ...found.order.body, status: 'disputed', disputeReason: reason, autoCompleteAt: null };
+    return HttpResponse.json(view(found.order, found.who.user.me.id));
+  }),
+
+  http.post('/api/orders/:orderId/review', async ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'any');
+    if ('error' in found) return found.error;
+    const entry = found.order;
+    const side = sideOf(entry, found.who.user.me.id) ?? 'company';
+    if (entry.body.status !== 'completed') return problem(409, 'review.order_not_completed', 'Отзыв можно оставить только по выполненному заказу.');
+    if (hasReview(entry.body.id, side)) return problem(409, 'review.already_written', 'Вы уже оставили отзыв по этому заказу.');
+    const body = await json(request);
+    const rating = Number(body['rating']);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return validation('rating', 'Оценка — от 1 до 5.');
+    const text = typeof body['text'] === 'string' && body['text'].trim() ? body['text'].trim() : null;
+    if (text && text.length > 1000) return validation('text', 'Отзыв — не длиннее 1000 символов.');
+    const review = addReview({
+      orderId: entry.body.id,
+      side,
+      targetProfileId: side === 'company' ? entry.body.bloggerProfileId : entry.body.companyProfileId,
+      authorName: side === 'company' ? entry.body.companyName : entry.body.bloggerName,
+      rating,
+      text,
+    });
+    return HttpResponse.json(review, { status: 201 });
+  }),
+
+  http.get('/api/admin/disputes', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    if (!isStaff(who)) return new HttpResponse(null, { status: 403 });
+    return HttpResponse.json(orders.filter((o) => o.body.status === 'disputed').map((o) => o.body));
+  }),
+
+  http.get('/api/admin/disputes/:orderId', ({ request, params }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    if (!isStaff(who)) return new HttpResponse(null, { status: 403 });
+    const entry = orders.find((o) => o.body.id === params['orderId']);
+    return entry ? HttpResponse.json(entry.body) : problem(404, 'order.not_found', 'Заказ не найден.');
+  }),
+
+  http.post('/api/admin/disputes/:orderId/resolve', async ({ request, params }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    if (!isStaff(who)) return new HttpResponse(null, { status: 403 });
+    const entry = orders.find((o) => o.body.id === params['orderId']);
+    if (!entry) return problem(404, 'order.not_found', 'Заказ не найден.');
+    const body = await json(request);
+    const comment = str(body['comment']).trim();
+    if (comment.length < 10) return validation('comment', 'Объясните решение: от 10 символов.');
+    if (entry.body.status !== 'disputed') return problem(409, 'order.not_disputed', 'Спор уже решён.');
+    if (body['decision'] === 'blogger') {
+      entry.body = { ...entry.body, status: 'completed', resolution: comment, closedAt: now() };
+      move(entry.bloggerUserId, BigInt(entry.body.bloggerPayout.amount), 'orderIncome', entry.body.id);
+      recordDeal(entry.body.bloggerProfileId);
+    } else {
+      entry.body = { ...entry.body, status: 'refunded', resolution: comment, closedAt: now() };
+      move(entry.companyUserId, BigInt(entry.body.price.amount), 'orderRefund', entry.body.id);
+    }
+    return HttpResponse.json(entry.body);
   }),
 
   http.get('/api/admin/payouts', ({ request }) => {
@@ -407,4 +554,13 @@ export function mockPayout(sums = 600_000): S['PayoutResponse'] {
   };
   payouts.push({ owner: MOCK_BLOGGER_ID, email: 'blogger@example.com', body: payout, requisites, requestId: payout.id });
   return payout;
+}
+
+/** Для тестов: сообщение в переписке заказа от компании или блогера из mockOrder. */
+export function mockMessage(orderId: string, side: 'company' | 'blogger', text: string): S['MessageResponse'] {
+  const createdAt = tick();
+  clock = Date.parse(createdAt);
+  const message: S['MessageResponse'] = { id: newId(), orderId, side, text, createdAt };
+  messages.push({ body: message, authorUserId: side === 'company' ? MOCK_COMPANY_ID : MOCK_BLOGGER_ID, clientId: message.id });
+  return message;
 }

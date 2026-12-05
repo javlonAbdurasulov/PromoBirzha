@@ -12,6 +12,7 @@ import type { DateRange, PriceInfo, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
+import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,6 +72,7 @@ export function BloggerPublicPage() {
           {data.niche}
           {data.city && <span className="public__city">, {data.city}</span>}
         </p>
+        <TrustLine profile={data} />
         {data.hasVerifiedChannel && (
           <p className="public__trust">
             <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -107,6 +109,8 @@ export function BloggerPublicPage() {
         <h2 id="public-dates">Свободные даты</h2>
         <FreeDates ranges={upcoming} />
       </section>
+
+      <ReviewsSection profile={data} />
 
       {ordering && (
         <OrderDialog profile={data} channel={ordering.channel} price={ordering.price} onClose={() => setOrdering(null)} />

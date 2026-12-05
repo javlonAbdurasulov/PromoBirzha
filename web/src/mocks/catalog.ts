@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { problem } from './auth';
 import { allProfiles } from './profiles';
+import { trustFor } from './trust';
 
 /**
  * Заглушка каталога: строки собираются из профилей заглушки (Дилноза и созданные в тестах)
@@ -90,7 +91,7 @@ function profileItems(platform: S['PlatformCode'], format: S['AdFormatCode']): I
         },
         price,
         nextFreeDate: next ?? null,
-        trust: { rating: null, reviews: 0, completedDeals: 0 },
+        trust: trustFor(profile.id),
       },
     ];
   });
