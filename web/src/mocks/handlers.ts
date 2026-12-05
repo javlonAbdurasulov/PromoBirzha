@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { authHandlers } from './auth';
 import { catalogHandlers } from './catalog';
+import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
 import { profileHandlers } from './profiles';
 
@@ -8,4 +9,11 @@ import { profileHandlers } from './profiles';
  * Заглушки API для разработки фронта, пока бэкенд фазы ещё не готов.
  * Повторяют контракт из openapi/v1.json; служебный /health/ready отвечает текстом, как настоящий.
  */
-export const handlers = [http.get('/health/ready', () => HttpResponse.text('Healthy')), ...authHandlers, ...profileHandlers, ...catalogHandlers, ...paymentHandlers];
+export const handlers = [
+  http.get('/health/ready', () => HttpResponse.text('Healthy')),
+  ...authHandlers,
+  ...profileHandlers,
+  ...catalogHandlers,
+  ...paymentHandlers,
+  ...notificationHandlers,
+];

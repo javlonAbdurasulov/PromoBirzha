@@ -1,0 +1,169 @@
+.notifications {
+  max-width: 820px;
+}
+.notifications__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.notifications__head > div:first-child {
+  display: grid;
+  gap: var(--space-3);
+}
+.notifications__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.notifications__panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.notifications__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notifications__more {
+  justify-self: center;
+}
+
+/* Настройки каналов */
+.nsettings {
+  max-width: 860px;
+}
+.nsettings__section {
+  display: grid;
+  gap: var(--space-5);
+}
+.nsettings__section h2 {
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.nsettings__text {
+  max-width: 62ch;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.nsettings__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.nsettings__table th,
+.nsettings__table td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+  text-align: center;
+  vertical-align: middle;
+}
+.nsettings__table thead th {
+  color: var(--color-text-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.nsettings__table th[scope='row'],
+.nsettings__table thead th:first-child {
+  text-align: left;
+}
+.nsettings__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.nsettings__kind {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+.nsettings__kind small {
+  max-width: 40ch;
+  color: var(--color-text-3);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.nsettings__always {
+  color: var(--color-text-3);
+  font-size: var(--text-xs);
+}
+.nsettings__box {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.nsettings__box:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+.nsettings__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Telegram */
+.telegram {
+  display: grid;
+  gap: var(--space-4);
+}
+.telegram__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.telegram__head > div {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 56ch;
+}
+.telegram__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--thread) 45%, transparent);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.telegram__state--on {
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+}
+.telegram__steps {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--thread-strong);
+  border-radius: var(--radius-card);
+}
+.telegram__steps ol {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.telegram__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .nsettings__kind small {
+    display: none;
+  }
+}

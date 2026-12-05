@@ -1,0 +1,73 @@
+.notice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.notice:hover {
+  background: color-mix(in srgb, var(--thread) 30%, transparent);
+}
+.notice:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+/* Непрочитанное: нить основы атласа слева и лёгкая бирюзовая подложка. */
+.notice--unread {
+  background: color-mix(in srgb, var(--ishkor-wash) 55%, transparent);
+}
+.notice--unread::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+.notice__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  color: var(--ishkor-deep);
+}
+.notice__icon--money {
+  color: var(--saffron-deep);
+}
+.notice__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.notice__title {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.notice--unread .notice__title {
+  font-weight: 700;
+}
+.notice__text {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.notice--compact .notice__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.notice__meta {
+  color: var(--color-text-3);
+  font-size: 0.8125rem;
+}

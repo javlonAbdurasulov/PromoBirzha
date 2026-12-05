@@ -50,6 +50,11 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { path: 'account/security', element: page(account, 'SecurityPage') },
+          { path: 'notifications', element: page(() => import('@/pages/notifications/NotificationsPage'), 'NotificationsPage') },
+          {
+            path: 'settings/notifications',
+            element: page(() => import('@/pages/notifications/NotificationSettingsPage'), 'NotificationSettingsPage'),
+          },
           { element: <RequireRole roles={['blogger']} />, children: [{ path: 'blogger', element: page(blogger, 'BloggerCabinetPage') }] },
           {
             element: <RequireRole roles={['company']} />,

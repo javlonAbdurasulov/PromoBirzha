@@ -4,7 +4,7 @@ import { getAccessToken, refreshSession } from '@/shared/auth';
 import { env } from '@/shared/config/env';
 
 /**
- * Живые обновления заказов: одно соединение SignalR на вкладку (`/hubs/orders`).
+ * Живые обновления заказов и уведомлений: одно соединение SignalR на вкладку (`/hubs/orders`).
  * Хаб только оповещает — данные по-прежнему читаются через REST, поэтому если соединения нет,
  * экраны работают как раньше, а переписка подтягивается опросом (см. usePollWhileOffline).
  */
@@ -25,6 +25,8 @@ export type HubStatus = 'off' | 'connecting' | 'live';
 export interface HubEvents {
   messageAdded: (message: import('@/shared/api/types').OrderMessage) => void;
   orderChanged: (orderId: string) => void;
+  /** Новое уведомление этому пользователю — для колокольчика. */
+  notificationAdded: (notification: import('@/shared/api/types').AppNotification) => void;
 }
 
 const HUB_PATH = '/hubs/orders';
@@ -54,7 +56,11 @@ let attempt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 const watched = new Map<string, number>();
 const statusListeners = new Set<() => void>();
-const handlers: { [K in keyof HubEvents]: Set<HubEvents[K]> } = { messageAdded: new Set(), orderChanged: new Set() };
+const handlers: { [K in keyof HubEvents]: Set<HubEvents[K]> } = {
+  messageAdded: new Set(),
+  orderChanged: new Set(),
+  notificationAdded: new Set(),
+};
 
 function setStatus(next: HubStatus) {
   if (status === next) return;
@@ -82,6 +88,7 @@ async function open() {
     const connection = factory();
     connection.on('messageAdded', (message: never) => handlers.messageAdded.forEach((handle) => handle(message)));
     connection.on('orderChanged', (orderId: never) => handlers.orderChanged.forEach((handle) => handle(orderId)));
+    connection.on('notificationAdded', (notification: never) => handlers.notificationAdded.forEach((handle) => handle(notification)));
     connection.onreconnecting(() => setStatus('connecting'));
     connection.onreconnected(() => {
       setStatus('live');
