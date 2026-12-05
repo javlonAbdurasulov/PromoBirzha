@@ -1,12 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Reviews;
 using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
@@ -27,6 +29,7 @@ internal sealed partial class OrderService(
     IOptions<PaymentsOptions> payments,
     IOptions<MarketOptions> market,
     TimeProvider time,
+    IOrderRealtime realtime,
     ILogger<OrderService> logger) : IOrderService
 {
     private const int SweepBatch = 100;
@@ -169,7 +172,12 @@ internal sealed partial class OrderService(
                 cancellationToken);
         }
 
-        return Result.Success(ToResponse(placed));
+        if (created)
+        {
+            await realtime.OrderChangedAsync(placed.Id, placed.CompanyUserId, placed.BloggerUserId, cancellationToken);
+        }
+
+        return Result.Success(await RespondAsync(placed, companyUserId, cancellationToken));
     }
 
     public async Task<IReadOnlyList<OrderResponse>> ListAsync(Guid userId, CancellationToken cancellationToken)
@@ -179,14 +187,17 @@ internal sealed partial class OrderService(
             .OrderByDescending(o => o.CreatedAt)
             .Take(100)
             .ToListAsync(cancellationToken);
-        return list.Select(ToResponse).ToList();
+        var views = await ViewsAsync(userId, list, cancellationToken);
+        return list.Select(o => ToResponse(o, views[o.Id])).ToList();
     }
 
     public async Task<Result<OrderResponse>> GetAsync(Guid userId, Guid orderId, CancellationToken cancellationToken)
     {
         var order = await db.Orders.AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == orderId && (o.CompanyUserId == userId || o.BloggerUserId == userId), cancellationToken);
-        return order is null ? Result.Failure<OrderResponse>(OrderErrors.NotFound) : Result.Success(ToResponse(order));
+        return order is null
+            ? Result.Failure<OrderResponse>(OrderErrors.NotFound)
+            : Result.Success(await RespondAsync(order, userId, cancellationToken));
     }
 
     public async Task<Result<OrderResponse>> AcceptAsync(Guid bloggerUserId, Guid orderId, CancellationToken cancellationToken)
@@ -218,7 +229,7 @@ internal sealed partial class OrderService(
             return Result.Success(order);
         });
 
-        return await AfterAsync(result, order => notifier.SendAsync(
+        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
             order.CompanyUserId,
             $"{order.BloggerName} принял заказ",
             $"""
@@ -258,7 +269,7 @@ internal sealed partial class OrderService(
             return Result.Success(order);
         });
 
-        return await AfterAsync(result, order => notifier.SendAsync(
+        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
             order.CompanyUserId,
             $"{order.BloggerName} отказался от заказа",
             $"""
@@ -299,7 +310,7 @@ internal sealed partial class OrderService(
             return Result.Success(order);
         });
 
-        return await AfterAsync(result, order => notifier.SendAsync(
+        return await AfterAsync(result, companyUserId, cancellationToken, order => notifier.SendAsync(
             order.BloggerUserId,
             $"{order.CompanyName} отменила заказ",
             $"""
@@ -342,7 +353,7 @@ internal sealed partial class OrderService(
             return Result.Success(order);
         });
 
-        return await AfterAsync(result, order => notifier.SendAsync(
+        return await AfterAsync(result, bloggerUserId, cancellationToken, order => notifier.SendAsync(
             order.CompanyUserId,
             $"{order.BloggerName}: пост вышел, проверьте",
             $"""
@@ -369,7 +380,134 @@ internal sealed partial class OrderService(
             return await CompleteAsync(order, automatic: false, cancellationToken);
         });
 
-        return await AfterAsync(result, order => NotifyCompletedAsync(order, cancellationToken));
+        return await AfterAsync(result, companyUserId, cancellationToken, order => NotifyCompletedAsync(order, cancellationToken));
+    }
+
+    public async Task<Result<OrderResponse>> GetForStaffAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        return order is null ? Result.Failure<OrderResponse>(OrderErrors.NotFound) : Result.Success(ToResponse(order, OrderView.Staff));
+    }
+
+    public async Task<Result<OrderResponse>> OpenDisputeAsync(Guid companyUserId, Guid orderId, OpenDisputeRequest request, CancellationToken cancellationToken)
+    {
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (reason.Length is < 10 or > Order.ReasonMaxLength * 3)
+        {
+            return Result.Failure<OrderResponse>(FieldErrors.Single("reason", $"Опишите, что не так с постом: от 10 до {Order.ReasonMaxLength * 3} символов."));
+        }
+
+        var result = await ConflictRetry.RunAsync(db, async () =>
+        {
+            var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
+            if (order is null)
+            {
+                return Result.Failure<Order>(OrderErrors.NotFound);
+            }
+
+            var opened = order.OpenDispute(reason, time.GetUtcNow());
+            if (opened.IsFailure)
+            {
+                return Result.Failure<Order>(opened.Error);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success(order);
+        });
+
+        return await AfterAsync(result, companyUserId, cancellationToken, order => notifier.SendAsync(
+            order.BloggerUserId,
+            $"{order.CompanyName} оспорила пост",
+            $"""
+            Здравствуйте!
+
+            {order.CompanyName} не подтвердила пост по заказу на {order.PublishOn:dd.MM.yyyy}. Что не так, по словам заказчика:
+            {order.DisputeReason}
+
+            Оплата заморожена до решения модератора. Ответьте в переписке заказа — модератор её прочитает: {notifier.Link($"orders/{order.Id}")}
+            """,
+            cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<OrderResponse>> DisputesAsync(CancellationToken cancellationToken)
+    {
+        var list = await db.Orders.AsNoTracking()
+            .Where(o => o.Status == OrderStatus.Disputed)
+            .OrderBy(o => o.DisputedAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+        return list.Select(o => ToResponse(o, OrderView.Staff)).ToList();
+    }
+
+    public async Task<Result<OrderResponse>> ResolveDisputeAsync(Guid staffId, Guid orderId, ResolveDisputeRequest request, CancellationToken cancellationToken)
+    {
+        var comment = request.Comment?.Trim() ?? string.Empty;
+        if (comment.Length is < 10 or > 1000)
+        {
+            return Result.Failure<OrderResponse>(FieldErrors.Single("comment", "Объясните решение обеим сторонам: от 10 до 1000 символов."));
+        }
+
+        if (!Enum.IsDefined(request.Decision))
+        {
+            return Result.Failure<OrderResponse>(FieldErrors.Single("decision", "Решение: blogger или company."));
+        }
+
+        var forBlogger = request.Decision == DisputeDecision.Blogger;
+        var result = await ConflictRetry.RunAsync(db, async () =>
+        {
+            var disputed = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+            if (disputed is null)
+            {
+                return Result.Failure<Order>(OrderErrors.NotFound);
+            }
+
+            var now = time.GetUtcNow();
+            var resolved = disputed.Resolve(forBlogger, comment, staffId, now);
+            if (resolved.IsFailure)
+            {
+                return Result.Failure<Order>(resolved.Error);
+            }
+
+            if (forBlogger)
+            {
+                await ReleaseAsync(disputed, now, cancellationToken);
+            }
+            else
+            {
+                await RefundAsync(disputed, now, cancellationToken);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success(disputed);
+        });
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<OrderResponse>(result.Error);
+        }
+
+        var order = result.Value;
+        var outcome = forBlogger
+            ? $"Оплата {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} ушла блогеру."
+            : $"{MoneyText.Format(order.PriceMinor, order.Currency)} вернулись заказчику.";
+        foreach (var userId in new[] { order.CompanyUserId, order.BloggerUserId })
+        {
+            await notifier.SendAsync(
+                userId,
+                "Спор по заказу решён",
+                $"""
+                Здравствуйте!
+
+                Модератор рассмотрел спор по заказу на {order.PublishOn:dd.MM.yyyy}. {outcome}
+                Комментарий модератора: {order.Resolution}
+
+                Подробности: {notifier.Link($"orders/{order.Id}")}
+                """,
+                cancellationToken);
+        }
+
+        await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
+        return Result.Success(ToResponse(order, OrderView.Staff));
     }
 
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
@@ -416,6 +554,7 @@ internal sealed partial class OrderService(
 
             processed++;
             var closed = result.Value;
+            await realtime.OrderChangedAsync(closed.Id, closed.CompanyUserId, closed.BloggerUserId, cancellationToken);
             if (closed.Status == OrderStatus.Completed)
             {
                 await NotifyCompletedAsync(closed, cancellationToken);
@@ -448,7 +587,7 @@ internal sealed partial class OrderService(
         return processed;
     }
 
-    /// <summary>Эскроу → блогеру (цена минус комиссия) и платформе (комиссия).</summary>
+    /// <summary>Компания подтвердила пост или истёк срок проверки: переход и выплата блогеру одной транзакцией.</summary>
     private async Task<Result<Order>> CompleteAsync(Order order, bool automatic, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -458,6 +597,14 @@ internal sealed partial class OrderService(
             return Result.Failure<Order>(completed.Error);
         }
 
+        await ReleaseAsync(order, now, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success(order);
+    }
+
+    /// <summary>Эскроу → блогеру (цена минус комиссия) и платформе (комиссия).</summary>
+    private async Task ReleaseAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
         var blogger = await book.WalletAsync(order.BloggerUserId, order.Currency, cancellationToken);
         var legs = new List<Leg>
@@ -471,8 +618,6 @@ internal sealed partial class OrderService(
         }
 
         book.Record(Ledger.Post(TransactionType.OrderRelease, now, order.Id, null, [.. legs]).Value);
-        await db.SaveChangesAsync(cancellationToken);
-        return Result.Success(order);
     }
 
     /// <summary>Эскроу → обратно в кошелёк компании.</summary>
@@ -501,15 +646,58 @@ internal sealed partial class OrderService(
         """,
         cancellationToken);
 
-    private async Task<Result<OrderResponse>> AfterAsync(Result<Order> result, Func<Order, Task> notify)
+    private async Task<Result<OrderResponse>> AfterAsync(
+        Result<Order> result,
+        Guid viewerId,
+        CancellationToken cancellationToken,
+        Func<Order, Task> notify)
     {
         if (result.IsFailure)
         {
             return Result.Failure<OrderResponse>(result.Error);
         }
 
-        await notify(result.Value);
-        return Result.Success(ToResponse(result.Value));
+        var order = result.Value;
+        await notify(order);
+        await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
+        return Result.Success(await RespondAsync(order, viewerId, cancellationToken));
+    }
+
+    /// <summary>Что зависит от того, кто смотрит: непрочитанные сообщения и можно ли оставить отзыв.</summary>
+    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe)
+    {
+        public static readonly OrderView Staff = new(0, false, false);
+    }
+
+    private async Task<OrderResponse> RespondAsync(Order order, Guid viewerId, CancellationToken cancellationToken) =>
+        ToResponse(order, (await ViewsAsync(viewerId, [order], cancellationToken))[order.Id]);
+
+    private async Task<Dictionary<Guid, OrderView>> ViewsAsync(Guid viewerId, IReadOnlyCollection<Order> list, CancellationToken cancellationToken)
+    {
+        var ids = list.Select(o => o.Id).ToList();
+        var marks = await db.OrderReadMarks.AsNoTracking()
+            .Where(m => m.UserId == viewerId && ids.Contains(m.OrderId))
+            .ToDictionaryAsync(m => m.OrderId, m => m.ReadAt, cancellationToken);
+        var incoming = await db.OrderMessages.AsNoTracking()
+            .Where(m => ids.Contains(m.OrderId) && m.AuthorUserId != viewerId)
+            .Select(m => new { m.OrderId, m.CreatedAt })
+            .ToListAsync(cancellationToken);
+        var reviewed = (await db.Reviews.AsNoTracking()
+            .Where(r => ids.Contains(r.OrderId) && r.AuthorUserId == viewerId)
+            .Select(r => r.OrderId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var now = time.GetUtcNow();
+        return list.ToDictionary(o => o.Id, o =>
+        {
+            var readAt = marks.TryGetValue(o.Id, out var mark) ? mark : DateTimeOffset.MinValue;
+            var unread = incoming.Count(m => m.OrderId == o.Id && m.CreatedAt > readAt);
+            var mine = reviewed.Contains(o.Id);
+            var canReview = !mine
+                && o.Status == OrderStatus.Completed
+                && o.ClosedAt is { } closed && now <= closed.AddDays(Review.WindowDays);
+            return new OrderView(unread, canReview, mine);
+        });
     }
 
     private async Task<DateOnly> BloggerTodayAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
@@ -542,7 +730,7 @@ internal sealed partial class OrderService(
         _ => order.Platform == Platform.Telegram ? "пост в канале" : "пост",
     };
 
-    internal static OrderResponse ToResponse(Order order)
+    internal static OrderResponse ToResponse(Order order, OrderView view)
     {
         var currency = Currency.FromCode(order.Currency).Value;
         return new OrderResponse(
@@ -569,7 +757,12 @@ internal sealed partial class OrderService(
             order.AcceptedAt?.UtcDateTime,
             order.PublishedAt?.UtcDateTime,
             order.AutoCompleteAt?.UtcDateTime,
-            order.ClosedAt?.UtcDateTime);
+            order.ClosedAt?.UtcDateTime,
+            order.DisputeReason,
+            order.Resolution,
+            view.UnreadMessages,
+            view.CanReview,
+            view.ReviewedByMe);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

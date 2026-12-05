@@ -8,6 +8,8 @@ export const STATUS_LABEL: Record<OrderState, string> = {
   declined: 'Блогер отказался',
   cancelled: 'Отменён',
   expired: 'Блогер не ответил',
+  disputed: 'Спор: ждём решения модератора',
+  refunded: 'Деньги возвращены по спору',
 };
 
 /** Цвет статуса: ждём кого-то, в работе, готово, закрыто без сделки. */
@@ -19,9 +21,11 @@ export const STATUS_TONE: Record<OrderState, 'waiting' | 'active' | 'done' | 'cl
   declined: 'closed',
   cancelled: 'closed',
   expired: 'closed',
+  disputed: 'waiting',
+  refunded: 'closed',
 };
 
-export const isOpen = (status: OrderState) => status === 'awaitingBlogger' || status === 'accepted' || status === 'published';
+export const isOpen = (status: OrderState) => status === 'awaitingBlogger' || status === 'accepted' || status === 'published' || status === 'disputed';
 
 /** Заказ ждёт действия именно этого участника. */
 export function needsMyAction(order: Order, role: AccountRole): boolean {

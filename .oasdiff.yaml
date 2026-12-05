@@ -1,0 +1,2 @@
+# Настройки проверки ломающих изменений API (oasdiff в CI читает этот файл из корня).
+severity-levels: oasdiff-severity.txt

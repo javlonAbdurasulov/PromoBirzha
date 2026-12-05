@@ -24,7 +24,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         var factory = new ApiFactory();
         factory.Settings["ConnectionStrings:Postgres"] = ConnectionString;
         factory.Settings["Database:MigrateOnStartup"] = "true";
-        foreach (var policy in new[] { "Login", "TwoFactor", "Register", "Email", "Tokens", "Refresh", "Catalog" })
+        foreach (var policy in new[] { "Login", "TwoFactor", "Register", "Email", "Tokens", "Refresh", "Catalog", "Chat" })
         {
             factory.Settings[$"RateLimits:{policy}:PermitLimit"] = "10000";
             factory.Settings[$"RateLimits:{policy}:WindowSeconds"] = "60";

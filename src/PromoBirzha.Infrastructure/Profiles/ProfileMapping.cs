@@ -59,7 +59,12 @@ internal static class ProfileMapping
         profile.Version);
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
-    public static PublicBloggerProfileResponse ToPublic(this BloggerProfile profile, MarketOptions market, DateOnly today) => new(
+    public static PublicBloggerProfileResponse ToPublic(
+        this BloggerProfile profile,
+        MarketOptions market,
+        DateOnly today,
+        Application.Reviews.TrustResponse trust,
+        IReadOnlyList<Application.Reviews.ReviewResponse> latestReviews) => new(
         profile.Id,
         profile.DisplayName,
         profile.Niche,
@@ -82,7 +87,9 @@ internal static class ProfileMapping
             .Where(a => a.To >= today && a.From <= today.AddDays(90))
             .OrderBy(a => a.From)
             .Select(a => new DateRangeDto(a.From < today ? today : a.From, a.To))
-            .ToList());
+            .ToList(),
+        trust,
+        latestReviews);
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,

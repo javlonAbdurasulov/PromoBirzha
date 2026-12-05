@@ -22,7 +22,7 @@ public static class CorsSetup
             policy.WithOrigins(origins)
                 .AllowCredentials()
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .WithHeaders("Content-Type", "Authorization", CsrfProtection.HeaderName, "Idempotency-Key", "If-Match")
+                .WithHeaders("Content-Type", "Authorization", CsrfProtection.HeaderName, "Idempotency-Key", "If-Match", "X-Requested-With", "X-SignalR-User-Agent")
                 .WithExposedHeaders("Retry-After", "ETag");
         }));
 

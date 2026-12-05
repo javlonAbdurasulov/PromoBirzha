@@ -14,6 +14,9 @@ public interface IOrderService
 
     Task<Result<OrderResponse>> GetAsync(Guid userId, Guid orderId, CancellationToken cancellationToken);
 
+    /// <summary>Для модератора: любой заказ.</summary>
+    Task<Result<OrderResponse>> GetForStaffAsync(Guid orderId, CancellationToken cancellationToken);
+
     Task<Result<OrderResponse>> AcceptAsync(Guid bloggerUserId, Guid orderId, CancellationToken cancellationToken);
 
     Task<Result<OrderResponse>> DeclineAsync(Guid bloggerUserId, Guid orderId, DeclineOrderRequest request, CancellationToken cancellationToken);
@@ -23,6 +26,14 @@ public interface IOrderService
     Task<Result<OrderResponse>> PublishAsync(Guid bloggerUserId, Guid orderId, PublishOrderRequest request, CancellationToken cancellationToken);
 
     Task<Result<OrderResponse>> ConfirmAsync(Guid companyUserId, Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>Компания оспаривает вышедший пост, пока не истекло время на проверку.</summary>
+    Task<Result<OrderResponse>> OpenDisputeAsync(Guid companyUserId, Guid orderId, OpenDisputeRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Для модератора: заказы с открытым спором, старые сверху.</summary>
+    Task<IReadOnlyList<OrderResponse>> DisputesAsync(CancellationToken cancellationToken);
+
+    Task<Result<OrderResponse>> ResolveDisputeAsync(Guid staffId, Guid orderId, ResolveDisputeRequest request, CancellationToken cancellationToken);
 
     /// <summary>Сроки: вернуть деньги за неотвеченные заказы и отдать блогеру за неподтверждённые. Возвращает число заказов.</summary>
     Task<int> SweepAsync(CancellationToken cancellationToken);

@@ -1,13 +1,15 @@
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Reviews;
 
 namespace PromoBirzha.Infrastructure.Caching;
 
 /// <summary>
 /// Сбрасывает кэш каталога после любого сохранения, которое меняет то, что видно в каталоге:
-/// анкету, площадки, цены, свободные даты, подтверждение владения. Так сброс не зависит от того,
+/// анкету, площадки, цены, свободные даты, подтверждение владения, отзывы и выполненные заказы (число сделок). Так сброс не зависит от того,
 /// какой сервис сохранял, — его нельзя забыть в новом коде.
 /// </summary>
 internal sealed class CatalogInvalidationInterceptor(ICatalogCache cache) : SaveChangesInterceptor
@@ -73,6 +75,9 @@ internal sealed class CatalogInvalidationInterceptor(ICatalogCache cache) : Save
     private static bool Take(DbContext? context) => context is not null && Pending.Remove(context);
 
     private static bool TouchesCatalog(DbContext context) => context.ChangeTracker.Entries().Any(entry =>
-        entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-        && entry.Entity is BloggerProfile or BloggerChannel or ChannelPrice or AvailabilityInterval);
+        (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            && entry.Entity is BloggerProfile or BloggerChannel or ChannelPrice or AvailabilityInterval or Review)
+        || (entry.Entity is Order && entry.State == EntityState.Modified
+                && entry.Property(nameof(Order.Status)).IsModified
+                && (OrderStatus)entry.Property(nameof(Order.Status)).CurrentValue! == OrderStatus.Completed));
 }

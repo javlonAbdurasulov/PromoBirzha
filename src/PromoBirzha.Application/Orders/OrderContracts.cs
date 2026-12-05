@@ -14,6 +14,26 @@ public enum OrderState
     Declined = 5,
     Cancelled = 6,
     Expired = 7,
+    Disputed = 8,
+    Refunded = 9,
+}
+
+[JsonConverter(typeof(CamelCaseEnumConverter<OrderSideCode>))]
+public enum OrderSideCode
+{
+    Company = 1,
+    Blogger = 2,
+    Staff = 3,
+}
+
+[JsonConverter(typeof(CamelCaseEnumConverter<DisputeDecision>))]
+public enum DisputeDecision
+{
+    /// <summary>Пост соответствует задаче — деньги блогеру (минус комиссия).</summary>
+    Blogger = 1,
+
+    /// <summary>Пост не соответствует или удалён раньше срока — деньги компании.</summary>
+    Company = 2,
 }
 
 /// <summary>
@@ -28,6 +48,20 @@ public sealed record DeclineOrderRequest(string Reason);
 public sealed record CancelOrderRequest(string? Reason);
 
 public sealed record PublishOrderRequest(string Url);
+
+/// <summary>Компания не согласна с постом: что не так. Пока спор открыт, автоплатёж блогеру остановлен.</summary>
+public sealed record OpenDisputeRequest(string Reason);
+
+/// <summary>Решение модератора с комментарием — его видят обе стороны.</summary>
+public sealed record ResolveDisputeRequest(DisputeDecision Decision, string Comment);
+
+/// <summary><c>clientId</c> — случайный UUID с клиента: повтор отправки после обрыва связи не создаёт дубль.</summary>
+public sealed record SendMessageRequest(Guid ClientId, string Text);
+
+public sealed record MessageResponse(Guid Id, Guid OrderId, OrderSideCode Side, string Text, DateTime CreatedAt);
+
+/// <summary>Сообщения по возрастанию времени. <c>hasMore</c> — есть более старые (запросить с before = id первого).</summary>
+public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, bool HasMore);
 
 /// <summary>
 /// Заказ глазами участника. <c>bloggerPayout</c> — сколько получит блогер (цена минус комиссия платформы).
@@ -58,4 +92,9 @@ public sealed record OrderResponse(
     DateTime? AcceptedAt,
     DateTime? PublishedAt,
     DateTime? AutoCompleteAt,
-    DateTime? ClosedAt);
+    DateTime? ClosedAt,
+    string? DisputeReason,
+    string? Resolution,
+    int UnreadMessages,
+    bool CanReview,
+    bool ReviewedByMe);

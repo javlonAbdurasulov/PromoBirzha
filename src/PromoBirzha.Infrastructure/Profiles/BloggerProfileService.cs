@@ -207,9 +207,14 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
     public async Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken)
     {
         var profile = await Query(tracking: false).FirstOrDefaultAsync(p => p.Id == profileId, cancellationToken);
-        return profile is null
-            ? Result.Failure<PublicBloggerProfileResponse>(ProfileErrors.ProfileNotFound)
-            : Result.Success(profile.ToPublic(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow())));
+        if (profile is null)
+        {
+            return Result.Failure<PublicBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var trust = await Reviews.TrustQueries.ForBloggerAsync(db, profile.Id, cancellationToken);
+        var latest = await Reviews.TrustQueries.LatestForBloggerAsync(db, profile.Id, 3, cancellationToken);
+        return Result.Success(profile.ToPublic(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()), trust, latest));
     }
 
     public MarketResponse GetMarket() => new(

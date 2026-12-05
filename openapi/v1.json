@@ -157,6 +157,70 @@
         }
       }
     },
+    "/api/bloggers/{profileId}/reviews": {
+      "get": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "\u041E\u0442\u0437\u044B\u0432\u044B \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0439 \u043E \u0431\u043B\u043E\u0433\u0435\u0440\u0435 \u043F\u043E \u043E\u043F\u043B\u0430\u0447\u0435\u043D\u043D\u044B\u043C \u0437\u0430\u043A\u0430\u0437\u0430\u043C, \u043D\u043E\u0432\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443, \u043F\u043E 10.",
+        "operationId": "GetBloggerReviews",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewsPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/register": {
       "post": {
         "tags": [
@@ -2775,6 +2839,471 @@
           }
         }
       }
+    },
+    "/api/orders/{orderId}/messages": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0437\u0430\u043A\u0430\u0437\u0430, \u043F\u043E 50 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439; \u0431\u043E\u043B\u0435\u0435 \u0441\u0442\u0430\u0440\u044B\u0435 \u2014 before = id \u0441\u0430\u043C\u043E\u0433\u043E \u0440\u0430\u043D\u043D\u0435\u0433\u043E. \u041C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440 \u0447\u0438\u0442\u0430\u0435\u0442 \u043B\u044E\u0431\u043E\u0439 \u0437\u0430\u043A\u0430\u0437.",
+        "operationId": "GetOrderMessages",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041D\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0432 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443 \u0437\u0430\u043A\u0430\u0437\u0430. \u041F\u043E\u0432\u0442\u043E\u0440 \u0441 \u0442\u0435\u043C \u0436\u0435 clientId \u0432\u0435\u0440\u043D\u0451\u0442 \u0442\u043E \u0436\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435.",
+        "operationId": "SendOrderMessage",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/messages/read": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "MarkOrderMessagesRead",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/dispute": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043D\u0435 \u0441\u043E\u0433\u043B\u0430\u0441\u043D\u0430 \u0441 \u043F\u043E\u0441\u0442\u043E\u043C: \u0434\u0435\u043D\u044C\u0433\u0438 \u0437\u0430\u043C\u043E\u0440\u0430\u0436\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0434\u043E \u0440\u0435\u0448\u0435\u043D\u0438\u044F \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u0430, \u0430\u0432\u0442\u043E\u043F\u043B\u0430\u0442\u0451\u0436 \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F.",
+        "operationId": "OpenDispute",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenDisputeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/review": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041E\u0442\u0437\u044B\u0432 \u043E \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043D\u043E\u0433\u043E \u0437\u0430\u043A\u0430\u0437\u0430: \u043E\u0446\u0435\u043D\u043A\u0430 1\u20135 \u0438 \u0442\u0435\u043A\u0441\u0442. \u041E\u0434\u0438\u043D \u0440\u0430\u0437, \u0432 \u0442\u0435\u0447\u0435\u043D\u0438\u0435 30 \u0434\u043D\u0435\u0439.",
+        "operationId": "WriteReview",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/disputes": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "\u041E\u0442\u043A\u0440\u044B\u0442\u044B\u0435 \u0441\u043F\u043E\u0440\u044B, \u0441\u0442\u0430\u0440\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443. \u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443 \u0437\u0430\u043A\u0430\u0437\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440 \u0447\u0438\u0442\u0430\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 /api/orders/{id}/messages.",
+        "operationId": "GetDisputes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/disputes/{orderId}": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "GetDisputeOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/disputes/{orderId}/resolve": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "\u0420\u0435\u0448\u0438\u0442\u044C \u0441\u043F\u043E\u0440: \u0434\u0435\u043D\u044C\u0433\u0438 \u0431\u043B\u043E\u0433\u0435\u0440\u0443 (\u043C\u0438\u043D\u0443\u0441 \u043A\u043E\u043C\u0438\u0441\u0441\u0438\u044F) \u0438\u043B\u0438 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438. \u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u0432\u0438\u0434\u044F\u0442 \u043E\u0431\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B.",
+        "operationId": "ResolveDispute",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2927,7 +3456,8 @@
           "city",
           "channel",
           "price",
-          "nextFreeDate"
+          "nextFreeDate",
+          "trust"
         ],
         "type": "object",
         "properties": {
@@ -2959,6 +3489,9 @@
               "string"
             ],
             "format": "date"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustResponse"
           }
         }
       },
@@ -3273,6 +3806,12 @@
           }
         }
       },
+      "DisputeDecision": {
+        "enum": [
+          "blogger",
+          "company"
+        ]
+      },
       "EmailRequest": {
         "required": [
           "email"
@@ -3468,6 +4007,54 @@
           }
         }
       },
+      "MessageResponse": {
+        "required": [
+          "id",
+          "orderId",
+          "side",
+          "text",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSideCode"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MessagesPageResponse": {
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageResponse"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
       "MoneyDto": {
         "required": [
           "amount",
@@ -3479,6 +4066,17 @@
             "type": "string"
           },
           "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "OpenDisputeRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
             "type": "string"
           }
         }
@@ -3596,7 +4194,12 @@
           "acceptedAt",
           "publishedAt",
           "autoCompleteAt",
-          "closedAt"
+          "closedAt",
+          "disputeReason",
+          "resolution",
+          "unreadMessages",
+          "canReview",
+          "reviewedByMe"
         ],
         "type": "object",
         "properties": {
@@ -3711,8 +4314,41 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "disputeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unreadMessages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "canReview": {
+            "type": "boolean"
+          },
+          "reviewedByMe": {
+            "type": "boolean"
           }
         }
+      },
+      "OrderSideCode": {
+        "enum": [
+          "company",
+          "blogger",
+          "staff"
+        ]
       },
       "OrderState": {
         "enum": [
@@ -3722,7 +4358,9 @@
           "completed",
           "declined",
           "cancelled",
-          "expired"
+          "expired",
+          "disputed",
+          "refunded"
         ]
       },
       "OwnBloggerProfileResponse": {
@@ -4163,7 +4801,9 @@
           "about",
           "hasVerifiedChannel",
           "channels",
-          "availability"
+          "availability",
+          "trust",
+          "latestReviews"
         ],
         "type": "object",
         "properties": {
@@ -4202,6 +4842,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DateRangeDto"
+            }
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustResponse"
+          },
+          "latestReviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewResponse"
             }
           }
         }
@@ -4361,6 +5010,103 @@
           }
         }
       },
+      "ResolveDisputeRequest": {
+        "required": [
+          "decision",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/DisputeDecision"
+          },
+          "comment": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewResponse": {
+        "required": [
+          "id",
+          "rating",
+          "text",
+          "authorName",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReviewsPageResponse": {
+        "required": [
+          "trust",
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "trust": {
+            "$ref": "#/components/schemas/TrustResponse"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SaveBloggerProfileRequest": {
         "required": [
           "displayName",
@@ -4510,6 +5256,22 @@
               "string"
             ],
             "format": "uint32"
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "required": [
+          "clientId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -4672,6 +5434,41 @@
           "failed"
         ]
       },
+      "TrustResponse": {
+        "required": [
+          "rating",
+          "reviews",
+          "completedDeals"
+        ],
+        "type": "object",
+        "properties": {
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reviews": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completedDeals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "TwoFactorCodeRequest": {
         "required": [
           "code"
@@ -4745,6 +5542,29 @@
           },
           "minPayout": {
             "$ref": "#/components/schemas/MoneyDto"
+          }
+        }
+      },
+      "WriteReviewRequest": {
+        "required": [
+          "rating",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

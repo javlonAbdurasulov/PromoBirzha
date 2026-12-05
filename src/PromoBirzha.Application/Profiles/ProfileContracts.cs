@@ -142,7 +142,9 @@ public sealed record PublicBloggerProfileResponse(
     string? About,
     bool HasVerifiedChannel,
     IReadOnlyList<PublicChannelResponse> Channels,
-    IReadOnlyList<DateRangeDto> Availability);
+    IReadOnlyList<DateRangeDto> Availability,
+    Reviews.TrustResponse Trust,
+    IReadOnlyList<Reviews.ReviewResponse> LatestReviews);
 
 // ───────── Компания ─────────
 

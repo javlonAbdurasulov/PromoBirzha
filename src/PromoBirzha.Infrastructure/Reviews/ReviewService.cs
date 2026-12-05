@@ -1,0 +1,116 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Application.Common;
+using PromoBirzha.Application.Reviews;
+using PromoBirzha.Domain.Orders;
+using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Reviews;
+using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.SharedKernel;
+
+namespace PromoBirzha.Infrastructure.Reviews;
+
+internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, TimeProvider time) : IReviewService
+{
+    public const int PageSize = 10;
+
+    public async Task<Result<ReviewResponse>> WriteAsync(Guid userId, Guid orderId, WriteReviewRequest request, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == orderId && (o.CompanyUserId == userId || o.BloggerUserId == userId), cancellationToken);
+        if (order is null)
+        {
+            return Result.Failure<ReviewResponse>(OrderErrors.NotFound);
+        }
+
+        var side = order.CompanyUserId == userId ? OrderSide.Company : OrderSide.Blogger;
+        if (await db.Reviews.AnyAsync(r => r.OrderId == orderId && r.Side == side, cancellationToken))
+        {
+            return Result.Failure<ReviewResponse>(ReviewErrors.AlreadyReviewed);
+        }
+
+        var review = Review.Write(order, side, request.Rating, request.Text, time.GetUtcNow());
+        if (review.IsFailure)
+        {
+            return Result.Failure<ReviewResponse>(review.Error.Code == "review.rating_invalid"
+                ? FieldErrors.Single("rating", review.Error.Message)
+                : review.Error.Code == "review.text_too_long" ? FieldErrors.Single("text", review.Error.Message) : review.Error);
+        }
+
+        db.Reviews.Add(review.Value);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result.Failure<ReviewResponse>(ReviewErrors.AlreadyReviewed);
+        }
+
+        await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
+        return Result.Success(ToResponse(review.Value));
+    }
+
+    public async Task<Result<ReviewsPageResponse>> ForBloggerAsync(Guid profileId, int page, CancellationToken cancellationToken)
+    {
+        if (page is < 1 or > 500)
+        {
+            return Result.Failure<ReviewsPageResponse>(FieldErrors.Single("page", "Число от 1 до 500."));
+        }
+
+        if (!await db.BloggerProfiles.AnyAsync(p => p.Id == profileId, cancellationToken))
+        {
+            return Result.Failure<ReviewsPageResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var trust = await TrustQueries.ForBloggerAsync(db, profileId, cancellationToken);
+        var items = await db.Reviews.AsNoTracking()
+            .Where(r => r.TargetProfileId == profileId && r.Side == OrderSide.Company)
+            .OrderByDescending(r => r.CreatedAt)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .ToListAsync(cancellationToken);
+
+        return Result.Success(new ReviewsPageResponse(trust, items.Select(ToResponse).ToList(), trust.Reviews, page, PageSize));
+    }
+
+    internal static ReviewResponse ToResponse(Review review) =>
+        new(review.Id, review.Rating, review.Text, review.AuthorName, review.CreatedAt.UtcDateTime);
+}
+
+/// <summary>Доверие из сделок: считается из отзывов и заказов, отдельно не хранится — не может разойтись с ними.</summary>
+internal static class TrustQueries
+{
+    public static async Task<TrustResponse> ForBloggerAsync(AppDbContext db, Guid profileId, CancellationToken cancellationToken)
+    {
+        var reviews = db.Reviews.Where(r => r.TargetProfileId == profileId && r.Side == OrderSide.Company);
+        var count = await reviews.CountAsync(cancellationToken);
+        var average = count == 0 ? (double?)null : await reviews.AverageAsync(r => (double)r.Rating, cancellationToken);
+        var deals = await db.Orders.CountAsync(o => o.BloggerProfileId == profileId && o.Status == OrderStatus.Completed, cancellationToken);
+        return new TrustResponse(Round(average), count, deals);
+    }
+
+    public static async Task<TrustResponse> ForCompanyAsync(AppDbContext db, Guid companyProfileId, CancellationToken cancellationToken)
+    {
+        var reviews = db.Reviews.Where(r => r.TargetProfileId == companyProfileId && r.Side == OrderSide.Blogger);
+        var count = await reviews.CountAsync(cancellationToken);
+        var average = count == 0 ? (double?)null : await reviews.AverageAsync(r => (double)r.Rating, cancellationToken);
+        var deals = await db.Orders.CountAsync(o => o.CompanyProfileId == companyProfileId && o.Status == OrderStatus.Completed, cancellationToken);
+        return new TrustResponse(Round(average), count, deals);
+    }
+
+    public static async Task<IReadOnlyList<ReviewResponse>> LatestForBloggerAsync(AppDbContext db, Guid profileId, int take, CancellationToken cancellationToken)
+    {
+        var items = await db.Reviews.AsNoTracking()
+            .Where(r => r.TargetProfileId == profileId && r.Side == OrderSide.Company)
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return items.Select(ReviewService.ToResponse).ToList();
+    }
+
+    /// <summary>Одна цифра после запятой, округление к ближайшему: 4,85 → 4,9.</summary>
+    public static decimal? Round(double? average) =>
+        average is { } value ? Math.Round((decimal)value, 1, MidpointRounding.AwayFromZero) : null;
+}

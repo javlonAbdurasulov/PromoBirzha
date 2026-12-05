@@ -103,6 +103,14 @@ Redis не отвечает — каталог читается из базы. �
 Провайдер пока тестовый: `POST /api/wallet/top-ups`, затем `POST /api/wallet/top-ups/{id}/sandbox-complete` зачисляет деньги
 без оплаты. В Production он запрещён. Выплаты сотрудник отмечает в `/api/admin/payouts` после перевода в банке.
 
+## Переписка, споры и отзывы
+
+В каждом заказе есть переписка: компания и блогер пишут друг другу, новые сообщения приходят сразу (SignalR,
+`/hubs/orders`). Если пост не по задаче, компания до конца времени на проверку открывает спор — деньги замораживаются,
+решает модератор в `/admin`: блогеру или возврат компании. После выполненного заказа стороны оставляют отзывы;
+рейтинг блогера (средняя оценка, число отзывов и сделок) виден в каталоге и профиле. Как устроено —
+`docs/adr/0013-chat-disputes-reviews.md`.
+
 ## Вход и учётные записи
 
 Как устроено и почему — `docs/adr/0007-authentication.md`. Коротко для фронта:
@@ -159,6 +167,17 @@ npm run build          # продовая сборка в web/dist
 | Поле, которого нет во входном DTO (role, rating), игнорируется | `AuthFlowTests.Fields_missing_from_the_input_dto_are_ignored` |
 | Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
 | Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
+
+## Definition of Done фазы 04
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Переписку заказа видят только его участники и модератор; повтор отправки не дублирует сообщение | `TrustTests.Parties_talk_…`, `Strangers_do_not_read_the_chat_…` |
+| Новое сообщение и смена статуса приходят другой стороне без обновления страницы | `TrustTests.Hub_delivers_new_messages_…` |
+| Спор останавливает автоплатёж; модератор отдаёт деньги блогеру или возвращает компании, один раз | `TrustTests.Dispute_freezes_the_money_…`, `Moderator_returns_the_money_…`, `TrustDomainTests` |
+| После споров сумма всех счетов — ноль | `AssertLedgerBalancedAsync` в тестах споров |
+| Отзыв — только по выполненному заказу, один раз, в течение 30 дней | `TrustTests.Reviews_after_completion_…`, `TrustDomainTests.Review_only_…` |
+| Рейтинг показан вместе с числом отзывов и сделок; без отзывов — пусто, а не ноль | `TrustTests.Reviews_after_completion_…` |
 
 ## Definition of Done фазы 03
 

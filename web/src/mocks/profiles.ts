@@ -212,6 +212,8 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
     prices: c.adsAllowed ? c.prices : [],
     id: c.id,
   })),
+  trust: { rating: null, reviews: 0, completedDeals: 0 },
+  latestReviews: [],
 });
 
 export const allProfiles = () => [demo, ...own.values()];
