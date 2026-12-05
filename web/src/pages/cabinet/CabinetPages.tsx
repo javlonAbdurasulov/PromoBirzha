@@ -3,6 +3,7 @@ import { ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router';
 import { authApi } from '@/features/auth/authApi';
 import { ModerationQueue } from '@/pages/admin/ModerationQueue';
+import { PayoutsQueue } from '@/pages/admin/PayoutsQueue';
 import { ApiError } from '@/shared/api/problem';
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 
@@ -15,6 +16,7 @@ export function AdminHomePage() {
       <h1 className="page__title">Модерация</h1>
       {access.isPending && <Skeleton height={120} />}
       {access.isSuccess && <ModerationQueue />}
+      {access.isSuccess && <PayoutsQueue />}
       {access.isError &&
         (access.error instanceof ApiError && access.error.status === 403 ? (
           <EmptyState

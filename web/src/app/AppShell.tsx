@@ -67,6 +67,16 @@ export function AccountMenu() {
       <NavLink to={homeFor(user.role)} className="appbar__link">
         Кабинет
       </NavLink>
+      {(user.role === 'blogger' || user.role === 'company') && (
+        <>
+          <NavLink to="/orders" className="appbar__link">
+            Заказы
+          </NavLink>
+          <NavLink to="/wallet" className="appbar__link">
+            Баланс
+          </NavLink>
+        </>
+      )}
       <NavLink to="/account/security" className="appbar__link">
         <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
         Безопасность

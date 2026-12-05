@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
-import { useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { VerificationBadge } from '@/entities';
 import { formatRange, todayIn } from '@/features/profile/calendar';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
-import type { DateRange, PublicChannel } from '@/shared/api/types';
-import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import type { DateRange, PriceInfo, PublicChannel } from '@/shared/api/types';
+import { useSession } from '@/shared/auth';
+import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import { OrderDialog } from './OrderDialog';
 import './public.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +20,9 @@ const NEAREST_RANGES = 4;
 /** Публичный профиль блогера — то, что видит заказчик. Каждая цифра — с пояснением, откуда она. */
 export function BloggerPublicPage() {
   const { profileId = '' } = useParams();
+  const session = useSession();
+  const [ordering, setOrdering] = useState<{ channel: PublicChannel; price: PriceInfo } | null>(null);
+  const role = session.status === 'authenticated' ? session.user.role : null;
   const valid = UUID.test(profileId);
   const profile = useQuery({
     queryKey: profileKeys.publicBlogger(profileId),
@@ -76,12 +82,22 @@ export function BloggerPublicPage() {
 
       <section className="public__section" aria-labelledby="public-channels">
         <h2 id="public-channels">Площадки и цены</h2>
+        {session.status === 'anonymous' && (
+          <p className="public__muted">
+            Чтобы заказать размещение, <Link to={`/login?returnTo=${encodeURIComponent(`/bloggers/${profileId}`)}`}>войдите</Link> или{' '}
+            <Link to="/register">зарегистрируйтесь</Link> как компания.
+          </p>
+        )}
         {data.channels.length === 0 ? (
           <p className="public__muted">Блогер ещё не добавил площадки.</p>
         ) : (
           <ul className="public-channels">
             {data.channels.map((channel) => (
-              <PublicChannelRow key={`${channel.platform}-${channel.handle}`} channel={channel} />
+              <PublicChannelRow
+                key={`${channel.platform}-${channel.handle}`}
+                channel={channel}
+                onOrder={role === 'company' ? (price) => setOrdering({ channel, price }) : undefined}
+              />
             ))}
           </ul>
         )}
@@ -91,11 +107,21 @@ export function BloggerPublicPage() {
         <h2 id="public-dates">Свободные даты</h2>
         <FreeDates ranges={upcoming} />
       </section>
+
+      {ordering && (
+        <OrderDialog profile={data} channel={ordering.channel} price={ordering.price} onClose={() => setOrdering(null)} />
+      )}
     </article>
   );
 }
 
-function PublicChannelRow({ channel }: { channel: PublicChannel }) {
+interface PublicChannelRowProps {
+  channel: PublicChannel;
+  /** Только для компании: заказать размещение по этой цене. */
+  onOrder?: ((price: PriceInfo) => void) | undefined;
+}
+
+function PublicChannelRow({ channel, onOrder }: PublicChannelRowProps) {
   const views = viewsText(channel.stats);
   const period = viewsPeriodText(channel.stats);
 
@@ -133,6 +159,11 @@ function PublicChannelRow({ channel }: { channel: PublicChannel }) {
               <li key={price.format}>
                 <span>{priceTerms(channel.platform, price)}</span>
                 <strong>{priceAmount(price)}</strong>
+                {onOrder && (
+                  <Button variant="secondary" onClick={() => onOrder(price)} aria-label={`Заказать: ${priceTerms(channel.platform, price)}`}>
+                    Заказать
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

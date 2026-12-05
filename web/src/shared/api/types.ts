@@ -31,3 +31,16 @@ export type CompanyProfile = Schemas['CompanyProfileResponse'];
 export type PendingOwnership = Schemas['PendingOwnershipResponse'];
 export type SaveChannel = Schemas['SaveChannelRequest'];
 export type PriceItem = Schemas['PriceItemRequest'];
+
+export type Wallet = Schemas['WalletResponse'];
+export type Operation = Schemas['OperationResponse'];
+export type OperationKind = Schemas['OperationKind'];
+export type OperationsPage = Schemas['OperationsPageResponse'];
+export type TopUp = Schemas['TopUpResponse'];
+export type Payout = Schemas['PayoutResponse'];
+export type PayoutState = Schemas['PayoutState'];
+export type PayoutRequisites = Schemas['PayoutRequisites'];
+export type StaffPayout = Schemas['StaffPayoutResponse'];
+export type LedgerCheck = Schemas['LedgerCheckResponse'];
+export type Order = Schemas['OrderResponse'];
+export type OrderState = Schemas['OrderState'];

@@ -4213,7 +4213,8 @@
           "url",
           "stats",
           "ownershipVerified",
-          "prices"
+          "prices",
+          "id"
         ],
         "type": "object",
         "properties": {
@@ -4237,6 +4238,10 @@
             "items": {
               "$ref": "#/components/schemas/PriceResponse"
             }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

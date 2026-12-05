@@ -75,7 +75,8 @@ internal static class ProfileMapping
                 c.Url,
                 c.ToStats(),
                 c.IsOwnershipVerified,
-                market.AdsAllowed(c.Platform) ? c.ToPrices() : []))
+                market.AdsAllowed(c.Platform) ? c.ToPrices() : [],
+                c.Id))
             .ToList(),
         profile.Availability
             .Where(a => a.To >= today && a.From <= today.AddDays(90))

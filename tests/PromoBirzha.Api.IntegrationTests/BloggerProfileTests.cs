@@ -56,6 +56,7 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
         Assert.False(publicProfile.GetProperty("hasVerifiedChannel").GetBoolean());
         var publicChannel = publicProfile.GetProperty("channels")[0];
         Assert.False(publicChannel.GetProperty("ownershipVerified").GetBoolean());
+        Assert.Equal(channelId, publicChannel.GetProperty("id").GetString());
         Assert.False(publicChannel.TryGetProperty("ownership", out _));
         Assert.Equal(1, publicChannel.GetProperty("prices").GetArrayLength());
     }

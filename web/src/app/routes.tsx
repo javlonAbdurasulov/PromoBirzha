@@ -21,6 +21,10 @@ const account = () => import('@/pages/account/SecurityPage');
 const cabinet = () => import('@/pages/cabinet/CabinetPages');
 const blogger = () => import('@/pages/blogger/BloggerCabinetPage');
 const company = () => import('@/pages/company/CompanyCabinetPage');
+const wallet = () => import('@/pages/wallet/WalletPage');
+const topUp = () => import('@/pages/wallet/TopUpPage');
+const orders = () => import('@/pages/orders/OrdersPage');
+const order = () => import('@/pages/orders/OrderPage');
 
 /** Карта маршрутов. Доступ: GuestOnly — только гости, RequireAuth — вошедшие, RequireRole — нужная роль. */
 export const routes: RouteObject[] = [
@@ -47,7 +51,21 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'account/security', element: page(account, 'SecurityPage') },
           { element: <RequireRole roles={['blogger']} />, children: [{ path: 'blogger', element: page(blogger, 'BloggerCabinetPage') }] },
-          { element: <RequireRole roles={['company']} />, children: [{ path: 'company', element: page(company, 'CompanyCabinetPage') }] },
+          {
+            element: <RequireRole roles={['company']} />,
+            children: [
+              { path: 'company', element: page(company, 'CompanyCabinetPage') },
+              { path: 'wallet/top-ups/:topUpId', element: page(topUp, 'TopUpPage') },
+            ],
+          },
+          {
+            element: <RequireRole roles={['blogger', 'company']} />,
+            children: [
+              { path: 'wallet', element: page(wallet, 'WalletPage') },
+              { path: 'orders', element: page(orders, 'OrdersPage') },
+              { path: 'orders/:orderId', element: page(order, 'OrderPage') },
+            ],
+          },
           {
             element: <RequireRole roles={['admin', 'moderator']} />,
             children: [{ path: 'admin', element: page(cabinet, 'AdminHomePage') }],

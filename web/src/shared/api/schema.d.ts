@@ -1243,6 +1243,8 @@ export interface components {
             stats: components["schemas"]["ChannelStatsResponse"];
             ownershipVerified: boolean;
             prices: components["schemas"]["PriceResponse"][];
+            /** Format: uuid */
+            id: string;
         };
         PublishOrderRequest: {
             url: string;

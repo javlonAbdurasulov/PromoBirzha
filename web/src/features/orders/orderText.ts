@@ -1,0 +1,35 @@
+import type { AccountRole, Order, OrderState } from '@/shared/api/types';
+
+export const STATUS_LABEL: Record<OrderState, string> = {
+  awaitingBlogger: 'Ждёт ответа блогера',
+  accepted: 'Принят, ждём пост',
+  published: 'Пост вышел, нужна проверка',
+  completed: 'Выполнен',
+  declined: 'Блогер отказался',
+  cancelled: 'Отменён',
+  expired: 'Блогер не ответил',
+};
+
+/** Цвет статуса: ждём кого-то, в работе, готово, закрыто без сделки. */
+export const STATUS_TONE: Record<OrderState, 'waiting' | 'active' | 'done' | 'closed'> = {
+  awaitingBlogger: 'waiting',
+  accepted: 'active',
+  published: 'waiting',
+  completed: 'done',
+  declined: 'closed',
+  cancelled: 'closed',
+  expired: 'closed',
+};
+
+export const isOpen = (status: OrderState) => status === 'awaitingBlogger' || status === 'accepted' || status === 'published';
+
+/** Заказ ждёт действия именно этого участника. */
+export function needsMyAction(order: Order, role: AccountRole): boolean {
+  if (role === 'blogger') return order.status === 'awaitingBlogger' || order.status === 'accepted';
+  if (role === 'company') return order.status === 'published';
+  return false;
+}
+
+const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+export const formatMoment = (iso: string) => moment.format(new Date(iso));
