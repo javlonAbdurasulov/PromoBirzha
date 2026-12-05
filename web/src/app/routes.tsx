@@ -68,7 +68,10 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequireRole roles={['admin', 'moderator']} />,
-            children: [{ path: 'admin', element: page(cabinet, 'AdminHomePage') }],
+            children: [
+              { path: 'admin', element: page(cabinet, 'AdminHomePage') },
+              { path: 'admin/disputes/:orderId', element: page(() => import('@/pages/admin/DisputePage'), 'DisputePage') },
+            ],
           },
         ],
       },

@@ -1,5 +1,6 @@
 import type { BloggerSummary } from '@/entities';
 import { priceTerms } from '@/features/profile/stats';
+import { readTrust } from '@/features/reviews/reviewsApi';
 import { api } from '@/shared/api/client';
 import { required, toNumber } from '@/shared/api/required';
 import type { components } from '@/shared/api/schema';
@@ -25,10 +26,11 @@ export const catalogApi = {
 };
 
 /**
- * Строка API → строка интерфейса. Рейтинга и сделок пока нет (фаза 4): честно «новый на платформе, 0 сделок».
+ * Строка API → строка интерфейса. Рейтинг — только вместе с числом отзывов; без отзывов — null («новый на платформе»).
  * Условия цены — без названия формата: формат один на весь список и написан над ним.
  */
 export function toSummary(item: CatalogItem): BloggerSummary {
+  const trust = readTrust(item.trust);
   const terms = priceTerms(item.channel.platform, item.price).split(', ').slice(1).join(', ');
   return {
     id: item.profileId,
@@ -40,8 +42,8 @@ export function toSummary(item: CatalogItem): BloggerSummary {
     statsPeriodDays: toNumber(item.channel.statsPeriodDays),
     verification: item.channel.statsLevel,
     ownershipVerified: item.channel.ownershipVerified,
-    rating: null,
-    dealsCount: 0,
+    rating: trust.rating === null ? null : { value: trust.rating, reviews: trust.reviews },
+    dealsCount: trust.deals,
     price: item.price.price,
     priceTerms: terms || null,
     nearestFreeDate: item.nextFreeDate,

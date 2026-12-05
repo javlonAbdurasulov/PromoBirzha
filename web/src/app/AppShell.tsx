@@ -1,7 +1,12 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { homeFor, ROLE_TITLE } from '@/features/auth/homeFor';
+import { bindOrderLive } from '@/features/orders/orderLive';
+import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
+import { toNumber } from '@/shared/api/required';
+import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub';
 import { logout, useSession } from '@/shared/auth';
 import { Button } from '@/shared/ui';
 import './app.css';
@@ -10,6 +15,7 @@ import './app.css';
 export function AppShell() {
   return (
     <>
+      <LiveUpdates />
       <a className="skip-link" href="#content">
         К содержимому
       </a>
@@ -71,6 +77,7 @@ export function AccountMenu() {
         <>
           <NavLink to="/orders" className="appbar__link">
             Заказы
+            <UnreadTotal />
           </NavLink>
           <NavLink to="/wallet" className="appbar__link">
             Баланс
@@ -101,5 +108,34 @@ export function NotFoundPage() {
         <span className="btn__label">На главную</span>
       </Link>
     </div>
+  );
+}
+
+/** Живые обновления заказов: соединение с хабом, пока человек вошёл; события — в кэш запросов. */
+function LiveUpdates() {
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const signedIn = session.status === 'authenticated';
+
+  useEffect(() => bindOrderLive(queryClient), [queryClient]);
+  useEffect(() => {
+    if (!signedIn) return;
+    connectOrderHub();
+    return disconnectOrderHub;
+  }, [signedIn]);
+
+  return null;
+}
+
+/** Сколько непрочитанных сообщений во всех заказах — рядом со ссылкой «Заказы». */
+function UnreadTotal() {
+  const orders = useQuery({ queryKey: orderKeys.list, queryFn: ordersApi.list, staleTime: 30_000 });
+  const total = (orders.data ?? []).reduce((sum, order) => sum + (toNumber(order.unreadMessages) ?? 0), 0);
+  if (total === 0) return null;
+  return (
+    <span className="appbar__badge">
+      <span className="visually-hidden">, непрочитанных сообщений: </span>
+      {total}
+    </span>
   );
 }

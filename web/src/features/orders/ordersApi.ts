@@ -1,11 +1,17 @@
 import { api } from '@/shared/api/client';
 import { required } from '@/shared/api/required';
-import type { AdFormatCode, Order } from '@/shared/api/types';
+import type { AdFormatCode, DisputeDecision, MessagesPage, Order, OrderMessage, Review } from '@/shared/api/types';
 
 export const orderKeys = {
   all: ['orders'] as const,
   list: ['orders', 'list'] as const,
   one: (id: string) => ['orders', id] as const,
+  messages: (id: string) => ['orders', id, 'messages'] as const,
+};
+
+export const disputeKeys = {
+  all: ['disputes'] as const,
+  one: (id: string) => ['disputes', id] as const,
 };
 
 const path = (orderId: string) => ({ params: { path: { orderId } } });
@@ -39,4 +45,32 @@ export const ordersApi = {
 
   confirm: async (orderId: string): Promise<Order> =>
     required((await api.POST('/api/orders/{orderId}/confirm', path(orderId))).data),
+
+  dispute: async (orderId: string, reason: string): Promise<Order> =>
+    required((await api.POST('/api/orders/{orderId}/dispute', { ...path(orderId), body: { reason } })).data),
+
+  review: async (orderId: string, rating: number, text: string | null): Promise<Review> =>
+    required((await api.POST('/api/orders/{orderId}/review', { ...path(orderId), body: { rating, text } })).data),
+
+  /** Последние 50 сообщений; before — id самого раннего из уже загруженных, чтобы получить более старые. */
+  messages: async (orderId: string, before: string | null): Promise<MessagesPage> =>
+    required(
+      (await api.GET('/api/orders/{orderId}/messages', { params: { path: { orderId }, query: before ? { before } : {} } })).data,
+    ),
+
+  send: async (orderId: string, clientId: string, text: string): Promise<OrderMessage> =>
+    required((await api.POST('/api/orders/{orderId}/messages', { ...path(orderId), body: { clientId, text } })).data),
+
+  markRead: async (orderId: string): Promise<void> => {
+    await api.POST('/api/orders/{orderId}/messages/read', path(orderId));
+  },
+};
+
+export const disputesApi = {
+  list: async (): Promise<Order[]> => required((await api.GET('/api/admin/disputes')).data),
+
+  get: async (orderId: string): Promise<Order> => required((await api.GET('/api/admin/disputes/{orderId}', path(orderId))).data),
+
+  resolve: async (orderId: string, decision: DisputeDecision, comment: string): Promise<Order> =>
+    required((await api.POST('/api/admin/disputes/{orderId}/resolve', { ...path(orderId), body: { decision, comment } })).data),
 };
