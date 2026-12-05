@@ -213,7 +213,7 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   })),
 });
 
-const allProfiles = () => [demo, ...own.values()];
+export const allProfiles = () => [demo, ...own.values()];
 
 export const profileHandlers = [
   http.get('/api/market', () => HttpResponse.json(market)),

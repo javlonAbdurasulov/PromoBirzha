@@ -7,6 +7,9 @@ import { queryClient } from '@/shared/api/queryClient';
 import { resetLifecycleForTests } from '@/shared/auth/lifecycle';
 import { resetSessionForTests } from '@/shared/auth/session';
 
+// jsdom не умеет прокручивать: каталог прокручивает список к началу при смене страницы.
+Element.prototype.scrollIntoView = () => undefined;
+
 // В тестах неперехваченный запрос — ошибка: тест не должен ходить в настоящую сеть.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {

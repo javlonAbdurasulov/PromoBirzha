@@ -40,6 +40,7 @@ export const routes: RouteObject[] = [
       { path: 'confirm-email', element: page(auth, 'ConfirmEmailPage') },
       { path: 'reset-password', element: page(auth, 'ResetPasswordPage') },
       { path: 'confirm-email-change', element: page(auth, 'ConfirmEmailChangePage') },
+      { path: 'catalog', element: page(() => import('@/pages/catalog/CatalogPage'), 'CatalogPage') },
       { path: 'bloggers/:profileId', element: page(() => import('@/pages/public/BloggerPublicPage'), 'BloggerPublicPage') },
       {
         element: <RequireAuth />,

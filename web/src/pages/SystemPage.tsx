@@ -155,7 +155,11 @@ export function SystemPage() {
                 <BloggerRow
                   key={blogger.id}
                   blogger={blogger}
-                  onChooseDate={(b) => toast.show(`Открываем календарь: ${b.name}.`)}
+                  action={
+                    <Button onClick={() => toast.show(`Открываем календарь: ${blogger.name}.`)} disabled={!blogger.nearestFreeDate}>
+                      Выбрать дату
+                    </Button>
+                  }
                 />
               ))}
             </div>
