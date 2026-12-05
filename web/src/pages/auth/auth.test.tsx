@@ -23,7 +23,7 @@ describe('вход', () => {
 
     await fillLogin('blogger@example.com');
 
-    expect(await screen.findByRole('heading', { name: 'Кабинет блогера' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Профиль блогера' })).toBeInTheDocument();
   });
 
   it('возвращает на страницу, с которой отправили на вход', async () => {
@@ -124,7 +124,7 @@ describe('вход', () => {
     await user.type(screen.getByLabelText('Код восстановления'), MOCK_RECOVERY);
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
 
-    expect(await screen.findByText('Доступ открыт')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Подтверждение аккаунтов' })).toBeInTheDocument();
   });
 });
 

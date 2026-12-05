@@ -1,0 +1,156 @@
+import { useQuery } from '@tanstack/react-query';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { useParams } from 'react-router';
+import { VerificationBadge } from '@/entities';
+import { formatRange, todayIn } from '@/features/profile/calendar';
+import { PLATFORM_LABEL } from '@/features/profile/labels';
+import { profileApi, profileKeys } from '@/features/profile/profileApi';
+import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
+import { ApiError } from '@/shared/api/problem';
+import type { DateRange, PublicChannel } from '@/shared/api/types';
+import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import './public.css';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NEAREST_RANGES = 4;
+
+/** Публичный профиль блогера — то, что видит заказчик. Каждая цифра — с пояснением, откуда она. */
+export function BloggerPublicPage() {
+  const { profileId = '' } = useParams();
+  const valid = UUID.test(profileId);
+  const profile = useQuery({
+    queryKey: profileKeys.publicBlogger(profileId),
+    queryFn: () => profileApi.publicBlogger(profileId),
+    enabled: valid,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+
+  if (!valid || (profile.error instanceof ApiError && profile.error.status === 404)) {
+    return (
+      <div className="page public">
+        <EmptyState title="Блогер не найден" description="Профиль удалён или ссылка набрана с ошибкой." />
+      </div>
+    );
+  }
+
+  if (profile.isPending) {
+    return (
+      <div className="page public">
+        <Skeleton height={64} />
+        <Skeleton height={220} />
+      </div>
+    );
+  }
+
+  if (profile.isError) {
+    return (
+      <div className="page public">
+        <ErrorState
+          error={profile.error instanceof ApiError ? profile.error : new ApiError('unexpected', 'Не удалось загрузить профиль.')}
+          onRetry={() => void profile.refetch()}
+        />
+      </div>
+    );
+  }
+
+  const data = profile.data;
+  const today = todayIn('Asia/Tashkent');
+  const upcoming = data.availability.filter((range) => range.to >= today);
+
+  return (
+    <article className="page public">
+      <header className="public__head">
+        <h1 className="page__title">{data.displayName}</h1>
+        <p className="public__niche">
+          {data.niche}
+          {data.city && <span className="public__city">, {data.city}</span>}
+        </p>
+        {data.hasVerifiedChannel && (
+          <p className="public__trust">
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+            Модератор подтвердил, что аккаунты принадлежат этому блогеру
+          </p>
+        )}
+        {data.about && <p className="public__about">{data.about}</p>}
+      </header>
+
+      <section className="public__section" aria-labelledby="public-channels">
+        <h2 id="public-channels">Площадки и цены</h2>
+        {data.channels.length === 0 ? (
+          <p className="public__muted">Блогер ещё не добавил площадки.</p>
+        ) : (
+          <ul className="public-channels">
+            {data.channels.map((channel) => (
+              <PublicChannelRow key={`${channel.platform}-${channel.handle}`} channel={channel} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="public__section" aria-labelledby="public-dates">
+        <h2 id="public-dates">Свободные даты</h2>
+        <FreeDates ranges={upcoming} />
+      </section>
+    </article>
+  );
+}
+
+function PublicChannelRow({ channel }: { channel: PublicChannel }) {
+  const views = viewsText(channel.stats);
+  const period = viewsPeriodText(channel.stats);
+
+  return (
+    <li className="public-channel">
+      <div className="public-channel__who">
+        <span className="public-channel__platform">{PLATFORM_LABEL[channel.platform]}</span>
+        <a className="public-channel__handle" href={channel.url} target="_blank" rel="noopener noreferrer">
+          @{channel.handle}
+          <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span className="visually-hidden"> (откроется в новой вкладке)</span>
+        </a>
+        <span className="public__muted">{subscribersText(channel.stats)}</span>
+        {!channel.ownershipVerified && <span className="public__muted">Владение аккаунтом ещё не подтверждено</span>}
+      </div>
+
+      <div className="public-channel__reach">
+        {views ? (
+          <>
+            <span className="public-channel__views">{views}</span>
+            <VerificationBadge level={channel.stats.statsLevel} />
+            {period && <span className="public__muted">{period}</span>}
+          </>
+        ) : (
+          <span className="public__muted">Просмотры не указаны</span>
+        )}
+      </div>
+
+      <div className="public-channel__prices">
+        {channel.prices.length === 0 ? (
+          <span className="public__muted">Цены не указаны</span>
+        ) : (
+          <ul className="prices">
+            {channel.prices.map((price) => (
+              <li key={price.format}>
+                <span>{priceTerms(channel.platform, price)}</span>
+                <strong>{priceAmount(price)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function FreeDates({ ranges }: { ranges: DateRange[] }) {
+  if (ranges.length === 0) {
+    return <p className="public__muted">Свободных дат пока нет.</p>;
+  }
+  const shown = ranges.slice(0, NEAREST_RANGES);
+  return (
+    <p>
+      Ближайшие: {shown.map(formatRange).join(', ')}
+      {ranges.length > shown.length && <span className="public__muted"> и ещё {ranges.length - shown.length}</span>}
+    </p>
+  );
+}

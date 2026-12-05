@@ -27,8 +27,12 @@ export interface PluralForms {
 }
 
 /** 31 → «31 отзыв», 64 → «64 отзыва», 5 → «5 отзывов». */
-export function plural(count: number, forms: PluralForms): string {
+/** Только слово в нужной форме: когда число уже записано по-своему («12 тыс. просмотров»). */
+export function pluralWord(count: number, forms: PluralForms): string {
   const category = pluralRules.select(count);
-  const word = category === 'one' ? forms.one : category === 'few' ? forms.few : forms.many;
-  return `${count} ${word}`;
+  return category === 'one' ? forms.one : category === 'few' ? forms.few : forms.many;
+}
+
+export function plural(count: number, forms: PluralForms): string {
+  return `${count} ${pluralWord(count, forms)}`;
 }

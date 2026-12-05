@@ -52,7 +52,7 @@ export function mockSignedIn(email = 'blogger@example.com', amr: 'pwd' | 'mfa' =
   refreshFor = { email, amr };
 }
 
-const problem = (status: number, code: string, title: string, errors?: Record<string, string[]>) =>
+export const problem = (status: number, code: string, title: string, errors?: Record<string, string[]>) =>
   HttpResponse.json(
     { status, title, code, traceId: '0af7651916cd43dd8448eb211c80319c', ...(errors && { errors }) },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
@@ -69,7 +69,7 @@ const issueSession = (user: MockUser, amr: 'pwd' | 'mfa') => {
 };
 
 /** Кто стоит за токеном: mock.<email>.<pwd|mfa>.<n>. Токен действует, пока жива «cookie». */
-const caller = (request: Request) => {
+export const caller = (request: Request) => {
   const token = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
   if (!refreshFor || !token.startsWith('mock.')) return null;
   const parts = token.slice('mock.'.length).split('.');
@@ -80,10 +80,10 @@ const caller = (request: Request) => {
   return user && refreshFor.email === email ? { user, amr } : null;
 };
 
-const unauthorized = () => new HttpResponse(null, { status: 401 });
+export const unauthorized = () => new HttpResponse(null, { status: 401 });
 
-const json = async (request: Request) => (await request.json()) as Record<string, unknown>;
-const str = (value: unknown) => (typeof value === 'string' ? value : '');
+export const json = async (request: Request) => (await request.json()) as Record<string, unknown>;
+export const str = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export const authHandlers = [
   http.get('/api/legal/versions', () => HttpResponse.json({ termsVersion: LEGAL_VERSION, privacyVersion: LEGAL_VERSION })),
@@ -103,6 +103,27 @@ export const authHandlers = [
     return token.startsWith('expired')
       ? problem(400, 'auth.token_invalid', 'Ссылка недействительна или устарела. Запросите новое письмо.')
       : new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post('/api/auth/confirm-email-change', async ({ request }) => {
+    const token = str((await json(request))['token']);
+    if (token.startsWith('expired')) return problem(400, 'auth.token_invalid', 'Ссылка недействительна или устарела.');
+    refreshFor = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post('/api/auth/change-email', async ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const body = await json(request);
+    if (body['password'] !== who.user.password) {
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', { password: ['Неверный пароль.'] });
+    }
+    const email = str(body['newEmail']).trim().toLowerCase();
+    if (users.has(email)) {
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', { newEmail: ['Эта почта уже занята.'] });
+    }
+    return new HttpResponse(null, { status: 202 });
   }),
 
   http.post('/api/auth/resend-confirmation', () => new HttpResponse(null, { status: 202 })),

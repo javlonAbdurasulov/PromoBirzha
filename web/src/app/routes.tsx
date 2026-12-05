@@ -19,6 +19,8 @@ function page<T extends Record<string, ComponentType>>(load: () => Promise<T>, n
 const auth = () => import('@/pages/auth');
 const account = () => import('@/pages/account/SecurityPage');
 const cabinet = () => import('@/pages/cabinet/CabinetPages');
+const blogger = () => import('@/pages/blogger/BloggerCabinetPage');
+const company = () => import('@/pages/company/CompanyCabinetPage');
 
 /** Карта маршрутов. Доступ: GuestOnly — только гости, RequireAuth — вошедшие, RequireRole — нужная роль. */
 export const routes: RouteObject[] = [
@@ -37,12 +39,14 @@ export const routes: RouteObject[] = [
       { path: 'register/check-email', element: page(auth, 'CheckEmailPage') },
       { path: 'confirm-email', element: page(auth, 'ConfirmEmailPage') },
       { path: 'reset-password', element: page(auth, 'ResetPasswordPage') },
+      { path: 'confirm-email-change', element: page(auth, 'ConfirmEmailChangePage') },
+      { path: 'bloggers/:profileId', element: page(() => import('@/pages/public/BloggerPublicPage'), 'BloggerPublicPage') },
       {
         element: <RequireAuth />,
         children: [
           { path: 'account/security', element: page(account, 'SecurityPage') },
-          { element: <RequireRole roles={['blogger']} />, children: [{ path: 'blogger', element: page(cabinet, 'BloggerHomePage') }] },
-          { element: <RequireRole roles={['company']} />, children: [{ path: 'company', element: page(cabinet, 'CompanyHomePage') }] },
+          { element: <RequireRole roles={['blogger']} />, children: [{ path: 'blogger', element: page(blogger, 'BloggerCabinetPage') }] },
+          { element: <RequireRole roles={['company']} />, children: [{ path: 'company', element: page(company, 'CompanyCabinetPage') }] },
           {
             element: <RequireRole roles={['admin', 'moderator']} />,
             children: [{ path: 'admin', element: page(cabinet, 'AdminHomePage') }],

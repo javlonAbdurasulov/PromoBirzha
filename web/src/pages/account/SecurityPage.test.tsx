@@ -73,3 +73,25 @@ describe('безопасность аккаунта', () => {
     expect(session.status === 'authenticated' && session.user.twoFactorEnabled).toBe(true);
   });
 });
+
+describe('смена почты', () => {
+  it('письмо уходит на новую почту, почта пока прежняя', async () => {
+    const user = userEvent.setup();
+    await openSecurity();
+
+    await user.type(screen.getByLabelText('Новая почта'), 'new@example.com');
+    await user.type(screen.getByLabelText('Пароль от аккаунта'), MOCK_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Сменить почту' }));
+
+    expect(await screen.findByText(/Письмо отправлено на new@example.com/)).toBeInTheDocument();
+  });
+
+  it('ссылка из письма завершает вход и ведёт на вход с новой почтой', async () => {
+    mockSignedIn('blogger@example.com');
+    await startSession();
+    renderApp('/confirm-email-change#token=abcdefghijklmnopqrstuvwxyz');
+
+    expect(await screen.findByRole('heading', { name: 'Почта изменена' })).toBeInTheDocument();
+    expect(getSession().status).toBe('anonymous');
+  });
+});

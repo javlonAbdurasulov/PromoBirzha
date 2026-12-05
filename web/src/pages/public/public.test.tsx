@@ -1,0 +1,28 @@
+import { screen, within } from '@testing-library/react';
+import { DEMO_BLOGGER_ID } from '@/mocks/profiles';
+import { renderApp } from '@/test/renderApp';
+
+describe('публичный профиль блогера', () => {
+  it('открывается без входа: площадка в строку, охват с пояснением, цены, даты', async () => {
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+
+    expect(await screen.findByRole('heading', { name: 'Дилноза Каримова' })).toBeInTheDocument();
+    expect(screen.getByText(/Модератор подтвердил/)).toBeInTheDocument();
+
+    const telegram = screen.getByRole('link', { name: /@dilnoza_eats/ }).closest('li') as HTMLElement;
+    expect(within(telegram).getByText('≈ 12,4 тыс. просмотров')).toBeInTheDocument();
+    expect(within(telegram).getByText('по скриншотам')).toBeInTheDocument();
+    expect(within(telegram).getByText(/1 200 000/)).toBeInTheDocument();
+
+    const instagram = screen.getByRole('link', { name: /@dilnoza\.eats/ }).closest('li') as HTMLElement;
+    expect(within(instagram).getByText('Владение аккаунтом ещё не подтверждено')).toBeInTheDocument();
+    expect(within(instagram).getByText('со слов блогера')).toBeInTheDocument();
+
+    expect(screen.getByText(/^Ближайшие:/)).toBeInTheDocument();
+  });
+
+  it('несуществующий профиль', async () => {
+    renderApp('/bloggers/0190f7a4-9999-7000-8000-000000000009');
+    expect(await screen.findByText('Блогер не найден')).toBeInTheDocument();
+  });
+});

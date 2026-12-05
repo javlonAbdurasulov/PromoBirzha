@@ -23,6 +23,14 @@ export const authApi = {
     await api.POST('/api/auth/confirm-email', { body: { token } });
   },
 
+  confirmEmailChange: async (token: string): Promise<void> => {
+    await api.POST('/api/auth/confirm-email-change', { body: { token } });
+  },
+
+  changeEmail: async (body: Schemas['ChangeEmailRequest']): Promise<void> => {
+    await api.POST('/api/auth/change-email', { body });
+  },
+
   resendConfirmation: async (email: string): Promise<void> => {
     await api.POST('/api/auth/resend-confirmation', { body: { email } });
   },
