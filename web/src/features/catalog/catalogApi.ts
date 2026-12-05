@@ -1,0 +1,49 @@
+import type { BloggerSummary } from '@/entities';
+import { priceTerms } from '@/features/profile/stats';
+import { api } from '@/shared/api/client';
+import { required, toNumber } from '@/shared/api/required';
+import type { components } from '@/shared/api/schema';
+import type { CatalogApiQuery } from './catalogFilters';
+
+type Schemas = components['schemas'];
+export type CatalogPage = Schemas['CatalogPageResponse'];
+export type CatalogItem = Schemas['CatalogItemResponse'];
+export type CatalogFacets = Schemas['CatalogFacetsResponse'];
+
+export const catalogKeys = {
+  all: ['catalog'] as const,
+  search: (query: CatalogApiQuery) => ['catalog', 'search', query] as const,
+  facets: (platform: string) => ['catalog', 'facets', platform] as const,
+};
+
+export const catalogApi = {
+  search: async (query: CatalogApiQuery, signal?: AbortSignal): Promise<CatalogPage> =>
+    required((await api.GET('/api/catalog/bloggers', { params: { query }, signal: signal ?? null })).data),
+
+  facets: async (platform: string, signal?: AbortSignal): Promise<CatalogFacets> =>
+    required((await api.GET('/api/catalog/facets', { params: { query: { platform } }, signal: signal ?? null })).data),
+};
+
+/**
+ * Строка API → строка интерфейса. Рейтинга и сделок пока нет (фаза 4): честно «новый на платформе, 0 сделок».
+ * Условия цены — без названия формата: формат один на весь список и написан над ним.
+ */
+export function toSummary(item: CatalogItem): BloggerSummary {
+  const terms = priceTerms(item.channel.platform, item.price).split(', ').slice(1).join(', ');
+  return {
+    id: item.profileId,
+    name: item.displayName,
+    niche: item.niche,
+    city: item.city,
+    subscribers: toNumber(item.channel.subscribers) ?? 0,
+    avgViews: toNumber(item.channel.averageViews),
+    statsPeriodDays: toNumber(item.channel.statsPeriodDays),
+    verification: item.channel.statsLevel,
+    ownershipVerified: item.channel.ownershipVerified,
+    rating: null,
+    dealsCount: 0,
+    price: item.price.price,
+    priceTerms: terms || null,
+    nearestFreeDate: item.nextFreeDate,
+  };
+}

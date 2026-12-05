@@ -4,6 +4,6 @@ export {
   type AvailabilityPickerProps,
   type DayStatus,
 } from './availability/AvailabilityPicker';
-export { BloggerRow, type BloggerRowProps } from './blogger/BloggerRow';
+export { BloggerRow, CATALOG_STATS_PERIOD, type BloggerRowProps } from './blogger/BloggerRow';
 export { VerificationBadge } from './blogger/VerificationBadge';
 export type { BloggerSummary, StatsVerification } from './blogger/types';

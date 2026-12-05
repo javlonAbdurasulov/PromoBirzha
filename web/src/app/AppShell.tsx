@@ -38,6 +38,9 @@ export function AccountMenu() {
   if (session.status === 'anonymous') {
     return (
       <nav className="appbar__nav" aria-label="Вход">
+        <NavLink to="/catalog" className="appbar__link">
+          Блогеры
+        </NavLink>
         <NavLink to="/login" className="appbar__link">
           Войти
         </NavLink>
@@ -58,6 +61,9 @@ export function AccountMenu() {
 
   return (
     <nav className="appbar__nav" aria-label="Аккаунт">
+      <NavLink to="/catalog" className="appbar__link">
+        Блогеры
+      </NavLink>
       <NavLink to={homeFor(user.role)} className="appbar__link">
         Кабинет
       </NavLink>

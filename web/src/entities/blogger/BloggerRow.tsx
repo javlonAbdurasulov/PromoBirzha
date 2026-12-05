@@ -1,13 +1,20 @@
-import { Star } from 'lucide-react';
+import { ShieldCheck, Star } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { formatDayMonthShort } from '@/shared/lib/date';
-import { formatCompact, formatRating, plural } from '@/shared/lib/format';
+import { formatCompact, formatRating, plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button } from '@/shared/ui';
 import type { BloggerSummary } from './types';
 import { VerificationBadge } from './VerificationBadge';
 import './blogger.css';
 
 const REVIEWS = { one: 'отзыв', few: 'отзыва', many: 'отзывов' };
+const DEALS = { one: 'сделка', few: 'сделки', many: 'сделок' };
+const SUBSCRIBERS = { one: 'подписчик', few: 'подписчика', many: 'подписчиков' };
+const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'просмотров' };
+const DAYS = { one: 'день', few: 'дня', many: 'дней' };
+
+/** Период, о котором договорились на весь список. Другой период пишем у цифры, чтобы не сравнивать разное. */
+export const CATALOG_STATS_PERIOD = 30;
 
 function initials(name: string): string {
   return name
@@ -19,15 +26,20 @@ function initials(name: string): string {
 
 export interface BloggerRowProps {
   blogger: BloggerSummary;
-  onChooseDate: (blogger: BloggerSummary) => void;
+  /** Действие справа: ссылка на профиль, выбор даты. */
+  action: ReactNode;
+  /** Уровень заголовка с именем: в каталоге под h1 страницы идут h2. */
+  headingLevel?: 2 | 3;
 }
 
 /**
  * Строка каталога: один блогер на строку, три блока — кто, охват, цена и действие.
  * Правила: docs/blogger-info-principles.md.
  */
-export function BloggerRow({ blogger, onChooseDate }: BloggerRowProps) {
+export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProps) {
   const headingId = `blogger-${blogger.id}`;
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const period = blogger.statsPeriodDays;
 
   return (
     <article className="blogger-row" aria-labelledby={headingId}>
@@ -36,11 +48,18 @@ export function BloggerRow({ blogger, onChooseDate }: BloggerRowProps) {
           {initials(blogger.name)}
         </span>
         <div className="blogger-row__identity">
-          <h3 id={headingId} className="blogger-row__name">
+          <Heading id={headingId} className="blogger-row__name">
             {blogger.name}
-          </h3>
+            {blogger.ownershipVerified && (
+              <span className="blogger-row__owner" title="Модератор подтвердил, что аккаунт принадлежит блогеру">
+                <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
+                <span className="visually-hidden">, аккаунт подтверждён</span>
+              </span>
+            )}
+          </Heading>
           <p className="blogger-row__meta">
-            {blogger.niche}, {formatCompact(blogger.subscribers)} подписчиков
+            {[blogger.niche, blogger.city].filter(Boolean).join(', ')}, {formatCompact(blogger.subscribers)}{' '}
+            {pluralWord(blogger.subscribers, SUBSCRIBERS)}
           </p>
           <p className="blogger-row__trust">
             {blogger.rating ? (
@@ -50,25 +69,35 @@ export function BloggerRow({ blogger, onChooseDate }: BloggerRowProps) {
                 {plural(blogger.rating.reviews, REVIEWS)}
               </>
             ) : (
-              `Новый на платформе, ${plural(blogger.dealsCount, { one: 'сделка', few: 'сделки', many: 'сделок' })}`
+              `Новый на платформе, ${plural(blogger.dealsCount, DEALS)}`
             )}
           </p>
         </div>
       </div>
 
       <div className="blogger-row__reach">
-        <p className="blogger-row__views">≈ {formatCompact(blogger.avgViews, 0)} просмотров</p>
-        <VerificationBadge level={blogger.verification} />
+        {blogger.avgViews === null ? (
+          <p className="blogger-row__no-views">Просмотры не указаны</p>
+        ) : (
+          <>
+            <p className="blogger-row__views">
+              ≈ {formatCompact(blogger.avgViews, 0)} {pluralWord(blogger.avgViews, VIEWS)}
+            </p>
+            {period !== null && period !== CATALOG_STATS_PERIOD && (
+              <p className="blogger-row__period">в среднем за {plural(period, DAYS)}</p>
+            )}
+            <VerificationBadge level={blogger.verification} />
+          </>
+        )}
       </div>
 
       <div className="blogger-row__offer">
         <p className="blogger-row__price">{formatMoney(blogger.price)}</p>
+        {blogger.priceTerms && <p className="blogger-row__terms">{blogger.priceTerms}</p>}
         <p className="blogger-row__date">
           {blogger.nearestFreeDate ? `свободно с ${formatDayMonthShort(blogger.nearestFreeDate)}` : 'нет свободных дат'}
         </p>
-        <Button onClick={() => onChooseDate(blogger)} disabled={!blogger.nearestFreeDate}>
-          Выбрать дату
-        </Button>
+        <div className="blogger-row__action">{action}</div>
       </div>
     </article>
   );

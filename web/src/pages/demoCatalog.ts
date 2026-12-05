@@ -1,7 +1,7 @@
 import type { AvailabilityDay, BloggerSummary, DayStatus } from '@/entities';
 import { toDateOnly } from '@/shared/lib/date';
 
-/** Демо-данные витрины фазы 00. В фазе 2 их заменят ответы API каталога. */
+/** Демо-данные витрины дизайн-системы. Настоящий каталог — /catalog. */
 
 const addDays = (from: Date, days: number) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
 
@@ -22,6 +22,10 @@ export function demoBloggers(today: Date = new Date()): BloggerSummary[] {
   return [
     {
       id: 'dilnoza',
+      city: 'Ташкент',
+      ownershipVerified: true,
+      statsPeriodDays: 30,
+      priceTerms: 'закреп 24 ч, не удалять 7 дней',
       name: 'Дилноза Каримова',
       niche: 'Кафе и рецепты',
       subscribers: 48000,
@@ -34,6 +38,10 @@ export function demoBloggers(today: Date = new Date()): BloggerSummary[] {
     },
     {
       id: 'nigora',
+      city: 'Самарканд',
+      ownershipVerified: true,
+      statsPeriodDays: 30,
+      priceTerms: 'не удалять 7 дней',
       name: 'Нигора Рахимова',
       niche: 'Семья и дети',
       subscribers: 92000,
@@ -46,6 +54,10 @@ export function demoBloggers(today: Date = new Date()): BloggerSummary[] {
     },
     {
       id: 'shahzod',
+      city: 'Ташкент',
+      ownershipVerified: false,
+      statsPeriodDays: 30,
+      priceTerms: null,
       name: 'Шахзод Алиев',
       niche: 'Стритфуд и чайханы',
       subscribers: 21000,

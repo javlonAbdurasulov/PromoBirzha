@@ -41,9 +41,20 @@
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
+.blogger-row__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.blogger-row__owner {
+  display: inline-flex;
+  color: var(--ishkor-deep);
+}
 .blogger-row__meta,
 .blogger-row__trust,
-.blogger-row__date {
+.blogger-row__terms,
+.blogger-row__date,
+.blogger-row__no-views {
   font-size: 0.8125rem;
   color: var(--color-text-3);
 }
@@ -55,6 +66,11 @@
 }
 .blogger-row__trust strong {
   color: var(--color-text);
+}
+.blogger-row__period {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-2);
 }
 .blogger-row__star {
   color: var(--saffron-deep);
@@ -73,8 +89,8 @@
   align-items: center;
   gap: 0 var(--space-3);
 }
-.blogger-row__offer .btn {
-  grid-row: 1 / span 2;
+.blogger-row__action {
+  grid-row: 1 / span 3;
   grid-column: 2;
 }
 
@@ -114,7 +130,7 @@
     text-align: right;
     gap: 2px;
   }
-  .blogger-row__offer .btn {
+  .blogger-row__action {
     grid-row: auto;
     grid-column: auto;
     margin-top: var(--space-2);
