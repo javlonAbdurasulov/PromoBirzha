@@ -1,0 +1,190 @@
+.wallet {
+  max-width: 880px;
+}
+
+/* Главная цифра страницы — доступный остаток; остальное спокойнее и мельче */
+.wallet__summary {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--ishkor-deep);
+  color: var(--color-on-primary);
+}
+.wallet__main {
+  display: grid;
+  gap: var(--space-1);
+}
+.wallet__label {
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+.wallet__amount {
+  font: 700 clamp(2rem, 5vw, 2.75rem) / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.wallet__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+.wallet__facts dt {
+  font-size: var(--text-xs);
+  opacity: 0.8;
+}
+.wallet__facts dd {
+  margin: 2px 0 4px;
+  font: 700 var(--text-md) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.wallet__facts p {
+  font-size: var(--text-xs);
+  opacity: 0.75;
+}
+
+.wallet__section {
+  display: grid;
+  gap: var(--space-4);
+}
+.wallet__section h2 {
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.wallet__text {
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+  max-width: 64ch;
+}
+.wallet__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.wallet__inline .field {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+.wallet__inline .btn {
+  margin-top: 26px;
+}
+.wallet__form {
+  display: grid;
+  gap: var(--space-4);
+}
+.wallet__grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.wallet__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+}
+
+.operations,
+.payouts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-line);
+}
+.operation,
+.payout {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.operation > div,
+.payout > div {
+  display: grid;
+  gap: 2px;
+}
+.operation__money {
+  text-align: right;
+  justify-items: end;
+}
+.operation__kind {
+  font-weight: 600;
+}
+.operation__when,
+.payout span {
+  font-size: var(--text-xs);
+  color: var(--color-text-2);
+}
+.operation__in,
+.operation__out {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.operation__in {
+  color: var(--ishkor-deep);
+}
+.payouts {
+  display: grid;
+  gap: var(--space-3);
+}
+.payouts h3 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.payout__state {
+  align-self: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.payout--paid .payout__state {
+  color: var(--ishkor-deep);
+}
+.payout--rejected .payout__state {
+  color: var(--saffron-deep);
+}
+
+.top-up__amount {
+  font: 700 2.25rem / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.top-up__sandbox {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--saffron);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+}
+.top-up__sandbox svg {
+  flex: none;
+  color: var(--saffron-deep);
+  margin-top: 2px;
+}
+.top-up__done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ishkor-deep);
+  font-weight: 600;
+}
+.top-up__links {
+  display: flex;
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.wallet a,
+.top-up a,
+.order-dialog a {
+  color: var(--ishkor-deep);
+  text-underline-offset: 3px;
+}

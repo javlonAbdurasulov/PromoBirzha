@@ -210,10 +210,21 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
     stats: c.stats,
     ownershipVerified: c.ownership.status === 'verified',
     prices: c.adsAllowed ? c.prices : [],
+    id: c.id,
   })),
 });
 
 export const allProfiles = () => [demo, ...own.values()];
+
+/** Для заглушки заказов: чей канал. Демо-профиль Дилнозы «принадлежит» blogger@example.com. */
+export function findChannelOwner(channelId: string): { profile: OwnProfile; channel: OwnChannel; userId: string } | null {
+  for (const [userId, profile] of own) {
+    const channel = profile.channels.find((c) => c.id === channelId);
+    if (channel) return { profile, channel, userId };
+  }
+  const channel = demo.channels.find((c) => c.id === channelId);
+  return channel ? { profile: demo, channel, userId: '0190f7a4-0000-7000-8000-000000000001' } : null;
+}
 
 export const profileHandlers = [
   http.get('/api/market', () => HttpResponse.json(market)),

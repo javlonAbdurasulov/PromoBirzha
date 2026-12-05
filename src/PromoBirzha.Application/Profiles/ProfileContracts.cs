@@ -130,7 +130,8 @@ public sealed record PublicChannelResponse(
     string Url,
     ChannelStatsResponse Stats,
     bool OwnershipVerified,
-    IReadOnlyList<PriceResponse> Prices);
+    IReadOnlyList<PriceResponse> Prices,
+    Guid Id);
 
 /// <summary>Профиль для заказчика. Цены площадок, где реклама на рынке запрещена, сюда не попадают.</summary>
 public sealed record PublicBloggerProfileResponse(
