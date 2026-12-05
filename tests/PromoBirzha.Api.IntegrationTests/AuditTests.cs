@@ -41,7 +41,7 @@ public sealed class AuditTests(PostgresFixture postgres)
         var requisites = new { recipient = "Каримова Дилноза", bankName = "Kapitalbank", mfo = "01158", accountNumber = "2020 8000 9051 2345 4821" };
         var payout = await JsonAsync(await client.SendAsync(HttpMethod.Post, "/api/wallet/payouts", offer.Blogger.Token, new { requestId = Guid.NewGuid(), amount = Amount(600_000), requisites }));
         var payoutId = payout.GetProperty("id").GetString();
-        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(HttpMethod.Post, $"/api/admin/payouts/{payoutId}/paid", admin, new { bankReference = "ПП-2077" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Post, $"/api/admin/payouts/{payoutId}/paid", admin, new { bankReference = "ПП-2077" })).StatusCode);
 
         var disputes = await AuditAsync(client, admin, $"?action=dispute.resolved&targetId={orderId}");
         var dispute = Assert.Single(disputes.GetProperty("items").EnumerateArray());
