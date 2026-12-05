@@ -10,12 +10,16 @@ using Microsoft.IdentityModel.Tokens;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Auth;
 using PromoBirzha.Application.Catalog;
+using PromoBirzha.Application.Orders;
+using PromoBirzha.Application.Payments;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Infrastructure.Caching;
 using PromoBirzha.Infrastructure.Catalog;
 using PromoBirzha.Infrastructure.Email;
 using PromoBirzha.Infrastructure.HealthChecks;
 using PromoBirzha.Infrastructure.Identity;
+using PromoBirzha.Infrastructure.Orders;
+using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
 
@@ -57,6 +61,7 @@ public static class DependencyInjection
         services.AddAuthServices();
         services.AddEmail();
         services.AddProfiles();
+        services.AddPaymentsAndOrders();
 
         return services;
     }
@@ -142,6 +147,31 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<DemoDataSeeder>();
+    }
+
+    private static void AddPaymentsAndOrders(this IServiceCollection services)
+    {
+        services.AddOptions<PaymentsOptions>()
+            .BindConfiguration(PaymentsOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>(
+                (options, environment) => !environment.IsProduction() || !options.IsSandbox,
+                "Payments:Provider=Sandbox зачисляет деньги без оплаты — в Production так нельзя.")
+            .Validate(options => options.MinTopUpSums <= options.MaxTopUpSums, "Payments:MinTopUpSums больше MaxTopUpSums.")
+            .ValidateOnStart();
+
+        services.AddOptions<OrdersOptions>()
+            .BindConfiguration(OrdersOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<RequisitesProtection>();
+        services.AddScoped<LedgerBook>();
+        services.AddScoped<Notifier>();
+        services.AddScoped<IWalletService, WalletService>();
+        services.AddScoped<IPayoutAdminService, PayoutAdminService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddHostedService<OrderLifecycleWorker>();
     }
 
     private static void AddEmail(this IServiceCollection services)

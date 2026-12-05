@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using PromoBirzha.Domain.Orders;
+using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Users;
 
@@ -25,6 +27,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<BloggerChannel> BloggerChannels => Set<BloggerChannel>();
 
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
+
+    public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+
+    public DbSet<TopUp> TopUps => Set<TopUp>();
+
+    public DbSet<Payout> Payouts => Set<Payout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

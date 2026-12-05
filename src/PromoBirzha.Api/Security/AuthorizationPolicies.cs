@@ -14,6 +14,9 @@ public static class AuthorizationPolicies
     /// <summary>Только компания-заказчик.</summary>
     public const string Company = "company";
 
+    /// <summary>Участник сделок: блогер или компания (баланс, заказы).</summary>
+    public const string Member = "member";
+
     public static IServiceCollection AddAuthorizationPolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
@@ -22,7 +25,8 @@ public static class AuthorizationPolicies
                 .RequireRole(Roles.Admin, Roles.Moderator)
                 .RequireClaim(AccessTokenIssuer.AuthMethodClaim, AuthMethods.MultiFactor))
             .AddPolicy(Blogger, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Blogger))
-            .AddPolicy(Company, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Company));
+            .AddPolicy(Company, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Company))
+            .AddPolicy(Member, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Blogger, Roles.Company));
 
         return services;
     }
