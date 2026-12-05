@@ -558,6 +558,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/bloggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Блогеры на одной площадке с ценой выбранного формата: один блогер — одна строка. Охват — средние просмотры одной публикации; уровень проверки и период приходят в каждой строке. */
+        get: operations["SearchBloggers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Подсказки для фильтров: самые частые города и тематики на площадке. */
+        get: operations["GetCatalogFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -574,6 +608,49 @@ export interface components {
             accessTokenExpiresIn: number | string;
             user: components["schemas"]["MeResponse"];
         };
+        CatalogChannelResponse: {
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            url: string;
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            statsLevel: components["schemas"]["StatsLevel"];
+            ownershipVerified: boolean;
+        };
+        CatalogFacetsResponse: {
+            platform: components["schemas"]["PlatformCode"];
+            cities: components["schemas"]["FacetValue"][];
+            niches: components["schemas"]["FacetValue"][];
+        };
+        CatalogItemResponse: {
+            /** Format: uuid */
+            profileId: string;
+            displayName: string;
+            niche: string;
+            city: null | string;
+            channel: components["schemas"]["CatalogChannelResponse"];
+            price: components["schemas"]["PriceResponse"];
+            /** Format: date */
+            nextFreeDate: null | string;
+        };
+        CatalogPageResponse: {
+            items: components["schemas"]["CatalogItemResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            platform: components["schemas"]["PlatformCode"];
+            format: components["schemas"]["AdFormatCode"];
+            sort: components["schemas"]["CatalogSort"];
+        };
+        /** @enum {unknown} */
+        CatalogSort: "recommended" | "priceAsc" | "viewsDesc" | "subscribersDesc";
         ChangeEmailRequest: {
             password: string;
             newEmail: string;
@@ -619,6 +696,11 @@ export interface components {
         };
         EmailRequest: {
             email: string;
+        };
+        FacetValue: {
+            value: string;
+            /** Format: int32 */
+            count: number | string;
         };
         LegalVersionsResponse: {
             termsVersion: string;
@@ -2297,6 +2379,98 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchBloggers: {
+        parameters: {
+            query?: {
+                platform?: string;
+                format?: string;
+                q?: string;
+                city?: string;
+                minViews?: string;
+                minSubscribers?: string;
+                maxPrice?: string;
+                freeFrom?: string;
+                freeTo?: string;
+                verifiedOnly?: string;
+                sort?: string;
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCatalogFacets: {
+        parameters: {
+            query?: {
+                platform?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogFacetsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

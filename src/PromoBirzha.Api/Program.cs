@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
+using PromoBirzha.Api.Catalog;
 using PromoBirzha.Api.Observability;
 using PromoBirzha.Api.Profiles;
 using PromoBirzha.Api.Security;
@@ -46,6 +47,12 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.MigrateDatabaseAsync();
 }
 
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DemoData:Seed"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 // Явно передаём логгер хоста: по умолчанию middleware пишет в статический Log.Logger,
@@ -71,6 +78,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapAuthEndpoints();
 app.MapProfileEndpoints();
+app.MapCatalogEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {

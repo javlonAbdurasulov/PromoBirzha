@@ -32,6 +32,16 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Navigation(p => p.Availability).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(p => p.HasVerifiedChannel);
+
+        // Поиск в каталоге: ILIKE '%…%' по имени и тематике использует GIN-индекс на триграммах.
+        builder.HasIndex(p => p.DisplayName)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops")
+            .HasDatabaseName("ix_blogger_profiles_display_name_trgm");
+        builder.HasIndex(p => p.Niche)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops")
+            .HasDatabaseName("ix_blogger_profiles_niche_trgm");
     }
 }
 
@@ -52,6 +62,13 @@ internal sealed class BloggerChannelConfiguration : IEntityTypeConfiguration<Blo
 
         builder.HasIndex(c => c.ProfileId);
         builder.HasIndex(c => c.OwnershipStatus);
+
+        // Каталог всегда ищет по одной площадке.
+        builder.HasIndex(c => c.Platform).HasDatabaseName("ix_blogger_channels_platform");
+        builder.HasIndex(c => c.Handle)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops")
+            .HasDatabaseName("ix_blogger_channels_handle_trgm");
 
         // Один аккаунт площадки может быть подтверждён только у одного блогера:
         // чужой канал можно «добавить», но не получить на него отметку.

@@ -21,6 +21,7 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.AvailabilityInterval", b =>
@@ -113,7 +114,16 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Handle")
+                        .HasDatabaseName("ix_blogger_channels_handle_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Handle"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Handle"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex("OwnershipStatus");
+
+                    b.HasIndex("Platform")
+                        .HasDatabaseName("ix_blogger_channels_platform");
 
                     b.HasIndex("ProfileId");
 
@@ -169,6 +179,18 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DisplayName")
+                        .HasDatabaseName("ix_blogger_profiles_display_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DisplayName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DisplayName"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Niche")
+                        .HasDatabaseName("ix_blogger_profiles_niche_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Niche"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Niche"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("UserId")
                         .IsUnique();
