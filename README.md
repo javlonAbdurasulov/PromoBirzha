@@ -3,7 +3,7 @@
 Маркетплейс рекламы для блогеров и компаний. Рынок — Узбекистан, валюта — UZS.
 Модульный монолит на .NET 10, Clean Architecture.
 
-Текущий шаг: **6 из 20 — Фронт 01б «Профили блогера и компании»**.
+Текущий шаг: **7 из 20 — Бэк 02 «Каталог блогеров»**.
 
 ## 1. Что установить (Windows)
 
@@ -70,6 +70,22 @@ dotnet ef migrations add <ИмяМиграции> --project src/PromoBirzha.Infr
 - В проде — отдельным шагом деплоя, а не каждым экземпляром API.
 - CI падает, если модель поменяли, а миграцию не создали (`dotnet ef migrations has-pending-model-changes`).
 
+## Каталог блогеров
+
+`GET /api/catalog/bloggers` — открыт без входа. Одна площадка за раз (`platform`, по умолчанию telegram) и один формат
+(`format`, по умолчанию первый формат площадки): в каталоге только блогеры, у которых есть цена этого формата.
+Один блогер — одна строка. Фильтры: `q` (имя, тематика, аккаунт), `city`, `minViews`, `minSubscribers`,
+`maxPrice` (в минимальных единицах, строкой), `freeFrom`/`freeTo`, `verifiedOnly`; сортировка `sort`
+(`recommended`, `priceAsc`, `viewsDesc`, `subscribersDesc`); страницы `page`, `pageSize` (до 50).
+`GET /api/catalog/facets?platform=` — частые города и тематики для фильтров.
+
+Страницы кэшируются в Redis (`Catalog:CacheSeconds`) и сбрасываются сразу после любого изменения профилей.
+Redis не отвечает — каталог читается из базы. Как устроено — `docs/adr/0011-catalog.md`.
+
+**Демо-данные.** Чтобы каталог не был пустым при разработке, в `appsettings.Development.json` поставь
+`"DemoData": { "Seed": true }` и запусти API один раз — появятся 36 демо-блогеров (повторный запуск ничего не добавит).
+Или без правки файла: `dotnet run --project src/PromoBirzha.Api -- --DemoData:Seed=true`.
+
 ## Вход и учётные записи
 
 Как устроено и почему — `docs/adr/0007-authentication.md`. Коротко для фронта:
@@ -126,6 +142,18 @@ npm run build          # продовая сборка в web/dist
 | Поле, которого нет во входном DTO (role, rating), игнорируется | `AuthFlowTests.Fields_missing_from_the_input_dto_are_ignored` |
 | Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
 | Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
+
+## Definition of Done фазы 02
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Один блогер — одна строка, с ценой выбранного формата и ближайшей свободной датой | `CatalogTests.One_row_per_blogger_…` |
+| Фильтры по охвату, подписчикам, цене, городу, датам, поиск по части имени аккаунта | `CatalogTests.Filters_narrow_the_list` |
+| Подтверждённые аккаунты выше в выдаче по умолчанию | `CatalogTests.Recommended_order_puts_confirmed_accounts_first_…` |
+| Неверные фильтры — 400 с ошибками по полям, а не пустой список | `CatalogTests.Invalid_filters_get_400_…`, `CatalogFilterTests` |
+| Кэш сбрасывается сразу после изменения цены; без Redis каталог работает | `CatalogCacheTests` |
+| Код подтверждения владения не попадает в каталог | `CatalogTests.One_row_per_blogger_…` |
+| Каталог открыт без входа, но с лимитом запросов на IP | `RateLimits:Catalog` |
 
 ## Definition of Done фазы 01б
 

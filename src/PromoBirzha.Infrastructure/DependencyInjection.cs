@@ -9,7 +9,10 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Auth;
+using PromoBirzha.Application.Catalog;
 using PromoBirzha.Application.Profiles;
+using PromoBirzha.Infrastructure.Caching;
+using PromoBirzha.Infrastructure.Catalog;
 using PromoBirzha.Infrastructure.Email;
 using PromoBirzha.Infrastructure.HealthChecks;
 using PromoBirzha.Infrastructure.Identity;
@@ -43,8 +46,13 @@ public static class DependencyInjection
             .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [ReadyTag])
             .AddCheck<MinioHealthCheck>("minio", tags: [ReadyTag]);
 
-        services.AddDbContext<AppDbContext>((provider, options) =>
-            options.UseNpgsql(provider.GetRequiredService<IConfiguration>().GetConnectionString("Postgres")));
+        services.AddSingleton<RedisConnection>();
+        services.AddSingleton<ICatalogCache, RedisCatalogCache>();
+        services.AddSingleton<CatalogInvalidationInterceptor>();
+
+        services.AddDbContext<AppDbContext>((provider, options) => options
+            .UseNpgsql(provider.GetRequiredService<IConfiguration>().GetConnectionString("Postgres"))
+            .AddInterceptors(provider.GetRequiredService<CatalogInvalidationInterceptor>()));
 
         services.AddAuthServices();
         services.AddEmail();
@@ -127,6 +135,13 @@ public static class DependencyInjection
         services.AddScoped<IBloggerProfileService, BloggerProfileService>();
         services.AddScoped<ICompanyProfileService, CompanyProfileService>();
         services.AddScoped<IModerationService, ModerationService>();
+
+        services.AddOptions<CatalogOptions>()
+            .BindConfiguration(CatalogOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<DemoDataSeeder>();
     }
 
     private static void AddEmail(this IServiceCollection services)
