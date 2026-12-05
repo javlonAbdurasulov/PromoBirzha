@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bloggers/{profileId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отзывы компаний о блогере по оплаченным заказам, новые сверху, по 10. */
+        get: operations["GetBloggerReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -880,6 +897,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{orderId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Переписка заказа, по 50 сообщений; более старые — before = id самого раннего. Модератор читает любой заказ. */
+        get: operations["GetOrderMessages"];
+        put?: never;
+        /** Написать в переписку заказа. Повтор с тем же clientId вернёт то же сообщение. */
+        post: operations["SendOrderMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/messages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkOrderMessagesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Компания не согласна с постом: деньги замораживаются до решения модератора, автоплатёж останавливается. */
+        post: operations["OpenDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отзыв о другой стороне выполненного заказа: оценка 1–5 и текст. Один раз, в течение 30 дней. */
+        post: operations["WriteReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Открытые споры, старые сверху. Переписку заказа модератор читает через /api/orders/{id}/messages. */
+        get: operations["GetDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/disputes/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisputeOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/disputes/{orderId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Решить спор: деньги блогеру (минус комиссия) или компании. Комментарий видят обе стороны. */
+        post: operations["ResolveDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -927,6 +1062,7 @@ export interface components {
             price: components["schemas"]["PriceResponse"];
             /** Format: date */
             nextFreeDate: null | string;
+            trust: components["schemas"]["TrustResponse"];
         };
         CatalogPageResponse: {
             items: components["schemas"]["CatalogItemResponse"][];
@@ -1007,6 +1143,8 @@ export interface components {
             password: string;
             code: string;
         };
+        /** @enum {unknown} */
+        DisputeDecision: "blogger" | "company";
         EmailRequest: {
             email: string;
         };
@@ -1055,9 +1193,26 @@ export interface components {
             emailConfirmed: boolean;
             twoFactorEnabled: boolean;
         };
+        MessageResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderId: string;
+            side: components["schemas"]["OrderSideCode"];
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MessagesPageResponse: {
+            items: components["schemas"]["MessageResponse"][];
+            hasMore: boolean;
+        };
         MoneyDto: {
             amount: string;
             currency: string;
+        };
+        OpenDisputeRequest: {
+            reason: string;
         };
         /** @enum {unknown} */
         OperationKind: "topUp" | "orderPayment" | "orderRefund" | "orderIncome" | "payout" | "payoutReturned";
@@ -1118,9 +1273,17 @@ export interface components {
             autoCompleteAt: null | string;
             /** Format: date-time */
             closedAt: null | string;
+            disputeReason: null | string;
+            resolution: null | string;
+            /** Format: int32 */
+            unreadMessages: number | string;
+            canReview: boolean;
+            reviewedByMe: boolean;
         };
         /** @enum {unknown} */
-        OrderState: "awaitingBlogger" | "accepted" | "published" | "completed" | "declined" | "cancelled" | "expired";
+        OrderSideCode: "company" | "blogger" | "staff";
+        /** @enum {unknown} */
+        OrderState: "awaitingBlogger" | "accepted" | "published" | "completed" | "declined" | "cancelled" | "expired" | "disputed" | "refunded";
         OwnBloggerProfileResponse: {
             /** Format: uuid */
             id: string;
@@ -1235,6 +1398,8 @@ export interface components {
             hasVerifiedChannel: boolean;
             channels: components["schemas"]["PublicChannelResponse"][];
             availability: components["schemas"]["DateRangeDto"][];
+            trust: components["schemas"]["TrustResponse"];
+            latestReviews: components["schemas"]["ReviewResponse"][];
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -1276,6 +1441,30 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ResolveDisputeRequest: {
+            decision: components["schemas"]["DisputeDecision"];
+            comment: string;
+        };
+        ReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            rating: number | string;
+            text: null | string;
+            authorName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReviewsPageResponse: {
+            trust: components["schemas"]["TrustResponse"];
+            items: components["schemas"]["ReviewResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+        };
         SaveBloggerProfileRequest: {
             displayName: string;
             niche: string;
@@ -1306,6 +1495,11 @@ export interface components {
             typicalBudget: null | components["schemas"]["MoneyDto"];
             /** Format: uint32 */
             version?: null | number | string;
+        };
+        SendMessageRequest: {
+            /** Format: uuid */
+            clientId: string;
+            text: string;
         };
         SessionResponse: {
             /** Format: uuid */
@@ -1351,6 +1545,14 @@ export interface components {
         };
         /** @enum {unknown} */
         TopUpState: "pending" | "succeeded" | "failed";
+        TrustResponse: {
+            /** Format: double */
+            rating: null | number | string;
+            /** Format: int32 */
+            reviews: number | string;
+            /** Format: int32 */
+            completedDeals: number | string;
+        };
         TwoFactorCodeRequest: {
             code: string;
         };
@@ -1369,6 +1571,11 @@ export interface components {
             commissionPercent: number | string;
             minTopUp: components["schemas"]["MoneyDto"];
             minPayout: components["schemas"]["MoneyDto"];
+        };
+        WriteReviewRequest: {
+            /** Format: int32 */
+            rating: number | string;
+            text: null | string;
         };
     };
     responses: never;
@@ -1502,6 +1709,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicBloggerProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBloggerReviews: {
+        parameters: {
+            query?: {
+                page?: number | string;
+            };
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewsPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -3637,6 +3886,358 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerCheckResponse"];
+                };
+            };
+        };
+    };
+    GetOrderMessages: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagesPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SendOrderMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkOrderMessagesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    OpenDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenDisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WriteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDisputes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"][];
+                };
+            };
+        };
+    };
+    GetDisputeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ResolveDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

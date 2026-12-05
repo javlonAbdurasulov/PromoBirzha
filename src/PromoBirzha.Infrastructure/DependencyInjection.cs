@@ -12,6 +12,7 @@ using PromoBirzha.Application.Auth;
 using PromoBirzha.Application.Catalog;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Payments;
+using PromoBirzha.Application.Reviews;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Infrastructure.Caching;
 using PromoBirzha.Infrastructure.Catalog;
@@ -22,6 +23,7 @@ using PromoBirzha.Infrastructure.Orders;
 using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
+using PromoBirzha.Infrastructure.Reviews;
 
 namespace PromoBirzha.Infrastructure;
 
@@ -124,7 +126,23 @@ public static class DependencyInjection
                     NameClaimType = AccessTokenIssuer.SubjectClaim,
                     RoleClaimType = AccessTokenIssuer.RoleClaim,
                 };
-                jwt.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.OnTokenValidatedAsync };
+                jwt.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = SessionValidation.OnTokenValidatedAsync,
+
+                    // WebSocket не умеет заголовок Authorization: SignalR передаёт токен в строке запроса.
+                    // Берём его только для /hubs, чтобы токен не начали принимать из адреса у обычных эндпоинтов.
+                    OnMessageReceived = context =>
+                    {
+                        if (context.HttpContext.Request.Path.StartsWithSegments("/hubs")
+                            && context.Request.Query["access_token"] is { Count: 1 } token)
+                        {
+                            context.Token = token.ToString();
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                };
             });
     }
 
@@ -171,6 +189,11 @@ public static class DependencyInjection
         services.AddScoped<IWalletService, WalletService>();
         services.AddScoped<IPayoutAdminService, PayoutAdminService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IOrderChatService, OrderChatService>();
+        services.AddScoped<IReviewService, ReviewService>();
+
+        // Веб-слой подменяет на SignalR; без него обновления в реальном времени просто не отправляются.
+        services.TryAddSingleton<IOrderRealtime, NoOrderRealtime>();
         services.AddHostedService<OrderLifecycleWorker>();
     }
 

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Reviews;
 using PromoBirzha.Domain.Users;
 
 namespace PromoBirzha.Infrastructure.Persistence;
@@ -29,6 +30,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
 
     public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderMessage> OrderMessages => Set<OrderMessage>();
+
+    public DbSet<OrderReadMark> OrderReadMarks => Set<OrderReadMark>();
+
+    public DbSet<Review> Reviews => Set<Review>();
 
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
 

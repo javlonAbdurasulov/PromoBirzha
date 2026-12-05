@@ -57,6 +57,8 @@ function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): It
         note: null,
       },
       nextFreeDate: i % 5 === 3 ? null : inDays(1 + (i % 6)),
+      // Часть блогеров — новые на платформе: без сделок и отзывов.
+      trust: i % 4 === 1 ? { rating: null, reviews: 0, completedDeals: 0 } : { rating: [4.9, 4.6, 5, 4.2][i % 4] ?? 4.8, reviews: 3 + (i % 9), completedDeals: 5 + (i % 13) },
     };
   });
 }
@@ -88,6 +90,7 @@ function profileItems(platform: S['PlatformCode'], format: S['AdFormatCode']): I
         },
         price,
         nextFreeDate: next ?? null,
+        trust: { rating: null, reviews: 0, completedDeals: 0 },
       },
     ];
   });

@@ -244,6 +244,11 @@ export const paymentHandlers = [
       publishedAt: null,
       autoCompleteAt: null,
       closedAt: null,
+      disputeReason: null,
+      resolution: null,
+      unreadMessages: 0,
+      canReview: false,
+      reviewedByMe: false,
     };
     orders.push({ body: order, companyUserId: who.user.me.id, bloggerUserId: owner.userId, requestId });
     move(who.user.me.id, -amount, 'orderPayment', order.id);
@@ -377,6 +382,11 @@ export function mockOrder(overrides: Partial<Order> = {}): Order {
     publishedAt: null,
     autoCompleteAt: null,
     closedAt: null,
+    disputeReason: null,
+    resolution: null,
+    unreadMessages: 0,
+    canReview: false,
+    reviewedByMe: false,
     ...overrides,
   };
   orders.push({ body: order, companyUserId: MOCK_COMPANY_ID, bloggerUserId: MOCK_BLOGGER_ID, requestId: order.id });

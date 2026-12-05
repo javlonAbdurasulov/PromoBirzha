@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Catalog;
 using PromoBirzha.Api.Observability;
+using PromoBirzha.Api.Orders;
 using PromoBirzha.Api.Payments;
 using PromoBirzha.Api.Profiles;
 using PromoBirzha.Api.Security;
@@ -40,6 +41,10 @@ builder.Services.AddInfrastructure();
 builder.Services.AddAuthorizationPolicies();
 builder.Services.AddAuthRateLimiting();
 builder.Services.AddFrontendCors(builder.Configuration);
+
+// Переписка и статусы заказов в реальном времени. Один экземпляр API; несколько — через Redis-backplane (BACKLOG).
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<PromoBirzha.Application.Abstractions.IOrderRealtime, HubOrderRealtime>();
 
 var app = builder.Build();
 
@@ -81,6 +86,8 @@ app.MapAuthEndpoints();
 app.MapProfileEndpoints();
 app.MapCatalogEndpoints();
 app.MapPaymentEndpoints();
+app.MapOrderTrustEndpoints();
+app.MapHub<OrderHub>(OrderHub.Path);
 
 if (app.Environment.IsEnvironment("Testing"))
 {

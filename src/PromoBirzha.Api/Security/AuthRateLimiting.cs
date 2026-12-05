@@ -31,6 +31,9 @@ public sealed class AuthRateLimitOptions
 
     /// <summary>Каталог открыт без входа: лимит защищает базу от выкачивания всего списка скриптом.</summary>
     public FixedWindowLimit Catalog { get; set; } = new() { PermitLimit = 120, WindowSeconds = 60 };
+
+    /// <summary>Сообщения в переписке заказа: живой разговор укладывается, рассылка спама — нет.</summary>
+    public FixedWindowLimit Chat { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
 }
 
 /// <summary>
@@ -47,6 +50,7 @@ public static class AuthRateLimiting
     public const string Tokens = "auth-tokens";
     public const string Refresh = "auth-refresh";
     public const string Catalog = "catalog";
+    public const string Chat = "chat";
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services)
     {
@@ -73,6 +77,7 @@ public static class AuthRateLimiting
             AddPolicy(options, Tokens, limits => limits.Tokens);
             AddPolicy(options, Refresh, limits => limits.Refresh);
             AddPolicy(options, Catalog, limits => limits.Catalog);
+            AddPolicy(options, Chat, limits => limits.Chat);
         });
 
         return services;

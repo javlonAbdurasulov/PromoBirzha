@@ -27,6 +27,12 @@ public enum OrderStatus
 
     /// <summary>Блогер не ответил вовремя — деньги вернулись компании.</summary>
     Expired = 7,
+
+    /// <summary>Компания оспорила пост: деньги заморожены до решения модератора, автоплатёж остановлен.</summary>
+    Disputed = 8,
+
+    /// <summary>Спор решён в пользу компании — деньги вернулись ей.</summary>
+    Refunded = 9,
 }
 
 /// <summary>
@@ -132,6 +138,15 @@ public sealed class Order : Entity
     /// <summary>Причина отказа блогера или отмены компанией.</summary>
     public string? CloseReason { get; private set; }
 
+    public string? DisputeReason { get; private set; }
+
+    public DateTimeOffset? DisputedAt { get; private set; }
+
+    /// <summary>Решение модератора по спору — видят обе стороны.</summary>
+    public string? Resolution { get; private set; }
+
+    public Guid? ResolvedBy { get; private set; }
+
     public uint Version { get; private set; }
 
     public Money Price => Money.Create(PriceMinor, SharedKernel.Currency.FromCode(Currency).Value);
@@ -141,7 +156,7 @@ public sealed class Order : Entity
 
     public long BloggerPayoutMinor => PriceMinor - CommissionMinor;
 
-    public bool IsOpen => Status is OrderStatus.AwaitingBlogger or OrderStatus.Accepted or OrderStatus.Published;
+    public bool IsOpen => Status is OrderStatus.AwaitingBlogger or OrderStatus.Accepted or OrderStatus.Published or OrderStatus.Disputed;
 
     public static Order Place(OrderDraft draft, DateTimeOffset now, DateTimeOffset respondBy)
     {
@@ -242,6 +257,46 @@ public sealed class Order : Entity
         }
 
         Status = OrderStatus.Completed;
+        ClosedAt = now;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Компания не согласна с постом (не по задаче, удалён раньше срока). Можно, пока не истекло время на проверку:
+    /// после этого деньги уже ушли блогеру.
+    /// </summary>
+    public Result OpenDispute(string reason, DateTimeOffset now)
+    {
+        if (Status != OrderStatus.Published)
+        {
+            return Result.Failure(OrderErrors.WrongStatus);
+        }
+
+        if (AutoCompleteAt is { } deadline && now >= deadline)
+        {
+            return Result.Failure(OrderErrors.DisputeWindowClosed);
+        }
+
+        Status = OrderStatus.Disputed;
+        DisputeReason = reason;
+        DisputedAt = now;
+        AutoCompleteAt = null;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>Модератор решил спор: деньги блогеру (заказ выполнен) или компании (возврат).</summary>
+    public Result Resolve(bool inFavourOfBlogger, string comment, Guid staffId, DateTimeOffset now)
+    {
+        if (Status != OrderStatus.Disputed)
+        {
+            return Result.Failure(OrderErrors.NotDisputed);
+        }
+
+        Status = inFavourOfBlogger ? OrderStatus.Completed : OrderStatus.Refunded;
+        Resolution = comment;
+        ResolvedBy = staffId;
         ClosedAt = now;
         UpdatedAt = now;
         return Result.Success();

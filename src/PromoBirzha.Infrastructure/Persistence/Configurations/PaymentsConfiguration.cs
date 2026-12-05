@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Reviews;
 using PromoBirzha.Domain.Users;
 
 namespace PromoBirzha.Infrastructure.Persistence.Configurations;
@@ -121,6 +122,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(o => o.PublicationUrl).HasMaxLength(Order.UrlMaxLength);
         builder.Property(o => o.CloseReason).HasMaxLength(Order.ReasonMaxLength);
+        builder.Property(o => o.DisputeReason).HasMaxLength(Order.ReasonMaxLength * 3);
+        builder.Property(o => o.Resolution).HasMaxLength(1000);
         builder.Property(o => o.Version).IsRowVersion();
 
         builder.HasOne<User>().WithMany().HasForeignKey(o => o.CompanyUserId).OnDelete(DeleteBehavior.Restrict);
@@ -138,5 +141,54 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(o => o.CommissionMinor);
         builder.Ignore(o => o.BloggerPayoutMinor);
         builder.Ignore(o => o.IsOpen);
+    }
+}
+
+internal sealed class OrderMessageConfiguration : IEntityTypeConfiguration<OrderMessage>
+{
+    public void Configure(EntityTypeBuilder<OrderMessage> builder)
+    {
+        builder.ToTable("order_messages");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.Property(m => m.Side).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(m => m.Text).HasMaxLength(OrderMessage.MaxLength).IsRequired();
+
+        builder.HasOne<Order>().WithMany().HasForeignKey(m => m.OrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(m => new { m.OrderId, m.CreatedAt });
+
+        // Повтор отправки того же сообщения (обрыв связи) — тот же ряд.
+        builder.HasIndex(m => new { m.AuthorUserId, m.ClientId }).IsUnique();
+    }
+}
+
+internal sealed class OrderReadMarkConfiguration : IEntityTypeConfiguration<OrderReadMark>
+{
+    public void Configure(EntityTypeBuilder<OrderReadMark> builder)
+    {
+        builder.ToTable("order_read_marks");
+        builder.HasKey(m => new { m.OrderId, m.UserId });
+        builder.HasOne<Order>().WithMany().HasForeignKey(m => m.OrderId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
+{
+    public void Configure(EntityTypeBuilder<Review> builder)
+    {
+        builder.ToTable("reviews");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Side).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(r => r.AuthorName).HasMaxLength(CompanyProfile.NameMaxLength).IsRequired();
+        builder.Property(r => r.Text).HasMaxLength(Review.MaxTextLength);
+
+        builder.HasOne<Order>().WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Restrict);
+
+        // Один отзыв от каждой стороны заказа.
+        builder.HasIndex(r => new { r.OrderId, r.Side }).IsUnique();
+        builder.HasIndex(r => new { r.TargetProfileId, r.Side, r.CreatedAt });
+
+        builder.ToTable(table => table.HasCheckConstraint("ck_reviews_rating", "\"Rating\" BETWEEN 1 AND 5"));
     }
 }

@@ -37,6 +37,12 @@ internal sealed class CatalogRow
 
     public DateOnly? NextFreeDate { get; init; }
 
+    public decimal? RatingAverage { get; init; }
+
+    public long ReviewsCount { get; init; }
+
+    public long CompletedDeals { get; init; }
+
     public long Total { get; init; }
 }
 
@@ -92,7 +98,16 @@ internal static class CatalogSql
                     pr."Note",
                     (SELECT min(greatest(a."From", @today))
                        FROM availability_intervals a
-                      WHERE a."ProfileId" = p."Id" AND a."To" >= @today) AS "NextFreeDate"
+                      WHERE a."ProfileId" = p."Id" AND a."To" >= @today) AS "NextFreeDate",
+                    (SELECT round(avg(r."Rating")::numeric, 1)
+                       FROM reviews r
+                      WHERE r."TargetProfileId" = p."Id" AND r."Side" = 'Company') AS "RatingAverage",
+                    (SELECT count(*)
+                       FROM reviews r
+                      WHERE r."TargetProfileId" = p."Id" AND r."Side" = 'Company') AS "ReviewsCount",
+                    (SELECT count(*)
+                       FROM orders o
+                      WHERE o."BloggerProfileId" = p."Id" AND o."Status" = 'Completed') AS "CompletedDeals"
                 FROM blogger_channels c
                 JOIN blogger_profiles p ON p."Id" = c."ProfileId"
                 JOIN channel_prices pr ON pr."ChannelId" = c."Id" AND pr."Format" = @format AND pr."CurrencyCode" = @currency
@@ -213,7 +228,7 @@ internal static class CatalogSql
         CatalogSort.PriceAsc => "\"AmountMinor\", \"ProfileId\"",
         CatalogSort.ViewsDesc => "\"AverageViews\" DESC NULLS LAST, \"ProfileId\"",
         CatalogSort.SubscribersDesc => "\"Subscribers\" DESC, \"ProfileId\"",
-        _ => $"\"OwnershipVerified\" DESC, {StatsRank} DESC, \"AverageViews\" DESC NULLS LAST, \"Subscribers\" DESC, \"ProfileId\"",
+        _ => $"\"OwnershipVerified\" DESC, \"CompletedDeals\" DESC, {StatsRank} DESC, \"AverageViews\" DESC NULLS LAST, \"Subscribers\" DESC, \"ProfileId\"",
     };
 
     private static string EscapeLike(string value) =>

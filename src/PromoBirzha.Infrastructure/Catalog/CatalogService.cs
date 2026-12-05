@@ -6,6 +6,7 @@ using Npgsql;
 using PromoBirzha.Application.Catalog;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Profiles;
+using PromoBirzha.Application.Reviews;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Infrastructure.Caching;
 using PromoBirzha.Infrastructure.Persistence;
@@ -41,7 +42,7 @@ internal sealed class CatalogService(
         }
 
         var page = await CachedAsync(
-            "search:" + filter.CacheKey(today),
+            "search:v2:" + filter.CacheKey(today),
             () => LoadPageAsync(filter, today, cancellationToken),
             cancellationToken);
         return Result.Success(page);
@@ -62,7 +63,7 @@ internal sealed class CatalogService(
         }
 
         var facets = await CachedAsync(
-            "facets:" + parsed,
+            "facets:v2:" + parsed,
             async () => new CatalogFacetsResponse(
                 parsed.ToCode(),
                 await LoadFacetAsync("City", parsed, cancellationToken),
@@ -125,7 +126,8 @@ internal sealed class CatalogService(
                     row.PinHours,
                     row.KeepDays,
                     row.Note),
-                row.NextFreeDate))
+                row.NextFreeDate,
+                new TrustResponse(row.RatingAverage, (int)row.ReviewsCount, (int)row.CompletedDeals)))
             .ToList();
 
         // Общее число приходит в каждой строке (count(*) OVER ()); на пустой странице его нет — считаем ноль.
@@ -199,6 +201,9 @@ internal sealed class CatalogService(
         KeepDays = ValueOrNull<int>(reader, "KeepDays"),
         Note = RefOrNull<string>(reader, "Note"),
         NextFreeDate = ValueOrNull<DateOnly>(reader, "NextFreeDate"),
+        RatingAverage = ValueOrNull<decimal>(reader, "RatingAverage"),
+        ReviewsCount = reader.GetInt64(reader.GetOrdinal("ReviewsCount")),
+        CompletedDeals = reader.GetInt64(reader.GetOrdinal("CompletedDeals")),
         Total = reader.GetInt64(reader.GetOrdinal("Total")),
     };
 

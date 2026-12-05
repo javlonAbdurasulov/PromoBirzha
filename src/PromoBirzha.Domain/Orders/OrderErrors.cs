@@ -25,6 +25,15 @@ public static class OrderErrors
     public static readonly Error CompanyProfileRequired =
         Error.Conflict("order.company_profile_required", "Сначала заполните профиль компании: блогер увидит его в заказе.");
 
+    public static readonly Error DisputeWindowClosed =
+        Error.Conflict("order.dispute_window_closed", "Время на проверку поста вышло — оплата уже ушла блогеру.");
+
+    public static readonly Error NotDisputed =
+        Error.Conflict("order.not_disputed", "По заказу нет открытого спора.");
+
+    public static readonly Error ChatClosed =
+        Error.Conflict("order.chat_closed", "Заказ закрыт больше 30 дней назад — переписка только для чтения.");
+
     public static readonly Error FormatNotSold =
         Error.Conflict("order.format_not_sold", "Блогер не продаёт этот формат на этой площадке.");
 }
