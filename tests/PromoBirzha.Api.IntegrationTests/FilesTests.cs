@@ -168,7 +168,8 @@ public sealed class FilesTests(MessagingFixture messaging)
         var (byBlogger, body) = await ContentAsync(api, fileId, offer.Blogger.Token);
         Assert.Equal(HttpStatusCode.Redirect, byBlogger.StatusCode);
         Assert.StartsWith("%PDF-", Encoding.UTF8.GetString(body!), StringComparison.Ordinal);
-        Assert.Equal("private, no-store", byBlogger.Headers.CacheControl?.ToString());
+        // Порядок директив в заголовке не гарантирован — проверяем сами директивы.
+        Assert.True(byBlogger.Headers.CacheControl is { Private: true, NoStore: true }, byBlogger.Headers.CacheControl?.ToString());
 
         var stranger = await BloggerAsync(client, 300_000);
         Assert.Equal(HttpStatusCode.NotFound, (await ContentAsync(api, fileId, stranger.Blogger.Token)).Redirect.StatusCode);

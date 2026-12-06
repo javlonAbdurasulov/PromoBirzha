@@ -163,9 +163,14 @@ internal sealed class StorageBootstrap(IObjectStorage storage, ILogger<StorageBo
         {
             await storage.EnsureBucketAsync(stoppingToken);
         }
-        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        catch (Exception exception)
         {
-            logger.LogWarning(exception, "Хранилище файлов недоступно при старте: бакет не проверен");
+            // Ошибка здесь не должна останавливать хост: ни при старте, ни когда хост уже гасят
+            // (проверка бакета в SDK не принимает токен отмены и может завершиться после остановки).
+            if (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(exception, "Хранилище файлов недоступно при старте: бакет не проверен");
+            }
         }
     }
 }

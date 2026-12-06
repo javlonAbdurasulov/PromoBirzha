@@ -21,35 +21,35 @@ public sealed class AuthOptions
 
     public string SigningKey { get; set; } = string.Empty;
 
-    [Range(typeof(TimeSpan), "00:01:00", "00:15:00")]
+    [TimeSpanRange("00:01:00", "00:15:00")]
     public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(10);
 
-    [Range(typeof(TimeSpan), "01:00:00", "90.00:00:00")]
+    [TimeSpanRange("01:00:00", "90.00:00:00")]
     public TimeSpan RefreshTokenLifetime { get; set; } = TimeSpan.FromDays(14);
 
-    [Range(typeof(TimeSpan), "01:00:00", "180.00:00:00")]
+    [TimeSpanRange("01:00:00", "180.00:00:00")]
     public TimeSpan SessionMaxLifetime { get; set; } = TimeSpan.FromDays(60);
 
     /// <summary>Окно на гонку вкладок: старый refresh-токен, пришедший повторно в это окно, не считается кражей.</summary>
-    [Range(typeof(TimeSpan), "00:00:00", "00:01:00")]
+    [TimeSpanRange("00:00:00", "00:01:00")]
     public TimeSpan RefreshReuseGracePeriod { get; set; } = TimeSpan.FromSeconds(20);
 
     [Range(3, 20)]
     public int MaxFailedLoginAttempts { get; set; } = 5;
 
-    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
+    [TimeSpanRange("00:01:00", "1.00:00:00")]
     public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(15);
 
-    [Range(typeof(TimeSpan), "00:10:00", "7.00:00:00")]
+    [TimeSpanRange("00:10:00", "7.00:00:00")]
     public TimeSpan EmailConfirmationLifetime { get; set; } = TimeSpan.FromHours(24);
 
-    [Range(typeof(TimeSpan), "00:05:00", "02:00:00")]
+    [TimeSpanRange("00:05:00", "02:00:00")]
     public TimeSpan PasswordResetLifetime { get; set; } = TimeSpan.FromMinutes(30);
 
-    [Range(typeof(TimeSpan), "00:10:00", "2.00:00:00")]
+    [TimeSpanRange("00:10:00", "2.00:00:00")]
     public TimeSpan EmailChangeLifetime { get; set; } = TimeSpan.FromHours(2);
 
-    [Range(typeof(TimeSpan), "00:01:00", "00:15:00")]
+    [TimeSpanRange("00:01:00", "00:15:00")]
     public TimeSpan LoginChallengeLifetime { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Адрес фронтенда для ссылок в письмах.</summary>
