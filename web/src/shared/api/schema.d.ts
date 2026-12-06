@@ -121,6 +121,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blogger/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Фото профиля: id проверенного файла (purpose = avatar) или null, чтобы убрать. */
+        put: operations["SetBloggerAvatar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/profile/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Обложка профиля: id проверенного файла (purpose = cover) или null. */
+        put: operations["SetBloggerCover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/company/profile/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Логотип компании: id проверенного файла (purpose = companyLogo) или null. */
+        put: operations["SetCompanyLogo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels/{channelId}/stats-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отправить статистику на проверку: цифры и 1–10 проверенных скриншотов или записей экрана. Только по подтверждённой площадке. */
+        post: operations["SubmitStatsReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -1116,6 +1184,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Начать загрузку: ссылка для PUT в хранилище (действует 15 минут), заголовки и предел размера. */
+        post: operations["StartUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Файл загружен — отправить на проверку. Повторный вызов безопасен. */
+        post: operations["CompleteUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Состояние своего файла: проверяется, готов или отклонён (с причиной). */
+        get: operations["GetFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{fileId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Содержимое файла: 302 на короткую ссылку хранилища. download=true — скачать, а не открыть. */
+        get: operations["GetFileContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/stats-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Заявки на проверку статистики, старые сверху. */
+        get: operations["GetPendingStatsReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/stats-reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStatsReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/stats-reviews/{reviewId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подтвердить цифры, видные на скриншотах (можно поправить заявленные). Охваты получают уровень «по скриншотам». */
+        post: operations["ApproveStatsReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/stats-reviews/{reviewId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отклонить с причиной — блогер увидит её в профиле. */
+        post: operations["RejectStatsReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1126,6 +1329,25 @@ export interface components {
         AccountType: "blogger" | "company";
         /** @enum {unknown} */
         AdFormatCode: "post" | "story" | "video";
+        ApproveStatsReviewRequest: {
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            /** Format: int32 */
+            statsPostsCount: null | number | string;
+        };
+        AttachmentResponse: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number | string;
+            url: string;
+        };
         AuditEntryResponse: {
             /** Format: uuid */
             id: string;
@@ -1184,6 +1406,7 @@ export interface components {
             /** Format: date */
             nextFreeDate: null | string;
             trust: components["schemas"]["TrustResponse"];
+            avatarUrl?: null | string;
         };
         CatalogPageResponse: {
             items: components["schemas"]["CatalogItemResponse"][];
@@ -1231,6 +1454,7 @@ export interface components {
             typicalBudget: null | components["schemas"]["MoneyDto"];
             /** Format: uint32 */
             version: number | string;
+            logoUrl?: null | string;
         };
         CreateOrderRequest: {
             /** Format: uuid */
@@ -1274,6 +1498,25 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        /** @enum {unknown} */
+        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment";
+        FileResponse: {
+            /** Format: uuid */
+            id: string;
+            purpose: components["schemas"]["FilePurposeCode"];
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number | string;
+            status: components["schemas"]["FileState"];
+            rejectReason: null | string;
+            rejectMessage: null | string;
+            url: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        FileState: "awaitingUpload" | "scanning" | "ready" | "rejected";
         LedgerCheckResponse: {
             balanced: boolean;
             /** Format: int64 */
@@ -1326,6 +1569,7 @@ export interface components {
             text: string;
             /** Format: date-time */
             createdAt: string;
+            attachments: components["schemas"]["AttachmentResponse"][];
         };
         MessagesPageResponse: {
             items: components["schemas"]["MessageResponse"][];
@@ -1448,6 +1692,8 @@ export interface components {
             availability: components["schemas"]["DateRangeDto"][];
             /** Format: uint32 */
             version: number | string;
+            avatarUrl?: null | string;
+            coverUrl?: null | string;
         };
         OwnChannelResponse: {
             /** Format: uuid */
@@ -1459,6 +1705,7 @@ export interface components {
             ownership: components["schemas"]["OwnershipResponse"];
             adsAllowed: boolean;
             prices: components["schemas"]["PriceResponse"][];
+            latestStatsReview?: null | components["schemas"]["StatsReviewResponse"];
         };
         OwnershipResponse: {
             status: components["schemas"]["OwnershipState"];
@@ -1504,6 +1751,20 @@ export interface components {
             code: string;
             /** Format: date-time */
             requestedAt: string;
+        };
+        PendingStatsReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            profileId: string;
+            displayName: string;
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            url: string;
+            current: components["schemas"]["ChannelStatsResponse"];
+            review: components["schemas"]["StatsReviewResponse"];
         };
         /** @enum {unknown} */
         PlatformCode: "instagram" | "tikTok" | "youTube" | "telegram";
@@ -1551,6 +1812,8 @@ export interface components {
             availability: components["schemas"]["DateRangeDto"][];
             trust: components["schemas"]["TrustResponse"];
             latestReviews: components["schemas"]["ReviewResponse"][];
+            avatarUrl?: null | string;
+            coverUrl?: null | string;
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -1578,6 +1841,9 @@ export interface components {
             reason: string;
         };
         RejectPayoutRequest: {
+            reason: string;
+        };
+        RejectStatsReviewRequest: {
             reason: string;
         };
         ReplaceAvailabilityRequest: {
@@ -1650,7 +1916,8 @@ export interface components {
         SendMessageRequest: {
             /** Format: uuid */
             clientId: string;
-            text: string;
+            text: null | string;
+            fileIds?: null | string[];
         };
         SessionResponse: {
             /** Format: uuid */
@@ -1662,6 +1929,10 @@ export interface components {
             userAgent: null | string;
             ipAddress: null | string;
             current: boolean;
+        };
+        SetMediaRequest: {
+            /** Format: uuid */
+            fileId: null | string;
         };
         StaffPayoutResponse: {
             /** Format: uuid */
@@ -1679,8 +1950,63 @@ export interface components {
             /** Format: date-time */
             processedAt: null | string;
         };
+        StartUploadRequest: {
+            purpose: components["schemas"]["FilePurposeCode"];
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number | string;
+        };
+        StartUploadResponse: {
+            /** Format: uuid */
+            id: string;
+            uploadUrl: string;
+            uploadHeaders: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            maxSize: number | string;
+        };
         /** @enum {unknown} */
         StatsLevel: "declared" | "screenshots" | "verified" | "deals";
+        StatsReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channelId: string;
+            status: components["schemas"]["StatsReviewState"];
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            /** Format: int32 */
+            statsPostsCount: null | number | string;
+            note: null | string;
+            files: components["schemas"]["AttachmentResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            reviewedAt: null | string;
+            rejectReason: null | string;
+        };
+        /** @enum {unknown} */
+        StatsReviewState: "pending" | "approved" | "rejected";
+        SubmitStatsReviewRequest: {
+            /** Format: int64 */
+            subscribers: number | string;
+            /** Format: int64 */
+            averageViews: null | number | string;
+            /** Format: int32 */
+            statsPeriodDays: null | number | string;
+            /** Format: int32 */
+            statsPostsCount: null | number | string;
+            fileIds: string[];
+            note: null | string;
+        };
         TelegramLinkResponse: {
             url: string;
             /** Format: date-time */
@@ -1951,6 +2277,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPageResponse"];
+                };
+            };
+        };
+    };
+    SetBloggerAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetBloggerCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetCompanyLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitStatsReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitStatsReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsReviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4588,6 +5120,312 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartUploadResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFileContent: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPendingStatsReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingStatsReviewResponse"][];
+                };
+            };
+        };
+    };
+    GetStatsReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingStatsReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveStatsReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveStatsReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RejectStatsReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectStatsReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

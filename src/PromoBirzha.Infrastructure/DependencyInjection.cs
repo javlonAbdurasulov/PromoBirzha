@@ -11,6 +11,7 @@ using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Auth;
 using PromoBirzha.Application.Catalog;
+using PromoBirzha.Application.Files;
 using PromoBirzha.Application.Notifications;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Payments;
@@ -20,6 +21,7 @@ using PromoBirzha.Infrastructure.Audit;
 using PromoBirzha.Infrastructure.Caching;
 using PromoBirzha.Infrastructure.Catalog;
 using PromoBirzha.Infrastructure.Email;
+using PromoBirzha.Infrastructure.Files;
 using PromoBirzha.Infrastructure.HealthChecks;
 using PromoBirzha.Infrastructure.Identity;
 using PromoBirzha.Infrastructure.Messaging;
@@ -75,6 +77,7 @@ public static class DependencyInjection
         services.AddEmail();
         services.AddNotifications();
         services.AddAudit();
+        services.AddFiles();
         services.AddProfiles();
         services.AddPaymentsAndOrders();
 
@@ -171,6 +174,8 @@ public static class DependencyInjection
         services.AddScoped<IBloggerProfileService, BloggerProfileService>();
         services.AddScoped<ICompanyProfileService, CompanyProfileService>();
         services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<IProfileMediaService, ProfileMediaService>();
+        services.AddScoped<IStatsReviewService, StatsReviewService>();
 
         services.AddOptions<CatalogOptions>()
             .BindConfiguration(CatalogOptions.SectionName)
@@ -226,6 +231,36 @@ public static class DependencyInjection
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<EmailConsumer>(provider)));
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<InAppNotificationConsumer>(provider)));
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<TelegramNotificationConsumer>(provider)));
+    }
+
+    private static void AddFiles(this IServiceCollection services)
+    {
+        services.AddOptions<StorageOptions>()
+            .BindConfiguration(StorageOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(
+                options => string.IsNullOrEmpty(options.PublicUrl) || Uri.TryCreate(options.PublicUrl, UriKind.Absolute, out _),
+                "Storage:PublicUrl — полный адрес хранилища, который видит браузер (например, https://files.example.uz).")
+            .ValidateOnStart();
+
+        services.AddOptions<AntivirusOptions>()
+            .BindConfiguration(AntivirusOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>(
+                (options, environment) => options.Mode == AntivirusMode.ClamAv || environment.IsDevelopment() || environment.IsEnvironment("Testing"),
+                "Antivirus:Mode=Off допустим только в разработке: файлы пользователей проверяются антивирусом всегда.")
+            .ValidateOnStart();
+
+        services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+        services.AddSingleton<IVirusScanner>(provider =>
+            provider.GetRequiredService<IOptions<AntivirusOptions>>().Value.Mode == AntivirusMode.ClamAv
+                ? ActivatorUtilities.CreateInstance<ClamAvScanner>(provider)
+                : (IVirusScanner)ActivatorUtilities.CreateInstance<NoVirusScanner>(provider));
+        services.AddScoped<IFileService, FileService>();
+        services.AddScoped<FileScanner>();
+        services.AddHostedService<StorageBootstrap>();
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<FileScanConsumer>(provider)));
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<FilesJanitor>(provider)));
     }
 
     private static IHostedService Gate(IServiceProvider provider, BackgroundService service) =>

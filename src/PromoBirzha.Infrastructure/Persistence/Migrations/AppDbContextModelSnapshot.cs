@@ -74,6 +74,77 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Files.StoredFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AttachedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AttachedTo")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DeclaredSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttachedTo")
+                        .HasFilter("\"AttachedTo\" IS NOT NULL");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_stored_files_orphans")
+                        .HasFilter("\"AttachedAt\" IS NULL");
+
+                    b.HasIndex("OwnerUserId", "CreatedAt");
+
+                    b.ToTable("stored_files", (string)null);
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Notifications.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -715,9 +786,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<Guid?>("AvatarFileId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("City")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("CoverFileId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -750,6 +827,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvatarFileId");
+
+                    b.HasIndex("CoverFileId");
 
                     b.HasIndex("DisplayName")
                         .HasDatabaseName("ix_blogger_profiles_display_name_trgm");
@@ -829,6 +910,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -859,10 +943,82 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LogoFileId");
+
                     b.HasIndex("UserId")
                         .IsUnique();
 
                     b.ToTable("company_profiles", (string)null);
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.StatsReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("AverageViews")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BloggerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("PeriodDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PostsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long>("Subscribers")
+                        .HasColumnType("bigint");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stats_reviews_pending")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_stats_reviews_queue")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("ChannelId", "CreatedAt");
+
+                    b.ToTable("stats_reviews", (string)null);
                 });
 
             modelBuilder.Entity("PromoBirzha.Domain.Reviews.Review", b =>
@@ -1182,6 +1338,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Files.StoredFile", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Notifications.Notification", b =>
                 {
                     b.HasOne("PromoBirzha.Domain.Users.User", null)
@@ -1295,6 +1460,16 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.BloggerProfile", b =>
                 {
+                    b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("AvatarFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("CoverFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("PromoBirzha.Domain.Users.User", null)
                         .WithOne()
                         .HasForeignKey("PromoBirzha.Domain.Profiles.BloggerProfile", "UserId")
@@ -1313,9 +1488,23 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.CompanyProfile", b =>
                 {
+                    b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("PromoBirzha.Domain.Users.User", null)
                         .WithOne()
                         .HasForeignKey("PromoBirzha.Domain.Profiles.CompanyProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.StatsReview", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerChannel", null)
+                        .WithMany()
+                        .HasForeignKey("ChannelId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

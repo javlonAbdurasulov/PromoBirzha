@@ -46,6 +46,15 @@ public sealed class CompanyProfile : Entity
 
     public uint Version { get; private set; }
 
+    /// <summary>Логотип — проверенный файл; null — без логотипа.</summary>
+    public Guid? LogoFileId { get; private set; }
+
+    public void SetLogo(Guid? fileId, DateTimeOffset now)
+    {
+        LogoFileId = fileId;
+        UpdatedAt = now;
+    }
+
     public Money? TypicalBudget => TypicalBudgetMinor is { } amount && TypicalBudgetCurrency is { } code
         ? Money.Create(amount, Currency.FromCode(code).Value)
         : null;

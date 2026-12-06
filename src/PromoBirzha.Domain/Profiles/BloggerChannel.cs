@@ -196,6 +196,16 @@ public sealed class BloggerChannel : Entity
         return Result.Success();
     }
 
+    /// <summary>
+    /// Модератор сверил скриншоты статистики: цифры — те, что он подтвердил (мог поправить), уровень — «по скриншотам».
+    /// Если блогер потом поменяет цифры сам, уровень снова станет «со слов блогера».
+    /// </summary>
+    public void ConfirmStatsByScreenshots(ChannelStats stats, DateTimeOffset now)
+    {
+        ApplyStats(stats, now);
+        StatsVerification = StatsVerification.Screenshots;
+    }
+
     /// <summary>Цены заменяются целиком: что пришло — то и прайс. Проверки формата и рынка — до вызова.</summary>
     internal void ReplacePrices(IEnumerable<ChannelPrice> prices)
     {

@@ -11,7 +11,12 @@ public static class MessageTypes
 
     /// <summary>Уведомление пользователю: в приложение и в Telegram. Письмо по нему ставится отдельно, сразу.</summary>
     public const string Notification = "notification.v1";
+
+    /// <summary>Файл загружен в хранилище: проверить тип, убрать метаданные, прогнать антивирус.</summary>
+    public const string FileUploaded = "file.v1";
 }
+
+public sealed record FileUploadedPayload(Guid FileId);
 
 public sealed record NotificationPayload(
     Guid UserId,

@@ -83,7 +83,8 @@ public sealed record CatalogItemResponse(
     CatalogChannelResponse Channel,
     PriceResponse Price,
     DateOnly? NextFreeDate,
-    Reviews.TrustResponse Trust);
+    Reviews.TrustResponse Trust,
+    string? AvatarUrl = null);
 
 /// <summary>
 /// Страница каталога. <c>platform</c> и <c>format</c> — применённые значения (с учётом умолчаний),

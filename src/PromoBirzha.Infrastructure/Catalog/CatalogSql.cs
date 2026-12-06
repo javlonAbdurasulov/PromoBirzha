@@ -15,6 +15,8 @@ internal sealed class CatalogRow
 
     public string? City { get; init; }
 
+    public Guid? AvatarFileId { get; init; }
+
     public string Handle { get; init; } = string.Empty;
 
     public long Subscribers { get; init; }
@@ -86,6 +88,7 @@ internal static class CatalogSql
                     p."DisplayName",
                     p."Niche",
                     p."City",
+                    p."AvatarFileId",
                     c."Handle",
                     c."Subscribers",
                     c."AverageViews",

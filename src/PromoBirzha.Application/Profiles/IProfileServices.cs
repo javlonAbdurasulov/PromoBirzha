@@ -26,6 +26,30 @@ public interface IBloggerProfileService
     MarketResponse GetMarket();
 }
 
+/// <summary>Фото профиля, обложка и логотип: только свои проверенные файлы с подходящей целью.</summary>
+public interface IProfileMediaService
+{
+    Task<Result<OwnBloggerProfileResponse>> SetAvatarAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
+
+    Task<Result<OwnBloggerProfileResponse>> SetCoverAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
+
+    Task<Result<CompanyProfileResponse>> SetLogoAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>Проверка охватов по скриншотам: блогер подаёт заявку, модератор подтверждает или отклоняет.</summary>
+public interface IStatsReviewService
+{
+    Task<Result<StatsReviewResponse>> SubmitAsync(Guid userId, Guid channelId, SubmitStatsReviewRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PendingStatsReviewResponse>> PendingAsync(CancellationToken cancellationToken);
+
+    Task<Result<PendingStatsReviewResponse>> GetAsync(Guid reviewId, CancellationToken cancellationToken);
+
+    Task<Result> ApproveAsync(Guid moderatorId, Guid reviewId, ApproveStatsReviewRequest request, CancellationToken cancellationToken);
+
+    Task<Result> RejectAsync(Guid moderatorId, Guid reviewId, RejectStatsReviewRequest request, CancellationToken cancellationToken);
+}
+
 public interface ICompanyProfileService
 {
     Task<Result<CompanyProfileResponse>> GetOwnAsync(Guid userId, CancellationToken cancellationToken);

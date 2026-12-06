@@ -67,7 +67,9 @@ public static class AuditActions
     public const string OwnershipApproved = "ownership.approved";
     public const string OwnershipRejected = "ownership.rejected";
     public const string StaffMessage = "order.staff_message";
+    public const string StatsApproved = "stats.approved";
+    public const string StatsRejected = "stats.rejected";
 
     public static readonly IReadOnlyList<string> All =
-        [PayoutPaid, PayoutRejected, DisputeResolved, OwnershipApproved, OwnershipRejected, StaffMessage];
+        [PayoutPaid, PayoutRejected, DisputeResolved, OwnershipApproved, OwnershipRejected, StaffMessage, StatsApproved, StatsRejected];
 }

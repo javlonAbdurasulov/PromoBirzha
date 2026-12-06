@@ -22,7 +22,7 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
         var profile = await LoadOwnAsync(userId, tracking: false, cancellationToken);
         return profile is null
             ? Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound)
-            : Result.Success(ToOwn(profile));
+            : Result.Success(await ToOwnAsync(profile, cancellationToken));
     }
 
     public async Task<Result<OwnBloggerProfileResponse>> SaveAsync(Guid userId, SaveBloggerProfileRequest request, CancellationToken cancellationToken)
@@ -285,21 +285,25 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
         }
     }
 
-    private OwnBloggerProfileResponse ToOwn(BloggerProfile profile) =>
-        profile.ToOwn(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()));
+    private Task<OwnBloggerProfileResponse> ToOwnAsync(BloggerProfile profile, CancellationToken cancellationToken) =>
+        profile.ToOwnAsync(db, Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()), cancellationToken);
 
     private async Task<Result<OwnBloggerProfileResponse>> SaveAndMapAsync(BloggerProfile profile, CancellationToken cancellationToken)
     {
         var saved = await TrySaveAsync(cancellationToken);
-        return saved.IsFailure ? Result.Failure<OwnBloggerProfileResponse>(saved.Error) : Result.Success(ToOwn(profile));
+        return saved.IsFailure ? Result.Failure<OwnBloggerProfileResponse>(saved.Error) : Result.Success(await ToOwnAsync(profile, cancellationToken));
     }
 
     private async Task<Result<OwnChannelResponse>> SaveChannelAsync(BloggerProfile profile, Guid channelId, CancellationToken cancellationToken)
     {
         var saved = await TrySaveAsync(cancellationToken);
-        return saved.IsFailure
-            ? Result.Failure<OwnChannelResponse>(saved.Error)
-            : Result.Success(profile.FindChannel(channelId)!.ToOwn(Market));
+        if (saved.IsFailure)
+        {
+            return Result.Failure<OwnChannelResponse>(saved.Error);
+        }
+
+        var reviews = await StatsReviewService.LatestByChannelAsync(db, [channelId], cancellationToken);
+        return Result.Success(profile.FindChannel(channelId)!.ToOwn(Market, reviews.GetValueOrDefault(channelId)));
     }
 
     private async Task<Result> TrySaveAsync(CancellationToken cancellationToken)

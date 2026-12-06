@@ -23,6 +23,8 @@ export const AUDIT_ACTION_TITLE: Record<string, string> = {
   'ownership.approved': 'Владение площадкой подтверждено',
   'ownership.rejected': 'Владение площадкой отклонено',
   'order.staff_message': 'Сообщение модератора в переписке',
+  'stats.approved': 'Статистика подтверждена по скриншотам',
+  'stats.rejected': 'Статистика по скриншотам отклонена',
 };
 
 export const AUDIT_TARGET_TITLE: Record<string, string> = {

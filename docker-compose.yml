@@ -72,6 +72,16 @@ services:
     volumes:
       - minio-data:/data
 
+  # Антивирус для загруженных файлов. Образ с базами сигнатур; первый старт — пара минут, ~1,5 ГБ памяти.
+  # Свой clamd.conf: файлы до 110 МБ (видео статистики до 100 МБ).
+  clamav:
+    image: clamav/clamav:stable
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-data:/var/lib/clamav
+      - ./deploy/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+
   # Почта для разработки: ловит все письма (подтверждение, сброс пароля), наружу ничего не уходит.
   # Письма видны на http://localhost:8025.
   mailpit:
@@ -97,4 +107,5 @@ volumes:
   redis-data:
   rabbitmq-data:
   minio-data:
+  clamav-data:
   seq-data:
