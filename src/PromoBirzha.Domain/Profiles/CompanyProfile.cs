@@ -11,6 +11,8 @@ public sealed class CompanyProfile : Entity
     public const int WebsiteMaxLength = 200;
     public const int CityMaxLength = 80;
     public const int AboutMaxLength = 1000;
+    public const int LegalNameMaxLength = 200;
+    public const int TinLength = 9;
 
     private CompanyProfile()
     {
@@ -45,6 +47,19 @@ public sealed class CompanyProfile : Entity
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public uint Version { get; private set; }
+
+    /// <summary>Юридическое название для закрывающих документов: «ООО "Kofe Lab"». Необязательно, пока не нужны документы.</summary>
+    public string? LegalName { get; private set; }
+
+    /// <summary>ИНН (STIR) — 9 цифр. Для счетов-фактур и актов.</summary>
+    public string? Tin { get; private set; }
+
+    public void SetRequisites(string? legalName, string? tin, DateTimeOffset now)
+    {
+        LegalName = legalName;
+        Tin = tin;
+        UpdatedAt = now;
+    }
 
     /// <summary>Логотип — проверенный файл; null — без логотипа.</summary>
     public Guid? LogoFileId { get; private set; }

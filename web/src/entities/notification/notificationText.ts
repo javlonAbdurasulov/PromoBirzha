@@ -25,12 +25,16 @@ export const AUDIT_ACTION_TITLE: Record<string, string> = {
   'order.staff_message': 'Сообщение модератора в переписке',
   'stats.approved': 'Статистика подтверждена по скриншотам',
   'stats.rejected': 'Статистика по скриншотам отклонена',
+  'topup.refunded': 'Оплата пополнения возвращена',
+  'payments.discrepancy': 'Сверка платежей нашла расхождения',
 };
 
 export const AUDIT_TARGET_TITLE: Record<string, string> = {
   payout: 'Выплата',
   order: 'Заказ',
   channel: 'Площадка',
+  top_up: 'Пополнение',
+  reconciliation: 'Сверка платежей',
 };
 
 export const ROLE_TITLE_SHORT: Record<string, string> = {

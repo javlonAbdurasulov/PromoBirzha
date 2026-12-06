@@ -23,6 +23,9 @@ public enum OperationKind
 
     /// <summary>Выплата отклонена — деньги вернулись.</summary>
     PayoutReturned = 6,
+
+    /// <summary>Платёжная система вернула оплату пополнения — деньги ушли с баланса обратно на карту.</summary>
+    TopUpRefund = 7,
 }
 
 [JsonConverter(typeof(CamelCaseEnumConverter<TopUpState>))]
@@ -31,6 +34,18 @@ public enum TopUpState
     Pending = 1,
     Succeeded = 2,
     Failed = 3,
+
+    /// <summary>Оплату вернули плательщику.</summary>
+    Refunded = 4,
+}
+
+/// <summary>Чем платить за пополнение. <c>sandbox</c> — без денег, только в разработке и тестах.</summary>
+[JsonConverter(typeof(CamelCaseEnumConverter<PaymentMethod>))]
+public enum PaymentMethod
+{
+    Sandbox = 1,
+    Payme = 2,
+    Click = 3,
 }
 
 [JsonConverter(typeof(CamelCaseEnumConverter<PayoutState>))]
@@ -52,7 +67,8 @@ public sealed record WalletResponse(
     MoneyDto PayoutsInProgress,
     decimal CommissionPercent,
     MoneyDto MinTopUp,
-    MoneyDto MinPayout);
+    MoneyDto MinPayout,
+    IReadOnlyList<PaymentMethod> Methods);
 
 /// <summary>Движение по балансу. <c>amount</c> со знаком: плюс — пришло, минус — ушло.</summary>
 public sealed record OperationResponse(
@@ -65,10 +81,23 @@ public sealed record OperationResponse(
 
 public sealed record OperationsPageResponse(IReadOnlyList<OperationResponse> Items, int Total, int Page, int PageSize);
 
-public sealed record CreateTopUpRequest(MoneyDto Amount);
+/// <summary><c>method</c> — чем платить; не указан — первый включённый способ (<c>methods</c> в ответе баланса).</summary>
+public sealed record CreateTopUpRequest(MoneyDto Amount, PaymentMethod? Method = null);
 
-/// <summary><c>paymentUrl</c> — куда отправить человека платить. В тестовом режиме это страница фронта с кнопкой «Оплатить».</summary>
-public sealed record TopUpResponse(Guid Id, MoneyDto Amount, TopUpState Status, string Provider, string PaymentUrl, DateTime CreatedAt);
+/// <summary>
+/// <c>paymentUrl</c> — куда отправить человека платить: страница Payme или Click, в тестовом режиме — страница фронта
+/// с кнопкой «Оплатить». <c>receiptUrl</c> — фискальный чек оплаты на сайте налоговой, когда он зарегистрирован;
+/// <c>refundReceiptUrl</c> — чек возврата.
+/// </summary>
+public sealed record TopUpResponse(
+    Guid Id,
+    MoneyDto Amount,
+    TopUpState Status,
+    string Provider,
+    string PaymentUrl,
+    DateTime CreatedAt,
+    string? ReceiptUrl = null,
+    string? RefundReceiptUrl = null);
 
 /// <summary>
 /// Реквизиты для выплаты на банковский счёт в Узбекистане: получатель, банк, МФО (5 цифр), расчётный счёт (20 цифр).
@@ -107,3 +136,16 @@ public sealed record RejectPayoutRequest(string Reason);
 
 /// <summary>Сверка: сумма всех счетов ноль и остатки совпадают с проводками.</summary>
 public sealed record LedgerCheckResponse(bool Balanced, long AccountsSum, int MismatchedAccounts);
+
+/// <summary>
+/// Итог сверки денег: попытки оплаты у Payme и Click ↔ пополнения ↔ проводки ↔ чеки.
+/// <c>issues</c> — расхождения простым текстом; пусто — всё сошлось. <c>cleanedUp</c> — закрыто по сроку (не ошибки).
+/// </summary>
+public sealed record ReconciliationReportResponse(
+    Guid Id,
+    DateTime RanAt,
+    string Trigger,
+    int CheckedPayments,
+    int CleanedUp,
+    int IssueCount,
+    IReadOnlyList<string> Issues);

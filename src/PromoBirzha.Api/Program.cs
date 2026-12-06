@@ -94,6 +94,7 @@ app.MapAuthEndpoints();
 app.MapProfileEndpoints();
 app.MapCatalogEndpoints();
 app.MapPaymentEndpoints();
+app.MapProviderEndpoints();
 app.MapOrderTrustEndpoints();
 app.MapNotificationEndpoints();
 app.MapFileEndpoints();

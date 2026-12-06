@@ -63,6 +63,8 @@ export function TopUpPage() {
           </div>
         ) : data.status === 'failed' ? (
           <FormAlert>Оплата не прошла. Создайте новое пополнение.</FormAlert>
+        ) : data.status === 'refunded' ? (
+          <FormAlert>Оплату вернули через платёжную систему — сумма списана с баланса.</FormAlert>
         ) : (
           <>
             <div className="top-up__sandbox">

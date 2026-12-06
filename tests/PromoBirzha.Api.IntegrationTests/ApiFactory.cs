@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Infrastructure.Files;
+using PromoBirzha.Infrastructure.Payments.Providers;
 using PromoBirzha.Infrastructure.Telegram;
 using Serilog.Core;
 using Serilog.Events;
@@ -33,6 +34,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeVirusScanner Antivirus { get; } = new();
 
+    /// <summary>Click Merchant API без сети: принимает чеки и отдаёт ссылку на них.</summary>
+    public FakeClickMerchantApi ClickApi { get; } = new();
+
     /// <summary>true — письма перехватываются до outbox; false — идут настоящим путём через очередь.</summary>
     public bool CaptureOutbox { get; set; } = true;
 
@@ -53,6 +57,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Storage:AccessKey"] = "promobirzha",
         ["Storage:SecretKey"] = "promobirzha_test",
         ["Antivirus:Mode"] = "Off",
+
+        // Все способы оплаты: по умолчанию пополнение — Sandbox (первый), Payme и Click — с тестовыми ключами.
+        // Сверку тесты запускают сами (POST /api/admin/payments/reconciliation).
+        ["Payments:Methods:0"] = "Sandbox",
+        ["Payments:Methods:1"] = "Payme",
+        ["Payments:Methods:2"] = "Click",
+        ["Payments:ReconcileHour"] = "-1",
+        ["Payme:MerchantId"] = TestPayme.MerchantId,
+        ["Payme:Key"] = TestPayme.Key,
+        ["Payme:Test"] = "true",
+        ["Click:ServiceId"] = "41000",
+        ["Click:MerchantId"] = "27000",
+        ["Click:MerchantUserId"] = "51000",
+        ["Click:SecretKey"] = TestClick.SecretKey,
+        ["Fiscal:Enabled"] = "true",
+        ["Fiscal:Ikpu"] = "10305008002000000",
+        ["Fiscal:PackageCode"] = "1545643",
+        ["Fiscal:Units"] = "241092",
+        ["Fiscal:Tin"] = "309876543",
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -74,6 +97,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<ITelegramBot>(Telegram);
             services.RemoveAll<IVirusScanner>();
             services.AddSingleton<IVirusScanner>(Antivirus);
+            services.RemoveAll<IClickMerchantApi>();
+            services.AddSingleton<IClickMerchantApi>(ClickApi);
         });
     }
 }
@@ -198,4 +223,42 @@ public sealed class FakeVirusScanner : IVirusScanner
             ? new ScanResult(true, "Eicar-Test-Signature")
             : ScanResult.Clean;
     }
+}
+
+/// <summary>Тестовые ключи — не настоящие, только для тестов.</summary>
+public static class TestPayme
+{
+    public const string MerchantId = "65f0c0ffee0000000000beef";
+    public const string Key = "test-payme-key-not-real";
+}
+
+public static class TestClick
+{
+    public const string SecretKey = "test-click-secret-not-real";
+}
+
+/// <summary>Click Merchant API без сети. <see cref="Reject"/> — отвечать ошибкой на отправку чека.</summary>
+public sealed class FakeClickMerchantApi : IClickMerchantApi
+{
+    private readonly ConcurrentDictionary<long, IReadOnlyList<ClickFiscalItem>> _submitted = new();
+
+    public bool Reject { get; set; }
+
+    public IReadOnlyDictionary<long, IReadOnlyList<ClickFiscalItem>> Submitted => _submitted;
+
+    public static string QrFor(long paymentId) => $"https://ofd.soliq.uz/check?t=TEST&r={paymentId}";
+
+    public Task<ClickApiResult> SubmitItemsAsync(long paymentId, IReadOnlyList<ClickFiscalItem> items, long receivedCard, CancellationToken cancellationToken)
+    {
+        if (Reject)
+        {
+            return Task.FromResult(new ClickApiResult(-5002, "Неверный ИКПУ"));
+        }
+
+        _submitted[paymentId] = items;
+        return Task.FromResult(new ClickApiResult(0, "Success"));
+    }
+
+    public Task<string?> GetQrCodeUrlAsync(long paymentId, CancellationToken cancellationToken) =>
+        Task.FromResult(_submitted.ContainsKey(paymentId) ? QrFor(paymentId) : null);
 }

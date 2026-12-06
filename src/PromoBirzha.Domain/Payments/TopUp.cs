@@ -9,7 +9,11 @@ public enum TopUpStatus
 
     Succeeded = 2,
 
+    /// <summary>Не оплачено: провайдер отменил попытку или пополнение истекло без оплаты.</summary>
     Failed = 3,
+
+    /// <summary>Деньги вернули плательщику (отмена оплаты у провайдера после зачисления).</summary>
+    Refunded = 4,
 }
 
 /// <summary>
@@ -71,6 +75,19 @@ public sealed class TopUp : Entity
 
         Status = TopUpStatus.Succeeded;
         ExternalId = externalId;
+        CompletedAt = now;
+        return true;
+    }
+
+    /// <summary>Возврат после зачисления. false — пополнение не было зачислено или уже возвращено.</summary>
+    public bool MarkRefunded(DateTimeOffset now)
+    {
+        if (Status != TopUpStatus.Succeeded)
+        {
+            return false;
+        }
+
+        Status = TopUpStatus.Refunded;
         CompletedAt = now;
         return true;
     }

@@ -192,3 +192,79 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         builder.ToTable(table => table.HasCheckConstraint("ck_reviews_rating", "\"Rating\" BETWEEN 1 AND 5"));
     }
 }
+
+internal sealed class ProviderPaymentConfiguration : IEntityTypeConfiguration<ProviderPayment>
+{
+    public void Configure(EntityTypeBuilder<ProviderPayment> builder)
+    {
+        builder.ToTable("provider_payments");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        // Короткий номер для Click (merchant_prepare_id — целое) и для кабинета Payme.
+        builder.Property(p => p.Number).UseIdentityAlwaysColumn();
+        builder.HasIndex(p => p.Number).IsUnique();
+
+        builder.Property(p => p.Provider).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.State).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(p => p.ExternalId).HasMaxLength(ProviderPayment.ExternalIdMaxLength).IsRequired();
+        builder.Property(p => p.Version).IsRowVersion();
+
+        builder.HasOne<TopUp>().WithMany().HasForeignKey(p => p.TopUpId).OnDelete(DeleteBehavior.Restrict);
+
+        // Повтор уведомления о той же транзакции находит её, а не создаёт вторую.
+        builder.HasIndex(p => new { p.Provider, p.ExternalId }).IsUnique();
+
+        // У пополнения одна незавершённая попытка за раз: вторую Payme получает -31008, Click — новую вместо старой.
+        builder.HasIndex(p => p.TopUpId)
+            .IsUnique()
+            .HasFilter("\"State\" = 'Created'")
+            .HasDatabaseName("ux_provider_payments_active");
+
+        // GetStatement Payme отбирает по времени транзакции у Payme.
+        builder.HasIndex(p => new { p.Provider, p.ProviderTime });
+        builder.HasIndex(p => new { p.State, p.CreatedAt });
+    }
+}
+
+internal sealed class FiscalReceiptConfiguration : IEntityTypeConfiguration<FiscalReceipt>
+{
+    public void Configure(EntityTypeBuilder<FiscalReceipt> builder)
+    {
+        builder.ToTable("fiscal_receipts");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Provider).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(r => r.Kind).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(r => r.QrCodeUrl).HasMaxLength(FiscalReceipt.TextMaxLength);
+        builder.Property(r => r.Error).HasMaxLength(FiscalReceipt.TextMaxLength);
+        builder.Property(r => r.ReceiptNumber).HasMaxLength(FiscalReceipt.ShortMaxLength);
+        builder.Property(r => r.TerminalId).HasMaxLength(FiscalReceipt.ShortMaxLength);
+        builder.Property(r => r.FiscalSign).HasMaxLength(FiscalReceipt.ShortMaxLength);
+        builder.Property(r => r.RegisteredAtText).HasMaxLength(FiscalReceipt.ShortMaxLength);
+        builder.Property(r => r.Version).IsRowVersion();
+
+        // Чек хранится не меньше 5 лет: удаление попытки оплаты не должно его уносить.
+        builder.HasOne<ProviderPayment>().WithMany().HasForeignKey(r => r.ProviderPaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TopUp>().WithMany().HasForeignKey(r => r.TopUpId).OnDelete(DeleteBehavior.Restrict);
+
+        // По каждой попытке — один чек оплаты и один чек возврата.
+        builder.HasIndex(r => new { r.ProviderPaymentId, r.Kind }).IsUnique();
+        builder.HasIndex(r => r.TopUpId);
+        builder.HasIndex(r => new { r.Status, r.CreatedAt });
+    }
+}
+
+internal sealed class ReconciliationReportConfiguration : IEntityTypeConfiguration<ReconciliationReport>
+{
+    public void Configure(EntityTypeBuilder<ReconciliationReport> builder)
+    {
+        builder.ToTable("reconciliation_reports");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Trigger).HasMaxLength(16).IsRequired();
+        builder.Property(r => r.Issues).HasMaxLength(ReconciliationReport.IssuesMaxLength).IsRequired();
+        builder.HasIndex(r => r.RanAt);
+    }
+}

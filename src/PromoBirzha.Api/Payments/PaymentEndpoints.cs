@@ -51,14 +51,22 @@ public static class PaymentEndpoints
         wallet.MapGet("/top-ups/{topUpId:guid}", async (Guid topUpId, HttpContext http, IWalletService service, CancellationToken ct) =>
                 (await service.GetTopUpAsync(http.User.GetUserId(), topUpId, ct)).ToOk())
             .WithName("GetTopUp")
+            .WithSummary("Пополнение: статус, ссылка на оплату и, когда зарегистрирован, фискальный чек.")
             .Produces<TopUpResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        wallet.MapGet("/top-ups", async (HttpContext http, IWalletService service, CancellationToken ct) =>
+                Results.Ok(await service.TopUpsAsync(http.User.GetUserId(), ct)))
+            .RequireAuthorization(AuthorizationPolicies.Company)
+            .WithName("GetTopUps")
+            .WithSummary("Свои пополнения, новые сверху, до 50 — с чеками оплаты и возврата.")
+            .Produces<IReadOnlyList<TopUpResponse>>();
 
         wallet.MapPost("/top-ups/{topUpId:guid}/sandbox-complete", async (Guid topUpId, HttpContext http, IWalletService service, CancellationToken ct) =>
                 (await service.CompleteSandboxTopUpAsync(http.User.GetUserId(), topUpId, ct)).ToOk())
             .RequireAuthorization(AuthorizationPolicies.Company)
             .WithName("CompleteSandboxTopUp")
-            .WithSummary("Только тестовый провайдер (Payments:Provider=Sandbox): «оплатить» пополнение без денег. Иначе 404.")
+            .WithSummary("Только способ Sandbox (Payments:Methods): «оплатить» пополнение без денег. Пополнение через Payme или Click — 404.")
             .Produces<TopUpResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -208,5 +216,18 @@ public static class PaymentEndpoints
             .WithName("CheckLedger")
             .WithSummary("Сверка денег: все счета в сумме ноль, остатки совпадают с проводками.")
             .Produces<LedgerCheckResponse>();
+
+        staff.MapGet("/payments/reconciliation", async (IReconciliationService service, CancellationToken ct) =>
+                Results.Ok(await service.RecentAsync(ct)))
+            .WithName("GetReconciliationReports")
+            .WithSummary("Отчёты сверки платежей (Payme, Click ↔ пополнения ↔ проводки ↔ чеки), новые сверху, до 30.")
+            .Produces<IReadOnlyList<ReconciliationReportResponse>>();
+
+        staff.MapPost("/payments/reconciliation", async (IReconciliationService service, CancellationToken ct) =>
+                Results.Ok(await service.RunAsync("staff", ct)))
+            .RequireAuthorization(AuthorizationPolicies.Admin)
+            .WithName("RunReconciliation")
+            .WithSummary("Запустить сверку платежей сейчас. Закрывает просроченные попытки оплаты; расхождения — в отчёт и администраторам.")
+            .Produces<ReconciliationReportResponse>();
     }
 }

@@ -100,8 +100,12 @@ Redis не отвечает — каталог читается из базы. �
 сначала те, где ход за вами; заказ оформляется кнопкой «Заказать» у цены в профиле блогера. Выплаты сотрудник
 проводит в `/admin`.
 
-Провайдер пока тестовый: `POST /api/wallet/top-ups`, затем `POST /api/wallet/top-ups/{id}/sandbox-complete` зачисляет деньги
-без оплаты. В Production он запрещён. Выплаты сотрудник отмечает в `/api/admin/payouts` после перевода в банке.
+Способы оплаты — `Payments:Methods`: `Sandbox` (локально: `POST /api/wallet/top-ups/{id}/sandbox-complete` зачисляет
+без оплаты, в Production запрещён), `Payme` и `Click`. Пополнение создаётся с `method`, в ответе `paymentUrl` — страница
+оплаты системы. Payme и Click сами сообщают об оплате: `POST /api/payments/payme`, `/api/payments/click/prepare` и
+`/complete` — эти адреса указываются в кабинетах систем. Фискальные чеки — раздел `Fiscal` (данные от бухгалтера),
+ссылка на чек — `receiptUrl` в пополнении. Сверка платежей — раз в сутки и кнопкой в `/api/admin/payments/reconciliation`.
+Как устроено — `docs/adr/0016-real-payments.md`. Выплаты сотрудник отмечает в `/api/admin/payouts` после перевода в банке.
 
 ## Переписка, споры и отзывы
 
@@ -222,6 +226,19 @@ npm run build          # продовая сборка в web/dist
 | Вложение в переписке: без текста, до 5 файлов, пока грузится — не отправить; модератор файлы не прикладывает | `pages/orders/attachments.test.tsx` |
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
+
+## Definition of Done фазы 07 (бэкенд)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Payme: сценарии песочницы, зачисление один раз, чек по SetFiscalData, отмена с возвратом | `ProviderPaymentsTests.Payme_sandbox_scenarios_…` |
+| Payme: потраченные деньги не отменяются, таймаут 12 часов | `ProviderPaymentsTests.Payme_cannot_cancel_…` |
+| Click: подпись, сумма, счёт, действие, повтор, чек через Merchant API | `ProviderPaymentsTests.Click_prepare_and_complete_…` |
+| Click: ошибка списания отменяет попытку, новая проходит | `ProviderPaymentsTests.Click_failed_debit_…` |
+| Сверка закрывает просроченное и сообщает о расхождениях в журнал и администраторам | `ProviderPaymentsTests.Reconciliation_…` |
+| ИНН и юридическое название компании | `ProviderPaymentsTests.Company_saves_…` |
+| Подписи, адреса оплаты, суммы, НДС, расписание сверки | `ProviderPaymentTests` (юнит) |
+| Проверено в песочницах Payme и Click | вручную, до включения в Production |
 
 ## Definition of Done фазы 06 (бэкенд)
 
@@ -346,6 +363,9 @@ openapi/v1.json              контракт для фронтенда
 Никаких секретов в файлах. Только переменные окружения:
 `ConnectionStrings__Postgres`, `ConnectionStrings__Redis`, `Infrastructure__RabbitMqUri`, `Infrastructure__MinioEndpoint`, `ASPNETCORE_ENVIRONMENT=Production`,
 `Auth__SigningKey` (base64 от 32 байт, например `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))`),
-`Auth__FrontendBaseUrl`, `Telegram__Mode=Webhook`, `Telegram__BotToken`, `Telegram__BotUsername`, `Telegram__WebhookSecret` (от 32 символов), `Storage__AccessKey`, `Storage__SecretKey`, `Storage__PublicUrl`, `Antivirus__Host`, `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
+`Auth__FrontendBaseUrl`, `Telegram__Mode=Webhook`, `Telegram__BotToken`, `Telegram__BotUsername`, `Telegram__WebhookSecret` (от 32 символов), `Storage__AccessKey`, `Storage__SecretKey`, `Storage__PublicUrl`, `Antivirus__Host`, `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`,
+`Payments__Methods__0=Payme`, `Payments__Methods__1=Click`, `Payme__MerchantId`, `Payme__Key`, `Payme__Test=false`,
+`Click__ServiceId`, `Click__MerchantId`, `Click__MerchantUserId`, `Click__SecretKey`,
+`Fiscal__Enabled=true`, `Fiscal__Ikpu`, `Fiscal__PackageCode`, `Fiscal__VatPercent`, `Fiscal__Units`, `Fiscal__Tin` (от бухгалтера).
 Без `Auth__SigningKey` API в Production не стартует. Локально ключ не нужен: он создаётся при старте.
 В Production `/openapi/v1.json` не публикуется.

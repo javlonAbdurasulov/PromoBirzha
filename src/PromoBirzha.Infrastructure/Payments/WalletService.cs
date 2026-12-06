@@ -6,6 +6,7 @@ using PromoBirzha.Application.Payments;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Infrastructure.Notifications;
+using PromoBirzha.Infrastructure.Payments.Providers;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
 using PromoBirzha.SharedKernel;
@@ -18,6 +19,8 @@ internal sealed partial class WalletService(
     RequisitesProtection requisites,
     Notifier notifier,
     IOptions<PaymentsOptions> payments,
+    IOptions<PaymeOptions> payme,
+    IOptions<ClickOptions> click,
     IOptions<MarketOptions> market,
     TimeProvider time) : IWalletService
 {
@@ -55,7 +58,8 @@ internal sealed partial class WalletService(
             Money(payoutsInProgress),
             Payments.CommissionBasisPoints / 100m,
             Money(ToMinor(Payments.MinTopUpSums)),
-            Money(ToMinor(Payments.MinPayoutSums)));
+            Money(ToMinor(Payments.MinPayoutSums)),
+            Payments.EnabledMethods);
     }
 
     public async Task<Result<OperationsPageResponse>> OperationsAsync(Guid userId, int page, CancellationToken cancellationToken)
@@ -99,28 +103,51 @@ internal sealed partial class WalletService(
             return Result.Failure<TopUpResponse>(amount.Error);
         }
 
-        var topUp = TopUp.Create(userId, amount.Value, CurrencyCode, Payments.Provider, time.GetUtcNow());
+        var method = request.Method ?? Payments.EnabledMethods[0];
+        if (!Enum.IsDefined(method) || !Payments.IsEnabled(method))
+        {
+            return Result.Failure<TopUpResponse>(FieldErrors.Single(
+                "method",
+                $"Способ оплаты недоступен. Доступны: {string.Join(", ", Payments.EnabledMethods)}."));
+        }
+
+        var topUp = TopUp.Create(userId, amount.Value, CurrencyCode, method.ToString(), time.GetUtcNow());
         db.TopUps.Add(topUp);
         await db.SaveChangesAsync(cancellationToken);
-        return Result.Success(ToResponse(topUp));
+        return Result.Success(ToResponse(topUp, []));
+    }
+
+    public async Task<IReadOnlyList<TopUpResponse>> TopUpsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var topUps = await db.TopUps.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+        var receipts = await ReceiptsAsync(topUps.Select(t => t.Id).ToList(), cancellationToken);
+        return topUps.Select(t => ToResponse(t, receipts)).ToList();
     }
 
     public async Task<Result<TopUpResponse>> GetTopUpAsync(Guid userId, Guid topUpId, CancellationToken cancellationToken)
     {
         var topUp = await db.TopUps.AsNoTracking().FirstOrDefaultAsync(t => t.Id == topUpId && t.UserId == userId, cancellationToken);
-        return topUp is null ? Result.Failure<TopUpResponse>(PaymentErrors.TopUpNotFound) : Result.Success(ToResponse(topUp));
+        return topUp is null
+            ? Result.Failure<TopUpResponse>(PaymentErrors.TopUpNotFound)
+            : Result.Success(ToResponse(topUp, await ReceiptsAsync([topUp.Id], cancellationToken)));
     }
 
     public async Task<Result<TopUpResponse>> CompleteSandboxTopUpAsync(Guid userId, Guid topUpId, CancellationToken cancellationToken)
     {
-        if (!Payments.IsSandbox)
+        if (!Payments.SandboxEnabled)
         {
             return Result.Failure<TopUpResponse>(PaymentErrors.SandboxDisabled);
         }
 
         var result = await ConflictRetry.RunAsync(db, async () =>
         {
-            var topUp = await db.TopUps.FirstOrDefaultAsync(t => t.Id == topUpId && t.UserId == userId, cancellationToken);
+            // Пополнение через Payme или Click так не «оплатить»: только созданное для Sandbox.
+            var sandbox = nameof(PaymentMethod.Sandbox);
+            var topUp = await db.TopUps.FirstOrDefaultAsync(t => t.Id == topUpId && t.UserId == userId && t.Provider == sandbox, cancellationToken);
             if (topUp is null)
             {
                 return Result.Failure<TopUp>(PaymentErrors.TopUpNotFound);
@@ -147,7 +174,7 @@ internal sealed partial class WalletService(
             return Result.Success(topUp);
         });
 
-        return result.IsSuccess ? Result.Success(ToResponse(result.Value)) : Result.Failure<TopUpResponse>(result.Error);
+        return result.IsSuccess ? Result.Success(ToResponse(result.Value, [])) : Result.Failure<TopUpResponse>(result.Error);
     }
 
     public async Task<Result<PayoutResponse>> RequestPayoutAsync(Guid userId, CreatePayoutRequest request, CancellationToken cancellationToken)
@@ -224,13 +251,32 @@ internal sealed partial class WalletService(
         payout.CreatedAt.UtcDateTime,
         payout.ProcessedAt?.UtcDateTime);
 
-    private TopUpResponse ToResponse(TopUp topUp) => new(
+    private TopUpResponse ToResponse(TopUp topUp, IReadOnlyList<FiscalReceipt> receipts) => new(
         topUp.Id,
         MoneyDto.From(SharedKernel.Money.Create(topUp.AmountMinor, Currency.FromCode(topUp.Currency).Value)),
         (TopUpState)(int)topUp.Status,
         topUp.Provider,
-        notifier.Link($"wallet/top-ups/{topUp.Id}"),
-        topUp.CreatedAt.UtcDateTime);
+        PaymentUrl(topUp),
+        topUp.CreatedAt.UtcDateTime,
+        receipts.FirstOrDefault(r => r.TopUpId == topUp.Id && r.Kind == FiscalReceiptKind.Sale)?.QrCodeUrl,
+        receipts.FirstOrDefault(r => r.TopUpId == topUp.Id && r.Kind == FiscalReceiptKind.Refund)?.QrCodeUrl);
+
+    /// <summary>Куда вести платить. Вернувшись, человек попадает на страницу пополнения у нас — она покажет статус.</summary>
+    private string PaymentUrl(TopUp topUp)
+    {
+        var page = notifier.Link($"wallet/top-ups/{topUp.Id}");
+        return topUp.Provider switch
+        {
+            nameof(PaymentMethod.Payme) when payme.Value.IsConfigured => Checkout.PaymeUrl(payme.Value, topUp, page),
+            nameof(PaymentMethod.Click) when click.Value.IsConfigured => Checkout.ClickUrl(click.Value, topUp, page),
+            _ => page,
+        };
+    }
+
+    private async Task<IReadOnlyList<FiscalReceipt>> ReceiptsAsync(IReadOnlyList<Guid> topUpIds, CancellationToken cancellationToken) =>
+        await db.FiscalReceipts.AsNoTracking()
+            .Where(r => topUpIds.Contains(r.TopUpId) && r.Status == FiscalReceiptStatus.Registered)
+            .ToListAsync(cancellationToken);
 
     private MoneyDto Money(long minor) => MoneyDto.From(SharedKernel.Money.Create(minor, Currency));
 
@@ -315,6 +361,7 @@ internal sealed partial class WalletService(
         TransactionType.OrderRelease => OperationKind.OrderIncome,
         TransactionType.PayoutRequest => OperationKind.Payout,
         TransactionType.PayoutReturned => OperationKind.PayoutReturned,
+        TransactionType.TopUpRefund => OperationKind.TopUpRefund,
         _ => throw new InvalidOperationException($"Проводка {type} не касается кошелька."),
     };
 

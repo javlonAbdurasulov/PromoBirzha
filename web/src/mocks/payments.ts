@@ -133,6 +133,7 @@ export const paymentHandlers = [
       commissionPercent: 10,
       minTopUp: money(MIN_TOP_UP),
       minPayout: money(MIN_PAYOUT),
+      methods: ['sandbox'],
     };
     return HttpResponse.json(body);
   }),

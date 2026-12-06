@@ -28,6 +28,7 @@ using PromoBirzha.Infrastructure.Messaging;
 using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Orders;
 using PromoBirzha.Infrastructure.Payments;
+using PromoBirzha.Infrastructure.Payments.Providers;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
 using PromoBirzha.Infrastructure.Reviews;
@@ -191,9 +192,35 @@ public static class DependencyInjection
             .BindConfiguration(PaymentsOptions.SectionName)
             .ValidateDataAnnotations()
             .Validate<IHostEnvironment>(
-                (options, environment) => !environment.IsProduction() || !options.IsSandbox,
-                "Payments:Provider=Sandbox зачисляет деньги без оплаты — в Production так нельзя.")
+                (options, environment) => !environment.IsProduction() || !options.SandboxEnabled,
+                "Payments:Methods содержит Sandbox — он зачисляет деньги без оплаты, в Production так нельзя.")
             .Validate(options => options.MinTopUpSums <= options.MaxTopUpSums, "Payments:MinTopUpSums больше MaxTopUpSums.")
+            .Validate<IOptions<PaymeOptions>>(
+                (options, payme) => !options.IsEnabled(PaymentMethod.Payme) || payme.Value.IsConfigured,
+                "Payments:Methods содержит Payme — нужны Payme:MerchantId и Payme:Key.")
+            .Validate<IOptions<ClickOptions>>(
+                (options, click) => !options.IsEnabled(PaymentMethod.Click) || click.Value.IsConfigured,
+                "Payments:Methods содержит Click — нужны Click:ServiceId, MerchantId, MerchantUserId и SecretKey.")
+            .Validate<IOptions<FiscalOptions>, IHostEnvironment>(
+                (options, fiscal, environment) => !environment.IsProduction()
+                    || !(options.IsEnabled(PaymentMethod.Payme) || options.IsEnabled(PaymentMethod.Click))
+                    || (fiscal.Value.Enabled && fiscal.Value.IsComplete),
+                "Настоящие способы оплаты в Production требуют фискальных чеков: Fiscal:Enabled=true, Ikpu и PackageCode от бухгалтера.")
+
+            // Проверки, которым нужны и Payments, и Fiscal, — только здесь: если Fiscal тоже заглянет в Payments,
+            // настройки читают друг друга по кругу и API не стартует.
+            .Validate<IOptions<FiscalOptions>>(
+                (options, fiscal) => !fiscal.Value.Enabled || !options.IsEnabled(PaymentMethod.Click)
+                    || (fiscal.Value.Units is > 0 && fiscal.Value.Tin is { Length: 9 } tin && tin.All(char.IsAsciiDigit)),
+                "Чеки Click требуют Fiscal:Units (код единицы) и Fiscal:Tin (ИНН, 9 цифр).")
+            .ValidateOnStart();
+
+        services.AddOptions<PaymeOptions>().BindConfiguration(PaymeOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ClickOptions>().BindConfiguration(ClickOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<FiscalOptions>()
+            .BindConfiguration(FiscalOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(options => !options.Enabled || options.IsComplete, "Fiscal:Enabled=true — нужны Fiscal:Ikpu и Fiscal:PackageCode.")
             .ValidateOnStart();
 
         services.AddOptions<OrdersOptions>()
@@ -205,6 +232,20 @@ public static class DependencyInjection
         services.AddScoped<LedgerBook>();
         services.AddScoped<IWalletService, WalletService>();
         services.AddScoped<IPayoutAdminService, PayoutAdminService>();
+
+        // Payme и Click (ADR 0016): уведомления, чеки, ежедневная сверка.
+        services.AddScoped<TopUpSettlement>();
+        services.AddScoped<PaymeMerchantApi>();
+        services.AddScoped<ClickShopApi>();
+        services.AddScoped<IPaymentCallbacks, PaymentCallbacks>();
+        services.AddScoped<ClickFiscalizer>();
+        services.AddScoped<IReconciliationService, PaymentReconciliation>();
+        services.AddHttpClient<IClickMerchantApi, ClickMerchantApi>((provider, client) =>
+        {
+            client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<ClickOptions>>().Value.ApiBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
+        services.AddHostedService<PaymentReconciliationWorker>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IOrderChatService, OrderChatService>();
         services.AddScoped<IReviewService, ReviewService>();
@@ -231,6 +272,7 @@ public static class DependencyInjection
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<EmailConsumer>(provider)));
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<InAppNotificationConsumer>(provider)));
         services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<TelegramNotificationConsumer>(provider)));
+        services.AddSingleton<IHostedService>(provider => Gate(provider, ActivatorUtilities.CreateInstance<ClickFiscalConsumer>(provider)));
     }
 
     private static void AddFiles(this IServiceCollection services)

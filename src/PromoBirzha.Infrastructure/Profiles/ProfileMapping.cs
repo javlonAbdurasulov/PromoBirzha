@@ -126,5 +126,7 @@ internal static class ProfileMapping
         profile.About,
         profile.TypicalBudget is { } budget ? MoneyDto.From(budget) : null,
         profile.Version,
-        MediaUrl(profile.LogoFileId));
+        MediaUrl(profile.LogoFileId),
+        profile.LegalName,
+        profile.Tin);
 }

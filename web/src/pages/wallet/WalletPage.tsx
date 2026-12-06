@@ -20,6 +20,7 @@ const KIND_LABEL: Record<OperationKind, string> = {
   orderIncome: 'Оплата за пост',
   payout: 'Выплата на счёт',
   payoutReturned: 'Выплата вернулась',
+  topUpRefund: 'Возврат оплаты пополнения',
 };
 
 const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

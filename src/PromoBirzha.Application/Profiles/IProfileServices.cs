@@ -55,6 +55,8 @@ public interface ICompanyProfileService
     Task<Result<CompanyProfileResponse>> GetOwnAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<Result<CompanyProfileResponse>> SaveAsync(Guid userId, SaveCompanyProfileRequest request, CancellationToken cancellationToken);
+
+    Task<Result<CompanyProfileResponse>> SaveRequisitesAsync(Guid userId, SaveCompanyRequisitesRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>Модерация: проверка, что аккаунт на площадке принадлежит блогеру (код в описании).</summary>
