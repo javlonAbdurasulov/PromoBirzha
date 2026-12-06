@@ -136,6 +136,8 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         builder.Property(p => p.City).HasMaxLength(CompanyProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(CompanyProfile.AboutMaxLength);
         builder.Property(p => p.TypicalBudgetCurrency).HasMaxLength(3);
+        builder.Property(p => p.LegalName).HasMaxLength(CompanyProfile.LegalNameMaxLength);
+        builder.Property(p => p.Tin).HasMaxLength(CompanyProfile.TinLength);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.LogoFileId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(p => p.Version).IsRowVersion();
 

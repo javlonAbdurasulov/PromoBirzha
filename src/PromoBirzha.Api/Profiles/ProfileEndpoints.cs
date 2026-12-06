@@ -120,6 +120,14 @@ public static class ProfileEndpoints
             .Produces<CompanyProfileResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        company.MapPut("/requisites", async (SaveCompanyRequisitesRequest request, HttpContext http, ICompanyProfileService service, CancellationToken ct) =>
+                (await service.SaveRequisitesAsync(http.User.GetUserId(), request, ct)).ToOk())
+            .WithName("SaveCompanyRequisites")
+            .WithSummary("Реквизиты для закрывающих документов: юридическое название и ИНН (9 цифр). Сначала нужен профиль.")
+            .Produces<CompanyProfileResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapModeration(RouteGroupBuilder moderation)

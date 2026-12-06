@@ -13,6 +13,9 @@ public interface IWalletService
 
     Task<Result<TopUpResponse>> GetTopUpAsync(Guid userId, Guid topUpId, CancellationToken cancellationToken);
 
+    /// <summary>Пополнения со ссылками на чеки, новые сверху (последние 50).</summary>
+    Task<IReadOnlyList<TopUpResponse>> TopUpsAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Только тестовый провайдер: «оплатить» пополнение без настоящих денег.</summary>
     Task<Result<TopUpResponse>> CompleteSandboxTopUpAsync(Guid userId, Guid topUpId, CancellationToken cancellationToken);
 
@@ -31,4 +34,12 @@ public interface IPayoutAdminService
     Task<Result> RejectAsync(Guid staffId, Guid payoutId, RejectPayoutRequest request, CancellationToken cancellationToken);
 
     Task<LedgerCheckResponse> CheckLedgerAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Сверка денег с платёжными системами: раз в сутки сама и по кнопке сотрудника.</summary>
+public interface IReconciliationService
+{
+    Task<ReconciliationReportResponse> RunAsync(string trigger, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReconciliationReportResponse>> RecentAsync(CancellationToken cancellationToken);
 }

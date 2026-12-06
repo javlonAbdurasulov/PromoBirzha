@@ -70,6 +70,13 @@ public static class AuditActions
     public const string StatsApproved = "stats.approved";
     public const string StatsRejected = "stats.rejected";
 
+    /// <summary>Провайдер отменил оплату после зачисления (возврат из кабинета Payme): деньги ушли с баланса компании.</summary>
+    public const string TopUpRefunded = "topup.refunded";
+
+    /// <summary>Сверка нашла расхождение между попытками оплаты у провайдеров, пополнениями и проводками.</summary>
+    public const string PaymentsDiscrepancy = "payments.discrepancy";
+
     public static readonly IReadOnlyList<string> All =
-        [PayoutPaid, PayoutRejected, DisputeResolved, OwnershipApproved, OwnershipRejected, StaffMessage, StatsApproved, StatsRejected];
+        [PayoutPaid, PayoutRejected, DisputeResolved, OwnershipApproved, OwnershipRejected, StaffMessage, StatsApproved, StatsRejected,
+            TopUpRefunded, PaymentsDiscrepancy];
 }

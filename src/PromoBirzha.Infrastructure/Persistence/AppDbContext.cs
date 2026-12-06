@@ -51,6 +51,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Payout> Payouts => Set<Payout>();
 
+    public DbSet<ProviderPayment> ProviderPayments => Set<ProviderPayment>();
+
+    public DbSet<FiscalReceipt> FiscalReceipts => Set<FiscalReceipt>();
+
+    public DbSet<ReconciliationReport> ReconciliationReports => Set<ReconciliationReport>();
+
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<InboxRecord> InboxRecords => Set<InboxRecord>();

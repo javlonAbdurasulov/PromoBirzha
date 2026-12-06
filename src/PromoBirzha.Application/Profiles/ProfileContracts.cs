@@ -172,7 +172,15 @@ public sealed record CompanyProfileResponse(
     string? About,
     MoneyDto? TypicalBudget,
     uint Version,
-    string? LogoUrl = null);
+    string? LogoUrl = null,
+    string? LegalName = null,
+    string? Tin = null);
+
+/// <summary>
+/// Реквизиты компании для закрывающих документов: юридическое название и ИНН (9 цифр).
+/// Пустые значения — стереть. Сохраняются отдельно от анкеты: меняются реже и проверяются строже.
+/// </summary>
+public sealed record SaveCompanyRequisitesRequest(string? LegalName, string? Tin);
 
 // ───────── Модерация ─────────
 

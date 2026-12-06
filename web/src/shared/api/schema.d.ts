@@ -611,6 +611,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/company/requisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Реквизиты для закрывающих документов: юридическое название и ИНН (9 цифр). Сначала нужен профиль. */
+        put: operations["SaveCompanyRequisites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moderation/ownership": {
         parameters: {
             query?: never;
@@ -735,7 +752,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Свои пополнения, новые сверху, до 50 — с чеками оплаты и возврата. */
+        get: operations["GetTopUps"];
         put?: never;
         /** Пополнить баланс. В ответе paymentUrl — куда отправить человека платить. */
         post: operations["CreateTopUp"];
@@ -752,6 +770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Пополнение: статус, ссылка на оплату и, когда зарегистрирован, фискальный чек. */
         get: operations["GetTopUp"];
         put?: never;
         post?: never;
@@ -770,7 +789,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Только тестовый провайдер (Payments:Provider=Sandbox): «оплатить» пополнение без денег. Иначе 404. */
+        /** Только способ Sandbox (Payments:Methods): «оплатить» пополнение без денег. Пополнение через Payme или Click — 404. */
         post: operations["CompleteSandboxTopUp"];
         delete?: never;
         options?: never;
@@ -976,6 +995,24 @@ export interface paths {
         get: operations["CheckLedger"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отчёты сверки платежей (Payme, Click ↔ пополнения ↔ проводки ↔ чеки), новые сверху, до 30. */
+        get: operations["GetReconciliationReports"];
+        put?: never;
+        /** Запустить сверку платежей сейчас. Закрывает просроченные попытки оплаты; расхождения — в отчёт и администраторам. */
+        post: operations["RunReconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1472,6 +1509,8 @@ export interface components {
             /** Format: uint32 */
             version: number | string;
             logoUrl?: null | string;
+            legalName?: null | string;
+            tin?: null | string;
         };
         CreateOrderRequest: {
             /** Format: uuid */
@@ -1491,6 +1530,7 @@ export interface components {
         };
         CreateTopUpRequest: {
             amount: components["schemas"]["MoneyDto"];
+            method?: null | components["schemas"]["PaymentMethod"];
         };
         DateRangeDto: {
             /** Format: date */
@@ -1632,7 +1672,7 @@ export interface components {
             reason: string;
         };
         /** @enum {unknown} */
-        OperationKind: "topUp" | "orderPayment" | "orderRefund" | "orderIncome" | "payout" | "payoutReturned";
+        OperationKind: "topUp" | "orderPayment" | "orderRefund" | "orderIncome" | "payout" | "payoutReturned" | "topUpRefund";
         OperationResponse: {
             /** Format: uuid */
             id: string;
@@ -1741,6 +1781,8 @@ export interface components {
         PasswordRequest: {
             password: string;
         };
+        /** @enum {unknown} */
+        PaymentMethod: "sandbox" | "payme" | "click" | null;
         PayoutRequisites: {
             recipient: string;
             bankName: string;
@@ -1850,6 +1892,20 @@ export interface components {
         PublishOrderRequest: {
             url: string;
         };
+        ReconciliationReportResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            ranAt: string;
+            trigger: string;
+            /** Format: int32 */
+            checkedPayments: number | string;
+            /** Format: int32 */
+            cleanedUp: number | string;
+            /** Format: int32 */
+            issueCount: number | string;
+            issues: string[];
+        };
         RegisterRequest: {
             email: string;
             password: string;
@@ -1934,6 +1990,10 @@ export interface components {
             typicalBudget: null | components["schemas"]["MoneyDto"];
             /** Format: uint32 */
             version?: null | number | string;
+        };
+        SaveCompanyRequisitesRequest: {
+            legalName: null | string;
+            tin: null | string;
         };
         SendMessageRequest: {
             /** Format: uuid */
@@ -2054,9 +2114,11 @@ export interface components {
             paymentUrl: string;
             /** Format: date-time */
             createdAt: string;
+            receiptUrl?: null | string;
+            refundReceiptUrl?: null | string;
         };
         /** @enum {unknown} */
-        TopUpState: "pending" | "succeeded" | "failed";
+        TopUpState: "pending" | "succeeded" | "failed" | "refunded";
         TrustResponse: {
             /** Format: double */
             rating: null | number | string;
@@ -2083,6 +2145,7 @@ export interface components {
             commissionPercent: number | string;
             minTopUp: components["schemas"]["MoneyDto"];
             minPayout: components["schemas"]["MoneyDto"];
+            methods: components["schemas"]["PaymentMethod"][];
         };
         WriteReviewRequest: {
             /** Format: int32 */
@@ -3723,6 +3786,48 @@ export interface operations {
             };
         };
     };
+    SaveCompanyRequisites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompanyRequisitesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPendingOwnership: {
         parameters: {
             query?: never;
@@ -3971,6 +4076,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTopUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopUpResponse"][];
                 };
             };
         };
@@ -4631,6 +4756,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerCheckResponse"];
+                };
+            };
+        };
+    };
+    GetReconciliationReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationReportResponse"][];
+                };
+            };
+        };
+    };
+    RunReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationReportResponse"];
                 };
             };
         };

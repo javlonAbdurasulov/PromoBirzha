@@ -79,4 +79,38 @@ internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOpti
 
         return Result.Success(profile.ToResponse());
     }
+
+    public async Task<Result<CompanyProfileResponse>> SaveRequisitesAsync(Guid userId, SaveCompanyRequisitesRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var legalName = ProfileValidation.Text(errors, "legalName", request.LegalName, CompanyProfile.LegalNameMaxLength, required: false, minLength: 2);
+        var tin = string.IsNullOrWhiteSpace(request.Tin) ? null : new string(request.Tin.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (tin is not null && (tin.Length != CompanyProfile.TinLength || !tin.All(char.IsAsciiDigit)))
+        {
+            errors.Add("tin", "ИНН — 9 цифр.");
+        }
+
+        if (errors.HasErrors)
+        {
+            return Result.Failure<CompanyProfileResponse>(errors.ToError());
+        }
+
+        var profile = await db.CompanyProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<CompanyProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        profile.SetRequisites(legalName, tin, time.GetUtcNow());
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<CompanyProfileResponse>(ProfileErrors.VersionConflict);
+        }
+
+        return Result.Success(profile.ToResponse());
+    }
 }

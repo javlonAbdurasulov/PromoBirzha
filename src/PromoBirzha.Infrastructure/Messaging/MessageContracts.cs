@@ -14,9 +14,14 @@ public static class MessageTypes
 
     /// <summary>Файл загружен в хранилище: проверить тип, убрать метаданные, прогнать антивирус.</summary>
     public const string FileUploaded = "file.v1";
+
+    /// <summary>Оплата через Click прошла: отправить позиции чека в Click и получить ссылку на чек.</summary>
+    public const string FiscalReceipt = "fiscal.v1";
 }
 
 public sealed record FileUploadedPayload(Guid FileId);
+
+public sealed record FiscalReceiptPayload(Guid ReceiptId);
 
 public sealed record NotificationPayload(
     Guid UserId,
