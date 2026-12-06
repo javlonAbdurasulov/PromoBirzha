@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { authApi } from '@/features/auth/authApi';
+import { describeEdition, legalKeys } from '@/features/auth/edition';
 import { PASSWORD_MIN, registerSchema } from '@/features/auth/schemas';
 import { applyServerErrors } from '@/features/auth/serverErrors';
 import { ApiError } from '@/shared/api/problem';
@@ -13,12 +14,6 @@ import { Button, Checkbox, ErrorState, FormAlert, Skeleton, TextField } from '@/
 import { AuthLayout } from './AuthLayout';
 
 type RegisterForm = z.input<typeof registerSchema>;
-
-/** Версия документа — дата редакции «2026-12-01». Показываем по-человечески: «1 декабря 2026 г.». */
-const editionDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-function describeEdition(version: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(version) ? `от ${editionDate.format(new Date(`${version}T00:00:00Z`))}` : version;
-}
 
 const NEXT_STEPS = {
   blogger: [
@@ -36,7 +31,7 @@ const NEXT_STEPS = {
 export function RegisterPage() {
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
-  const legal = useQuery({ queryKey: ['legal-versions'], queryFn: authApi.legalVersions, staleTime: Infinity });
+  const legal = useQuery({ queryKey: legalKeys.versions, queryFn: authApi.legalVersions, staleTime: Infinity });
 
   const {
     register,
@@ -138,12 +133,28 @@ export function RegisterPage() {
         {legal.data && (
           <div className="consents">
             <Checkbox
-              label={<>Принимаю пользовательское соглашение (редакция {describeEdition(legal.data.termsVersion)})</>}
+              label={
+                <>
+                  Принимаю{' '}
+                  <a href="/legal/terms" target="_blank" rel="noopener">
+                    пользовательское соглашение
+                  </a>{' '}
+                  (редакция {describeEdition(legal.data.termsVersion)})
+                </>
+              }
               error={errors.acceptTerms?.message}
               {...register('acceptTerms')}
             />
             <Checkbox
-              label={<>Согласен на обработку персональных данных по политике (редакция {describeEdition(legal.data.privacyVersion)})</>}
+              label={
+                <>
+                  Согласен на обработку персональных данных по{' '}
+                  <a href="/legal/privacy" target="_blank" rel="noopener">
+                    политике
+                  </a>{' '}
+                  (редакция {describeEdition(legal.data.privacyVersion)})
+                </>
+              }
               error={errors.acceptPrivacy?.message}
               {...register('acceptPrivacy')}
             />

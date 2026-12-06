@@ -58,6 +58,7 @@ export function CompanyCabinetPage() {
         />
       )}
       {profile.isSuccess && <CompanyForm profile={profile.data} />}
+      {profile.isSuccess && profile.data && <RequisitesSection profile={profile.data} />}
       {profile.isSuccess && profile.data && <LogoSection profile={profile.data} />}
       <TwoFactorNudge />
     </div>
@@ -168,6 +169,93 @@ function LogoSection({ profile }: { profile: CompanyProfile }) {
         placeholder={<span className="avatar-placeholder">{initials(profile.name)}</span>}
         save={save}
       />
+    </Card>
+  );
+}
+
+const requisitesSchema = z.object({
+  legalName: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || (value.length >= 2 && value.length <= 200), { error: 'От 2 до 200 символов.' }),
+  tin: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ''))
+    .refine((value) => value === '' || /^\d{9}$/.test(value), { error: 'ИНН — 9 цифр.' }),
+});
+
+type RequisitesForm = z.input<typeof requisitesSchema>;
+
+/** ИНН по-человечески: 309 876 543. */
+const groupTin = (value: string) =>
+  value
+    .replace(/\D/g, '')
+    .slice(0, 9)
+    .replace(/(\d{3})(?=\d)/g, '$1 ');
+
+/** Юридическое название и ИНН — для закрывающих документов. Чеки за пополнение приходят и без них. */
+function RequisitesSection({ profile }: { profile: CompanyProfile }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    reset,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<RequisitesForm, unknown, z.output<typeof requisitesSchema>>({
+    resolver: zodResolver(requisitesSchema),
+    values: { legalName: profile.legalName ?? '', tin: groupTin(profile.tin ?? '') },
+    resetOptions: { keepDirtyValues: true },
+  });
+
+  const onSubmit = handleSubmit(async (form) => {
+    setFormError(null);
+    try {
+      const saved = await profileApi.saveRequisites({ legalName: form.legalName || null, tin: form.tin || null });
+      queryClient.setQueryData(profileKeys.company, saved);
+      reset({ legalName: saved.legalName ?? '', tin: groupTin(saved.tin ?? '') });
+      toast.show('Реквизиты сохранены.', 'success');
+    } catch (error) {
+      setFormError(applyServerErrors(error, setError, ['legalName', 'tin'] as const) ?? null);
+    }
+  });
+
+  const tinField = register('tin');
+
+  return (
+    <Card className="cabinet__section" aria-labelledby="requisites-title">
+      <h2 id="requisites-title">Реквизиты для документов</h2>
+      <p className="cabinet__text">
+        Нужны для актов и счетов-фактур. Блогеры их не видят. Электронный чек за пополнение приходит и без реквизитов.
+      </p>
+      {formError && <FormAlert>{formError}</FormAlert>}
+      <form className="cabinet__form" onSubmit={onSubmit} noValidate>
+        <div className="cabinet__grid">
+          <TextField
+            label="Юридическое название"
+            hint="Как в свидетельстве: ООО «…», ИП …"
+            autoComplete="organization"
+            error={errors.legalName?.message}
+            {...register('legalName')}
+          />
+          <TextField
+            label="ИНН"
+            hint="9 цифр"
+            inputMode="numeric"
+            error={errors.tin?.message}
+            {...tinField}
+            onChange={(event) => setValue('tin', groupTin(event.target.value), { shouldDirty: true, shouldValidate: Boolean(errors.tin) })}
+          />
+        </div>
+        <div className="cabinet__actions">
+          <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={!isDirty}>
+            Сохранить реквизиты
+          </Button>
+        </div>
+      </form>
     </Card>
   );
 }

@@ -46,6 +46,8 @@ export const routes: RouteObject[] = [
       { path: 'confirm-email-change', element: page(auth, 'ConfirmEmailChangePage') },
       { path: 'catalog', element: page(() => import('@/pages/catalog/CatalogPage'), 'CatalogPage') },
       { path: 'bloggers/:profileId', element: page(() => import('@/pages/public/BloggerPublicPage'), 'BloggerPublicPage') },
+      { path: 'legal/terms', element: page(() => import('@/pages/legal/LegalPage'), 'TermsPage') },
+      { path: 'legal/privacy', element: page(() => import('@/pages/legal/LegalPage'), 'PrivacyPage') },
       {
         element: <RequireAuth />,
         children: [

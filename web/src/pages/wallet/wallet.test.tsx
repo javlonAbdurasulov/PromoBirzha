@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockSignedIn } from '@/mocks/auth';
-import { MOCK_BLOGGER_ID, mockBalance } from '@/mocks/payments';
+import { lastTopUpId, MOCK_BLOGGER_ID, mockBalance, mockPaymentMethods, mockSettleTopUp } from '@/mocks/payments';
 import { startSession } from '@/shared/auth';
 import { renderApp } from '@/test/renderApp';
 
@@ -10,6 +10,13 @@ async function openWallet(email: string) {
   await startSession();
   renderApp('/wallet');
   await screen.findByText('Доступно');
+}
+
+async function historySection(): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: 'Пополнения и чеки' });
+  const section = heading.closest<HTMLElement>('.wallet__section');
+  if (!section) throw new Error('Нет раздела пополнений');
+  return section;
 }
 
 describe('баланс', () => {
@@ -24,6 +31,7 @@ describe('баланс', () => {
     await user.clear(screen.getByLabelText('Сумма, сум'));
     await user.type(screen.getByLabelText('Сумма, сум'), '500000');
     expect(screen.getByLabelText('Сумма, сум')).toHaveValue('500 000');
+    await user.click(screen.getByRole('radio', { name: /Тестовая оплата/ }));
     await user.click(screen.getByRole('button', { name: 'Перейти к оплате' }));
 
     expect(await screen.findByRole('heading', { name: 'Пополнение баланса' })).toBeInTheDocument();
@@ -35,6 +43,64 @@ describe('баланс', () => {
     const summary = await screen.findByRole('region', { name: 'Баланс' });
     await waitFor(() => expect(within(summary).getByText('500 000 сум')).toBeInTheDocument());
     expect(await screen.findByText('Пополнение')).toBeInTheDocument();
+  });
+
+  it('компания платит через Payme: уходит на его страницу, возвращается к статусу и чеку', async () => {
+    const user = userEvent.setup();
+    await openWallet('company@example.com');
+
+    expect(screen.getByRole('radio', { name: /Payme/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Click/ })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Сумма, сум'), '300000');
+    await user.click(screen.getByRole('button', { name: 'Перейти к оплате' }));
+
+    const pay = await screen.findByRole('link', { name: 'Оплатить в Payme' });
+    expect(pay.getAttribute('href')).toMatch(/^https:\/\/test\.paycom\.uz\//);
+    expect(screen.getByText('Ждём подтверждение от Payme.')).toBeInTheDocument();
+    expect(screen.queryByText(/Тестовый режим/)).not.toBeInTheDocument();
+
+    // Payme сообщил об оплате, чек ещё не пришёл.
+    mockSettleTopUp(lastTopUpId(), 'succeeded', false);
+    await user.click(screen.getByRole('button', { name: 'Проверить оплату' }));
+    expect(await screen.findByText('Деньги на балансе. Можно заказывать размещение.')).toBeInTheDocument();
+    expect(screen.getByText(/Электронный чек появится здесь/)).toBeInTheDocument();
+
+    mockSettleTopUp(lastTopUpId(), 'succeeded');
+    await user.click(screen.getByRole('link', { name: 'К балансу' }));
+    const history = await historySection();
+    expect(within(history).getByText('Зачислено')).toBeInTheDocument();
+    expect(within(history).getByText(/Payme/)).toBeInTheDocument();
+    expect(within(history).getByRole('link', { name: /^Чек/ }).getAttribute('href')).toMatch(/^https:\/\/ofd\.soliq\.uz\//);
+  });
+
+  it('возврат через Click показан в истории с чеком возврата', async () => {
+    const user = userEvent.setup();
+    await openWallet('company@example.com');
+    await user.click(screen.getByRole('radio', { name: /Click/ }));
+    await user.type(screen.getByLabelText('Сумма, сум'), '200000');
+    await user.click(screen.getByRole('button', { name: 'Перейти к оплате' }));
+    expect(await screen.findByRole('link', { name: 'Оплатить в Click' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://my.click.uz/services/pay'),
+    );
+
+    mockSettleTopUp(lastTopUpId(), 'succeeded');
+    mockSettleTopUp(lastTopUpId(), 'refunded');
+    await user.click(screen.getByRole('button', { name: 'Проверить оплату' }));
+    expect(await screen.findByText(/Оплату вернули через Click/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Чек возврата/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'К балансу' }));
+    const history = await historySection();
+    expect(within(history).getByText('Возвращено')).toBeInTheDocument();
+    expect(await screen.findByText('Возврат оплаты пополнения')).toBeInTheDocument();
+  });
+
+  it('один способ оплаты — без выбора', async () => {
+    mockPaymentMethods(['click']);
+    await openWallet('company@example.com');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByText(/На каждую оплату приходит/)).toBeInTheDocument();
   });
 
   it('блогер выводит деньги на расчётный счёт; реквизиты проверяются до отправки', async () => {

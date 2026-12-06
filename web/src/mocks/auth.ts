@@ -5,7 +5,7 @@ import type { components } from '@/shared/api/schema';
  * Заглушки входа для `npm run dev:mocks` и тестов. Повторяют контракт openapi/v1.json и коды ошибок бэкенда.
  * Учётные записи для ручной проверки (пароль у всех — correct-horse-battery):
  *   blogger@example.com — блогер, company@example.com — компания,
- *   admin@example.com — админ с 2FA (код 123456, код восстановления aaaaa-bbbbb).
+ *   admin@example.com — админ с 2FA (код 123456, код восстановления aaaaa-bbbbb), moderator@example.com — модератор с 2FA.
  */
 type Me = components['schemas']['MeResponse'];
 
@@ -26,6 +26,7 @@ const seed = (): Map<string, MockUser> =>
         ['blogger@example.com', 'blogger', false],
         ['company@example.com', 'company', false],
         ['admin@example.com', 'admin', true],
+        ['moderator@example.com', 'moderator', true],
       ] as const
     ).map(([email, role, twoFactorEnabled], index) => [
       email,

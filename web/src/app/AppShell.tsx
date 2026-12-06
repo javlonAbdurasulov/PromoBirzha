@@ -32,6 +32,12 @@ export function AppShell() {
       <main id="content" className="app-main">
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <nav aria-label="Документы">
+          <Link to="/legal/terms">Пользовательское соглашение</Link>
+          <Link to="/legal/privacy">Персональные данные</Link>
+        </nav>
+      </footer>
     </>
   );
 }

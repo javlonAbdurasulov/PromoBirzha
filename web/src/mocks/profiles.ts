@@ -483,6 +483,7 @@ export const profileHandlers = [
     const current = companies.get(who.userId);
     if (current && String(body['version']) !== String(current.version)) return conflict();
     const saved: Company = {
+      ...current,
       id: current?.id ?? newId(),
       name: str(body['name']).trim(),
       industry: str(body['industry']).trim(),
@@ -492,6 +493,22 @@ export const profileHandlers = [
       typicalBudget: (body['typicalBudget'] as S['MoneyDto'] | null) ?? null,
       version: Number(current?.version ?? 0) + 1,
     };
+    companies.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.put('/api/company/requisites', async ({ request }) => {
+    const who = withRole(request, 'company');
+    if ('error' in who) return who.error;
+    const company = companies.get(who.userId);
+    if (!company) return notFound();
+    const body = await json(request);
+    const legalName = ((body['legalName'] as string | null) ?? '').trim() || null;
+    const tin = ((body['tin'] as string | null) ?? '').replace(/\s/g, '') || null;
+    if (tin !== null && !/^\d{9}$/.test(tin)) return problem(400, 'validation.failed', 'Проверьте поля формы.', { tin: ['ИНН — 9 цифр.'] });
+    if (legalName !== null && (legalName.length < 2 || legalName.length > 200))
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', { legalName: ['От 2 до 200 символов.'] });
+    const saved: Company = { ...company, legalName, tin, version: Number(company.version) + 1 };
     companies.set(who.userId, saved);
     return HttpResponse.json(saved);
   }),
