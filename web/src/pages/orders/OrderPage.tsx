@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Megaphone } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
@@ -73,6 +73,7 @@ export function OrderPage() {
           <Card className="order__section" aria-labelledby="brief-title">
             <h2 id="brief-title">Задача от заказчика</h2>
             <p className="order__brief">{data.brief}</p>
+            <AdMarking role={role} companyName={data.companyName} />
           </Card>
           {data.disputeReason && data.status !== 'disputed' && <DisputeOutcome order={data} />}
           {data.publicationUrl && (
@@ -531,5 +532,22 @@ function CancelButton({ order, label }: { order: Order; label: string }) {
         <p>{formatMoney(order.price)} вернутся на ваш баланс сразу.</p>
       </Modal>
     </>
+  );
+}
+
+/** Закон о рекламе: публикация заметно помечается как реклама. Блогеру — что сделать, компании — чего ждать. */
+function AdMarking({ role, companyName }: { role: string | null; companyName: string }) {
+  return (
+    <p className="order__marking">
+      <Megaphone size={16} strokeWidth={1.75} aria-hidden="true" />
+      {role === 'blogger' ? (
+        <span>
+          Отметьте публикацию как рекламу: пометка «Реклама» («Reklama») и название заказчика — {companyName}. Этого требует
+          закон; без пометки заказчик вправе открыть спор.
+        </span>
+      ) : (
+        <span>Блогер отметит публикацию пометкой «Реклама» и вашим названием — этого требует закон о рекламе.</span>
+      )}
+    </p>
   );
 }

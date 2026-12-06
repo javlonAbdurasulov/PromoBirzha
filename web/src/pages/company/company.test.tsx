@@ -43,4 +43,33 @@ describe('кабинет компании', () => {
     expect(await screen.findByText('Логотип обновлён.', undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Логотип компании: текущая' })).toHaveAttribute('src', expect.stringMatching(/\/content$/));
   });
+
+  it('реквизиты: ИНН проверяется до отправки и сохраняется без пробелов', async () => {
+    const user = userEvent.setup();
+    let sent: Record<string, unknown> | null = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/api/company/requisites')) sent = (await request.clone().json()) as Record<string, unknown>;
+    });
+    mockSignedIn('company@example.com');
+    await startSession();
+    renderApp('/company');
+
+    await user.type(await screen.findByLabelText('Название'), 'Kofe Lab');
+    await user.type(screen.getByLabelText('Сфера'), 'Кофейни');
+    await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
+    expect(await screen.findByRole('heading', { name: 'Реквизиты для документов' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Юридическое название'), 'ООО «Kofe Lab»');
+    await user.type(screen.getByLabelText('ИНН'), '30987654');
+    await user.click(screen.getByRole('button', { name: 'Сохранить реквизиты' }));
+    expect(await screen.findByText('ИНН — 9 цифр.')).toBeInTheDocument();
+    expect(sent).toBeNull();
+
+    await user.type(screen.getByLabelText('ИНН'), '3');
+    expect(screen.getByLabelText('ИНН')).toHaveValue('309 876 543');
+    await user.click(screen.getByRole('button', { name: 'Сохранить реквизиты' }));
+    expect(await screen.findByText('Реквизиты сохранены.')).toBeInTheDocument();
+    expect(sent).toEqual({ legalName: 'ООО «Kofe Lab»', tin: '309876543' });
+    server.events.removeAllListeners();
+  });
 });

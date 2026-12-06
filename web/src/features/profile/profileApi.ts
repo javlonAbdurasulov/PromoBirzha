@@ -87,6 +87,9 @@ export const profileApi = {
   saveCompany: async (body: Schemas['SaveCompanyProfileRequest']): Promise<CompanyProfile> =>
     required((await api.PUT('/api/company/profile', { body })).data),
 
+  saveRequisites: async (body: Schemas['SaveCompanyRequisitesRequest']): Promise<CompanyProfile> =>
+    required((await api.PUT('/api/company/requisites', { body })).data),
+
   setLogo: async (fileId: string | null): Promise<CompanyProfile> =>
     required((await api.PUT('/api/company/profile/logo', { body: { fileId } })).data),
 

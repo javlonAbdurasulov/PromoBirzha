@@ -5,6 +5,7 @@ import { authApi } from '@/features/auth/authApi';
 import { AuditJournal } from '@/pages/admin/AuditJournal';
 import { ModerationQueue } from '@/pages/admin/ModerationQueue';
 import { PayoutsQueue } from '@/pages/admin/PayoutsQueue';
+import { ReconciliationPanel } from '@/pages/admin/ReconciliationPanel';
 import { StatsReviewQueue } from '@/pages/admin/StatsReviewQueue';
 import { DisputesQueue } from '@/pages/admin/DisputesQueue';
 import { ApiError } from '@/shared/api/problem';
@@ -25,6 +26,7 @@ export function AdminHomePage() {
       {access.isSuccess && <StatsReviewQueue />}
       {access.isSuccess && <DisputesQueue />}
       {access.isSuccess && <PayoutsQueue />}
+      {access.isSuccess && <ReconciliationPanel canRun={isAdmin} />}
       {access.isSuccess && isAdmin && <AuditJournal />}
       {access.isError &&
         (access.error instanceof ApiError && access.error.status === 403 ? (

@@ -1,6 +1,17 @@
 import { api } from '@/shared/api/client';
 import { required } from '@/shared/api/required';
-import type { LedgerCheck, OperationsPage, Payout, PayoutRequisites, PayoutState, StaffPayout, TopUp, Wallet } from '@/shared/api/types';
+import type {
+  LedgerCheck,
+  OperationsPage,
+  PaymentMethod,
+  Payout,
+  PayoutRequisites,
+  PayoutState,
+  ReconciliationReport,
+  StaffPayout,
+  TopUp,
+  Wallet,
+} from '@/shared/api/types';
 import { sumsToMinor } from '@/features/profile/money';
 
 const CURRENCY = 'UZS';
@@ -17,9 +28,11 @@ export const walletKeys = {
   wallet: ['wallet', 'summary'] as const,
   operations: (page: number) => ['wallet', 'operations', page] as const,
   topUp: (id: string) => ['wallet', 'top-up', id] as const,
+  topUps: ['wallet', 'top-ups'] as const,
   payouts: ['wallet', 'payouts'] as const,
   staffPayouts: (status: PayoutState | 'all') => ['admin', 'payouts', status] as const,
   ledger: ['admin', 'ledger'] as const,
+  reconciliation: ['admin', 'reconciliation'] as const,
 };
 
 export const paymentsApi = {
@@ -28,8 +41,10 @@ export const paymentsApi = {
   operations: async (page: number): Promise<OperationsPage> =>
     required((await api.GET('/api/wallet/operations', { params: { query: { page } } })).data),
 
-  createTopUp: async (sums: string): Promise<TopUp> =>
-    required((await api.POST('/api/wallet/top-ups', { body: { amount: moneyFromSums(sums) } })).data),
+  createTopUp: async (sums: string, method: PaymentMethod): Promise<TopUp> =>
+    required((await api.POST('/api/wallet/top-ups', { body: { amount: moneyFromSums(sums), method } })).data),
+
+  topUps: async (): Promise<TopUp[]> => required((await api.GET('/api/wallet/top-ups')).data),
 
   topUp: async (topUpId: string): Promise<TopUp> =>
     required((await api.GET('/api/wallet/top-ups/{topUpId}', { params: { path: { topUpId } } })).data),
@@ -54,4 +69,10 @@ export const paymentsApi = {
   },
 
   ledgerCheck: async (): Promise<LedgerCheck> => required((await api.GET('/api/admin/ledger/check')).data),
+
+  reconciliationReports: async (): Promise<ReconciliationReport[]> =>
+    required((await api.GET('/api/admin/payments/reconciliation')).data),
+
+  runReconciliation: async (): Promise<ReconciliationReport> =>
+    required((await api.POST('/api/admin/payments/reconciliation')).data),
 };

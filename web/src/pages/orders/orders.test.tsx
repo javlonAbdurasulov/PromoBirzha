@@ -26,6 +26,7 @@ describe('заказы', () => {
     await user.click(await screen.findByRole('button', { name: 'Заказать: Пост в канале, закреп 24 ч, не удалять 7 дней' }));
     const dialog = await screen.findByRole('dialog', { name: 'Заказ размещения' });
     expect(within(dialog).getByText(/спишутся с баланса и будут заморожены/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/пометкой «Реклама» и названием вашей компании/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: /^Оплатить 1\s200\s000\sсум$/ }));
     expect(within(dialog).getByText('Выберите день выхода.')).toBeInTheDocument();
@@ -71,6 +72,7 @@ describe('заказы', () => {
 
     expect(await screen.findByRole('heading', { name: 'Новый заказ — ответьте' })).toBeInTheDocument();
     expect(screen.getByText('Вы получите')).toBeInTheDocument();
+    expect(screen.getByText(/Отметьте публикацию как рекламу: пометка «Реклама»/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Принять заказ' }));
 
     expect(await screen.findByRole('heading', { name: 'Сегодня день выхода' })).toBeInTheDocument();

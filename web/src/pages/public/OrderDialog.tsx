@@ -113,6 +113,9 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
           {formatMoney(price.price)} спишутся с баланса и будут заморожены до выхода поста. Если блогер откажется или не ответит
           за 48 часов, деньги вернутся.
         </p>
+        <p className="order-dialog__money">
+          Блогер отметит публикацию пометкой «Реклама» и названием вашей компании — этого требует закон о рекламе.
+        </p>
 
         {notEnough && wallet.data && (
           <FormAlert>

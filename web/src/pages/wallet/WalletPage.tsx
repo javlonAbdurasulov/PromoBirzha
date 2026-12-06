@@ -1,12 +1,14 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
+import { availableMethods, METHOD_HINT, METHOD_TITLE, methodOf, TOP_UP_STATE } from '@/features/payments/methods';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
+import { ReceiptLink } from '@/features/payments/ReceiptLink';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
-import type { Operation, OperationKind, Wallet } from '@/shared/api/types';
+import type { Operation, OperationKind, PaymentMethod, TopUp, Wallet } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, ErrorState, FormAlert, Skeleton, TextField } from '@/shared/ui';
@@ -46,6 +48,7 @@ export function WalletPage() {
         <>
           <Summary wallet={wallet.data} role={role} />
           {role === 'company' && <TopUpForm wallet={wallet.data} />}
+          {role === 'company' && <TopUps />}
           {role === 'blogger' && <PayoutSection wallet={wallet.data} />}
         </>
       )}
@@ -94,14 +97,24 @@ function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
 
 function TopUpForm({ wallet }: { wallet: Wallet }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const methods = availableMethods(wallet.methods);
   const [sums, setSums] = useState('');
+  const [chosen, setChosen] = useState<PaymentMethod>(methods[0] ?? 'sandbox');
   const [error, setError] = useState<string | null>(null);
   const min = minorToSums(wallet.minTopUp.amount);
+  const method = methods.includes(chosen) ? chosen : (methods[0] ?? 'sandbox');
 
   const create = useMutation({
-    mutationFn: () => paymentsApi.createTopUp(sums),
-    onSuccess: (topUp) => void navigate(`/wallet/top-ups/${topUp.id}`),
-    onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors['amount']?.[0] ?? describeError(e)) : describeError(e)),
+    mutationFn: () => paymentsApi.createTopUp(sums, method),
+    onSuccess: (topUp) => {
+      void queryClient.invalidateQueries({ queryKey: walletKeys.topUps });
+      void navigate(`/wallet/top-ups/${topUp.id}`);
+    },
+    onError: (e) =>
+      setError(
+        e instanceof ApiError ? (e.fieldErrors['amount']?.[0] ?? e.fieldErrors['method']?.[0] ?? describeError(e)) : describeError(e),
+      ),
   });
 
   const submit = (event: FormEvent) => {
@@ -118,8 +131,24 @@ function TopUpForm({ wallet }: { wallet: Wallet }) {
   return (
     <Card className="wallet__section" aria-labelledby="top-up-title">
       <h2 id="top-up-title">Пополнить баланс</h2>
-      <p className="wallet__text">Деньги нужны, чтобы заказать размещение: цена поста замораживается до его выхода.</p>
-      <form className="wallet__inline" onSubmit={submit} noValidate>
+      <p className="wallet__text">
+        Деньги нужны, чтобы заказать размещение: цена поста замораживается до его выхода. На каждую оплату приходит
+        электронный чек.
+      </p>
+      <form className="wallet__form" onSubmit={submit} noValidate>
+        {methods.length > 1 && (
+          <fieldset className="pay-methods">
+            <legend>Способ оплаты</legend>
+            {methods.map((m) => (
+              <label key={m} className={m === method ? 'pay-method pay-method--on' : 'pay-method'}>
+                <input type="radio" name="method" value={m} checked={m === method} onChange={() => setChosen(m)} />
+                <span className="pay-method__title">{METHOD_TITLE[m]}</span>
+                <span className="pay-method__hint">{METHOD_HINT[m]}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className="wallet__inline">
         <TextField
           label="Сумма, сум"
           inputMode="numeric"
@@ -131,8 +160,65 @@ function TopUpForm({ wallet }: { wallet: Wallet }) {
         <Button type="submit" loading={create.isPending} loadingLabel="Создаём">
           Перейти к оплате
         </Button>
+        </div>
       </form>
     </Card>
+  );
+}
+
+const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+const SHOWN = 5;
+
+/** Пополнения компании с чеками: чек — ссылка на сайт налоговой, его можно показать бухгалтеру. */
+function TopUps() {
+  const topUps = useQuery({ queryKey: walletKeys.topUps, queryFn: paymentsApi.topUps });
+  const [all, setAll] = useState(false);
+
+  if (!topUps.data || topUps.data.length === 0) return null;
+  const list = all ? topUps.data : topUps.data.slice(0, SHOWN);
+
+  return (
+    <Card className="wallet__section" aria-labelledby="top-ups-title">
+      <h2 id="top-ups-title">Пополнения и чеки</h2>
+      <ul className="top-ups">
+        {list.map((topUp) => (
+          <TopUpRow key={topUp.id} topUp={topUp} />
+        ))}
+      </ul>
+      {topUps.data.length > SHOWN && (
+        <Button variant="secondary" onClick={() => setAll(!all)}>
+          {all ? 'Свернуть' : `Показать все (${topUps.data.length})`}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+function TopUpRow({ topUp }: { topUp: TopUp }) {
+  return (
+    <li className={`top-up-row top-up-row--${topUp.status}`}>
+      <div>
+        <strong className="top-up-row__amount">{formatMoney(topUp.amount)}</strong>
+        <span className="operation__when">
+          {day.format(new Date(topUp.createdAt))}, {METHOD_TITLE[methodOf(topUp)]}
+        </span>
+      </div>
+      <div className="top-up-row__side">
+        <span className="top-up-row__state">{TOP_UP_STATE[topUp.status]}</span>
+        <TopUpLinks topUp={topUp} />
+      </div>
+    </li>
+  );
+}
+
+function TopUpLinks({ topUp }: { topUp: TopUp }) {
+  if (topUp.status === 'pending') return <Link to={`/wallet/top-ups/${topUp.id}`}>Оплатить</Link>;
+  if (methodOf(topUp) === 'sandbox' || topUp.status === 'failed') return null;
+  return (
+    <span className="top-up-row__links">
+      {topUp.receiptUrl ? <ReceiptLink href={topUp.receiptUrl}>Чек</ReceiptLink> : <span>Чек готовится</span>}
+      {topUp.refundReceiptUrl && <ReceiptLink href={topUp.refundReceiptUrl}>Чек возврата</ReceiptLink>}
+    </span>
   );
 }
 

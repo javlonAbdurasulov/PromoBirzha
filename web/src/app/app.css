@@ -266,3 +266,24 @@ a.btn {
     position: relative;
   }
 }
+
+/* Подвал: только документы — тихо, мелко, без лишних ссылок */
+.app-footer {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-line);
+}
+.app-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+}
+.app-footer a {
+  color: var(--color-text-2);
+  text-underline-offset: 3px;
+}
+.app-footer a:hover {
+  color: var(--color-text);
+}

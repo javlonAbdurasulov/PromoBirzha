@@ -25,6 +25,8 @@ let messages: { body: S['MessageResponse']; authorUserId: string; clientId: stri
 let readMarks = new Map<string, string>();
 let payouts: { owner: string; email: string; body: S['PayoutResponse']; requisites: S['PayoutRequisites']; requestId: string }[] = [];
 let counter = 0;
+let methods: NonNullable<S['PaymentMethod']>[] = ['payme', 'click', 'sandbox'];
+let reports: S['ReconciliationReportResponse'][] = [];
 
 const newId = () => `0190f7a4-5555-7000-8000-${String(++counter).padStart(12, '0')}`;
 const money = (amount: bigint): S['MoneyDto'] => ({ amount: amount.toString(), currency: CURRENCY });
@@ -41,12 +43,42 @@ export function resetPaymentMocks(): void {
   messages = [];
   readMarks = new Map();
   counter = 0;
+  methods = ['payme', 'click', 'sandbox'];
+  reports = [];
   resetTrustMocks();
 }
 
 /** Для тестов: на балансе пользователя столько-то сумов. */
 export function mockBalance(userId: string, sums: number): void {
   balances.set(userId, BigInt(sums) * 100n);
+}
+
+/** Для тестов: какие способы оплаты включены на сервере (порядок — как в настройках). */
+export function mockPaymentMethods(list: NonNullable<S['PaymentMethod']>[]): void {
+  methods = list;
+}
+
+/** Для тестов: Payme или Click сообщили об оплате (или возврате), чек зарегистрирован или ещё нет. */
+export function mockSettleTopUp(topUpId: string, outcome: 'succeeded' | 'refunded' | 'failed', receipt = true): void {
+  const topUp = topUps.get(topUpId);
+  if (!topUp) throw new Error(`Нет пополнения ${topUpId}`);
+  const amount = BigInt(topUp.body.amount.amount);
+  if (outcome === 'succeeded' && topUp.body.status === 'pending') move(topUp.owner, amount, 'topUp');
+  if (outcome === 'refunded' && topUp.body.status === 'succeeded') move(topUp.owner, -amount, 'topUpRefund');
+  topUp.body = {
+    ...topUp.body,
+    status: outcome,
+    receiptUrl: outcome !== 'failed' && receipt ? `https://ofd.soliq.uz/check?t=MOCK&r=${topUpId.slice(-4)}` : null,
+    refundReceiptUrl: outcome === 'refunded' && receipt ? `https://ofd.soliq.uz/check?t=MOCK&r=R${topUpId.slice(-4)}` : null,
+  };
+}
+
+/** Последнее созданное пополнение — тестам удобно не вытаскивать id из адреса. */
+export function lastTopUpId(): string {
+  const ids = [...topUps.keys()];
+  const last = ids.at(-1);
+  if (!last) throw new Error('Пополнений нет');
+  return last;
 }
 
 function move(userId: string, delta: bigint, kind: S['OperationKind'], orderId: string | null = null) {
@@ -133,7 +165,7 @@ export const paymentHandlers = [
       commissionPercent: 10,
       minTopUp: money(MIN_TOP_UP),
       minPayout: money(MIN_PAYOUT),
-      methods: ['sandbox'],
+      methods,
     };
     return HttpResponse.json(body);
   }),
@@ -151,19 +183,54 @@ export const paymentHandlers = [
     const who = caller(request);
     if (!who) return unauthorized();
     if (who.user.me.role !== 'company') return new HttpResponse(null, { status: 403 });
-    const amount = parseAmount(await json(request), MIN_TOP_UP);
+    const request_ = await json(request);
+    const amount = parseAmount(request_, MIN_TOP_UP);
     if (amount instanceof Response) return amount;
+    const method = (request_['method'] as NonNullable<S['PaymentMethod']> | undefined) ?? methods[0] ?? 'sandbox';
+    if (!methods.includes(method)) return validation('method', 'Способ оплаты недоступен.');
     const id = newId();
-    const body: S['TopUpResponse'] = {
-      id,
-      amount: money(amount),
-      status: 'pending',
-      provider: 'Sandbox',
-      paymentUrl: `http://localhost:5173/wallet/top-ups/${id}`,
-      createdAt: now(),
-    };
+    const provider = method === 'payme' ? 'Payme' : method === 'click' ? 'Click' : 'Sandbox';
+    const paymentUrl =
+      method === 'payme'
+        ? `https://test.paycom.uz/${btoa(`m=mock;ac.top_up=${id};a=${amount.toString()}`)}`
+        : method === 'click'
+          ? `https://my.click.uz/services/pay?service_id=1&merchant_id=1&amount=${(amount / 100n).toString()}.00&transaction_param=${id}`
+          : `http://localhost:5173/wallet/top-ups/${id}`;
+    const body: S['TopUpResponse'] = { id, amount: money(amount), status: 'pending', provider, paymentUrl, createdAt: now() };
     topUps.set(id, { owner: who.user.me.id, body });
     return HttpResponse.json(body, { status: 201 });
+  }),
+
+  http.get('/api/wallet/top-ups', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const mine = [...topUps.values()].filter((t) => t.owner === who.user.me.id).map((t) => t.body);
+    return HttpResponse.json(mine.reverse().slice(0, 50));
+  }),
+
+  http.get('/api/admin/payments/reconciliation', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    if (!isStaff(who)) return new HttpResponse(null, { status: 403 });
+    return HttpResponse.json(reports);
+  }),
+
+  http.post('/api/admin/payments/reconciliation', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    if (!isStaff(who) || who.user.me.role !== 'admin') return new HttpResponse(null, { status: 403 });
+    const stuck = [...topUps.values()].filter((t) => t.body.status === 'succeeded' && t.body.provider !== 'Sandbox' && !t.body.receiptUrl);
+    const report: S['ReconciliationReportResponse'] = {
+      id: newId(),
+      ranAt: now(),
+      trigger: 'staff',
+      checkedPayments: [...topUps.values()].filter((t) => t.body.provider !== 'Sandbox').length,
+      cleanedUp: 0,
+      issueCount: stuck.length,
+      issues: stuck.map((t) => `Чек оплаты ${t.body.id} (${t.body.provider}) не зарегистрирован больше суток.`),
+    };
+    reports = [report, ...reports];
+    return HttpResponse.json(report);
   }),
 
   http.get('/api/wallet/top-ups/:topUpId', ({ request, params }) => {
@@ -179,7 +246,8 @@ export const paymentHandlers = [
     const who = caller(request);
     if (!who) return unauthorized();
     const topUp = topUps.get(str(params['topUpId']));
-    if (!topUp || topUp.owner !== who.user.me.id) return problem(404, 'payments.top_up_not_found', 'Пополнение не найдено.');
+    if (!topUp || topUp.owner !== who.user.me.id || topUp.body.provider !== 'Sandbox')
+      return problem(404, 'payments.top_up_not_found', 'Пополнение не найдено.');
     if (topUp.body.status === 'pending') {
       topUp.body = { ...topUp.body, status: 'succeeded' };
       move(topUp.owner, BigInt(topUp.body.amount.amount), 'topUp');
