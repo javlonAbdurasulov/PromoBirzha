@@ -127,7 +127,8 @@ internal sealed class CatalogService(
                     row.KeepDays,
                     row.Note),
                 row.NextFreeDate,
-                new TrustResponse(row.RatingAverage, (int)row.ReviewsCount, (int)row.CompletedDeals)))
+                new TrustResponse(row.RatingAverage, (int)row.ReviewsCount, (int)row.CompletedDeals),
+                Profiles.ProfileMapping.MediaUrl(row.AvatarFileId)))
             .ToList();
 
         // Общее число приходит в каждой строке (count(*) OVER ()); на пустой странице его нет — считаем ноль.
@@ -190,6 +191,7 @@ internal sealed class CatalogService(
         DisplayName = reader.GetString(reader.GetOrdinal("DisplayName")),
         Niche = reader.GetString(reader.GetOrdinal("Niche")),
         City = RefOrNull<string>(reader, "City"),
+        AvatarFileId = ValueOrNull<Guid>(reader, "AvatarFileId"),
         Handle = reader.GetString(reader.GetOrdinal("Handle")),
         Subscribers = reader.GetInt64(reader.GetOrdinal("Subscribers")),
         AverageViews = ValueOrNull<long>(reader, "AverageViews"),

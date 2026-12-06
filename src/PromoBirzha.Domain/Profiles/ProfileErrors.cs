@@ -26,6 +26,21 @@ public static class ProfileErrors
     public static readonly Error OwnershipNotPending =
         Error.Conflict("channel.ownership_not_pending", "Заявка на проверку не найдена или уже рассмотрена.");
 
+    public static readonly Error StatsNeedOwnership =
+        Error.Conflict("stats_review.ownership_required", "Сначала подтвердите, что аккаунт ваш, — потом модератор проверит статистику.");
+
+    public static readonly Error StatsReviewPending =
+        Error.Conflict("stats_review.already_pending", "Статистика этой площадки уже на проверке. Дождитесь решения модератора.");
+
+    public static readonly Error StatsReviewNotPending =
+        Error.Conflict("stats_review.not_pending", "Заявка не найдена или уже рассмотрена.");
+
+    public static readonly Error StatsReviewNotFound =
+        Error.NotFound("stats_review.not_found", "Заявка на проверку статистики не найдена.");
+
+    public static Error StatsFilesRequired(int max) =>
+        Error.Validation("stats_review.files_required", $"Приложите от 1 до {max} скриншотов или записей экрана статистики.");
+
     public static readonly Error OwnershipTakenByAnother =
         Error.Conflict("channel.ownership_taken", "Этот аккаунт уже подтверждён у другого блогера.");
 

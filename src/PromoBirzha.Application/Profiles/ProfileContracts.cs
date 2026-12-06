@@ -100,6 +100,7 @@ public sealed record ChannelStatsResponse(
 /// <summary>Проверка владения: код для описания аккаунта виден только владельцу.</summary>
 public sealed record OwnershipResponse(OwnershipState Status, string Code, DateTime? RequestedAt, string? RejectReason);
 
+/// <summary><c>latestStatsReview</c> — последняя заявка на проверку статистики по скриншотам, если была.</summary>
 public sealed record OwnChannelResponse(
     Guid Id,
     PlatformCode Platform,
@@ -108,7 +109,8 @@ public sealed record OwnChannelResponse(
     ChannelStatsResponse Stats,
     OwnershipResponse Ownership,
     bool AdsAllowed,
-    IReadOnlyList<PriceResponse> Prices);
+    IReadOnlyList<PriceResponse> Prices,
+    StatsReviewResponse? LatestStatsReview = null);
 
 public sealed record OwnBloggerProfileResponse(
     Guid Id,
@@ -120,7 +122,9 @@ public sealed record OwnBloggerProfileResponse(
     bool HasVerifiedChannel,
     IReadOnlyList<OwnChannelResponse> Channels,
     IReadOnlyList<DateRangeDto> Availability,
-    uint Version);
+    uint Version,
+    string? AvatarUrl = null,
+    string? CoverUrl = null);
 
 // ───────── Публичный профиль ─────────
 
@@ -144,7 +148,9 @@ public sealed record PublicBloggerProfileResponse(
     IReadOnlyList<PublicChannelResponse> Channels,
     IReadOnlyList<DateRangeDto> Availability,
     Reviews.TrustResponse Trust,
-    IReadOnlyList<Reviews.ReviewResponse> LatestReviews);
+    IReadOnlyList<Reviews.ReviewResponse> LatestReviews,
+    string? AvatarUrl = null,
+    string? CoverUrl = null);
 
 // ───────── Компания ─────────
 
@@ -165,7 +171,8 @@ public sealed record CompanyProfileResponse(
     string? City,
     string? About,
     MoneyDto? TypicalBudget,
-    uint Version);
+    uint Version,
+    string? LogoUrl = null);
 
 // ───────── Модерация ─────────
 
@@ -180,3 +187,57 @@ public sealed record PendingOwnershipResponse(
     DateTime RequestedAt);
 
 public sealed record RejectOwnershipRequest(string Reason);
+
+// ───────── Проверка статистики по скриншотам ─────────
+
+[JsonConverter(typeof(CamelCaseEnumConverter<StatsReviewState>))]
+public enum StatsReviewState
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+}
+
+/// <summary>
+/// Заявка на проверку охватов: цифры, которые надо подтвердить, и 1–10 проверенных файлов
+/// (<c>purpose = statsProof</c>): скриншоты или запись экрана статистики площадки.
+/// </summary>
+public sealed record SubmitStatsReviewRequest(
+    long Subscribers,
+    long? AverageViews,
+    int? StatsPeriodDays,
+    int? StatsPostsCount,
+    IReadOnlyList<Guid> FileIds,
+    string? Note);
+
+/// <summary>Заявка глазами блогера: что заявлено, что приложено и чем кончилось.</summary>
+public sealed record StatsReviewResponse(
+    Guid Id,
+    Guid ChannelId,
+    StatsReviewState Status,
+    long Subscribers,
+    long? AverageViews,
+    int? StatsPeriodDays,
+    int? StatsPostsCount,
+    string? Note,
+    IReadOnlyList<Files.AttachmentResponse> Files,
+    DateTime CreatedAt,
+    DateTime? ReviewedAt,
+    string? RejectReason);
+
+/// <summary>Заявка в очереди модератора: кто, какая площадка, что сейчас в профиле и что просят подтвердить.</summary>
+public sealed record PendingStatsReviewResponse(
+    Guid Id,
+    Guid ChannelId,
+    Guid ProfileId,
+    string DisplayName,
+    PlatformCode Platform,
+    string Handle,
+    string Url,
+    ChannelStatsResponse Current,
+    StatsReviewResponse Review);
+
+/// <summary>Подтвердить цифры, которые видны на скриншотах. Можно поправить заявленные.</summary>
+public sealed record ApproveStatsReviewRequest(long Subscribers, long? AverageViews, int? StatsPeriodDays, int? StatsPostsCount);
+
+public sealed record RejectStatsReviewRequest(string Reason);

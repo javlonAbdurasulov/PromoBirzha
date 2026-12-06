@@ -34,6 +34,9 @@ public sealed class AuthRateLimitOptions
 
     /// <summary>Сообщения в переписке заказа: живой разговор укладывается, рассылка спама — нет.</summary>
     public FixedWindowLimit Chat { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
+
+    /// <summary>Начало загрузки файла: хватает на пачку скриншотов, но не на забивание хранилища.</summary>
+    public FixedWindowLimit Uploads { get; set; } = new() { PermitLimit = 30, WindowSeconds = 600 };
 }
 
 /// <summary>
@@ -51,6 +54,7 @@ public static class AuthRateLimiting
     public const string Refresh = "auth-refresh";
     public const string Catalog = "catalog";
     public const string Chat = "chat";
+    public const string Uploads = "uploads";
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services)
     {
@@ -78,6 +82,7 @@ public static class AuthRateLimiting
             AddPolicy(options, Refresh, limits => limits.Refresh);
             AddPolicy(options, Catalog, limits => limits.Catalog);
             AddPolicy(options, Chat, limits => limits.Chat);
+            AddPolicy(options, Uploads, limits => limits.Uploads);
         });
 
         return services;

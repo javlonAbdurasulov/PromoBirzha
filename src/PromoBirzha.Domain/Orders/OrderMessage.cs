@@ -15,10 +15,13 @@ public enum OrderSide
 /// <summary>
 /// Сообщение в переписке по заказу. Не редактируется и не удаляется: в споре переписка — доказательство.
 /// <see cref="ClientId"/> от клиента: повтор отправки после обрыва связи не создаёт дубль.
+/// Вложения — проверенные файлы (<see cref="Files.StoredFile"/>), прикреплённые к Id сообщения;
+/// с вложениями текст может быть пустым.
 /// </summary>
 public sealed class OrderMessage : Entity
 {
     public const int MaxLength = 2000;
+    public const int MaxAttachments = 5;
 
     private OrderMessage()
     {
@@ -46,9 +49,14 @@ public sealed class OrderMessage : Entity
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static OrderMessage Write(Guid orderId, Guid authorUserId, OrderSide side, string text, Guid clientId, DateTimeOffset now)
+    public static OrderMessage Write(Guid orderId, Guid authorUserId, OrderSide side, string text, Guid clientId, DateTimeOffset now, bool hasAttachments = false)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentNullException.ThrowIfNull(text);
+        if (!hasAttachments)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        }
+
         ArgumentOutOfRangeException.ThrowIfGreaterThan(text.Length, MaxLength);
         return new OrderMessage(orderId, authorUserId, side, text, clientId, now);
     }

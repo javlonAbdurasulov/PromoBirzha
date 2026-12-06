@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Infrastructure.Files;
 using PromoBirzha.Infrastructure.Telegram;
 using Serilog.Core;
 using Serilog.Events;
@@ -30,6 +31,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeTelegramBot Telegram { get; } = new();
 
+    public FakeVirusScanner Antivirus { get; } = new();
+
     /// <summary>true — письма перехватываются до outbox; false — идут настоящим путём через очередь.</summary>
     public bool CaptureOutbox { get; set; } = true;
 
@@ -45,6 +48,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         // Без брокера: события копятся в outbox. Тесты очереди включают её сами (MessagingFixture).
         ["Messaging:Enabled"] = "false",
+
+        // Хранилище — MinIO из MessagingFixture; антивирус подменён на FakeVirusScanner.
+        ["Storage:AccessKey"] = "promobirzha",
+        ["Storage:SecretKey"] = "promobirzha_test",
+        ["Antivirus:Mode"] = "Off",
     };
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -64,6 +72,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender>(Sent);
             services.RemoveAll<ITelegramBot>();
             services.AddSingleton<ITelegramBot>(Telegram);
+            services.RemoveAll<IVirusScanner>();
+            services.AddSingleton<IVirusScanner>(Antivirus);
         });
     }
 }
@@ -169,4 +179,23 @@ internal static class Eventually
 
     public static Task<T> WaitAsync<T>(Func<T> probe, Func<T, bool> done, string what, int timeoutSeconds = 20) =>
         WaitAsync(() => Task.FromResult(probe()), done, what, timeoutSeconds);
+}
+
+/// <summary>Антивирус без clamd: «находит» тестовую строку EICAR и считает проверки.</summary>
+public sealed class FakeVirusScanner : IVirusScanner
+{
+    private int _scans;
+
+    public int Scans => Volatile.Read(ref _scans);
+
+    public async Task<ScanResult> ScanAsync(Stream content, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _scans);
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancellationToken);
+        var text = System.Text.Encoding.ASCII.GetString(copy.ToArray());
+        return text.Contains("EICAR-STANDARD-ANTIVIRUS-TEST-FILE", StringComparison.Ordinal)
+            ? new ScanResult(true, "Eicar-Test-Signature")
+            : ScanResult.Clean;
+    }
 }

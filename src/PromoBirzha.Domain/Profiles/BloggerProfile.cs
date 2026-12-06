@@ -51,6 +51,12 @@ public sealed class BloggerProfile : Entity
     /// <summary>Версия строки для оптимистической блокировки (в PostgreSQL — системный столбец xmin).</summary>
     public uint Version { get; private set; }
 
+    /// <summary>Фото профиля — проверенный файл (<see cref="Files.StoredFile"/>); null — без фото.</summary>
+    public Guid? AvatarFileId { get; private set; }
+
+    /// <summary>Обложка профиля — проверенный файл; null — без обложки.</summary>
+    public Guid? CoverFileId { get; private set; }
+
     public IReadOnlyList<BloggerChannel> Channels => _channels;
 
     public IReadOnlyList<AvailabilityInterval> Availability => _availability;
@@ -59,6 +65,19 @@ public sealed class BloggerProfile : Entity
     public bool HasVerifiedChannel => _channels.Exists(c => c.IsOwnershipVerified);
 
     public static BloggerProfile Create(Guid userId, DateTimeOffset now) => new(userId, now);
+
+    /// <summary>Сменить фото профиля. Что файл свой и проверенный — проверяет вызывающий код.</summary>
+    public void SetAvatar(Guid? fileId, DateTimeOffset now)
+    {
+        AvatarFileId = fileId;
+        UpdatedAt = now;
+    }
+
+    public void SetCover(Guid? fileId, DateTimeOffset now)
+    {
+        CoverFileId = fileId;
+        UpdatedAt = now;
+    }
 
     public void UpdateDetails(string displayName, string niche, string? city, string? about, string timeZone, DateTimeOffset now)
     {

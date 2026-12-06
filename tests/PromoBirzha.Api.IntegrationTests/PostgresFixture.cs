@@ -1,4 +1,6 @@
 using Testcontainers.PostgreSql;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Testcontainers.RabbitMq;
 
 namespace PromoBirzha.Api.IntegrationTests;
@@ -32,7 +34,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         factory.Settings["ConnectionStrings:Postgres"] = connectionString;
         factory.Settings["Database:MigrateOnStartup"] = "true";
-        foreach (var policy in new[] { "Login", "TwoFactor", "Register", "Email", "Tokens", "Refresh", "Catalog", "Chat" })
+        foreach (var policy in new[] { "Login", "TwoFactor", "Register", "Email", "Tokens", "Refresh", "Catalog", "Chat", "Uploads" })
         {
             factory.Settings[$"RateLimits:{policy}:PermitLimit"] = "10000";
             factory.Settings[$"RateLimits:{policy}:WindowSeconds"] = "60";
@@ -47,7 +49,8 @@ public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>
 }
 
 /// <summary>
-/// PostgreSQL и RabbitMQ в контейнерах: события идут настоящим путём outbox → брокер → потребители.
+/// PostgreSQL, RabbitMQ и MinIO в контейнерах: события идут настоящим путём outbox → брокер → потребители,
+/// файлы — в настоящее хранилище по подписанным ссылкам.
 /// Повторы ускорены до секунды. Нужен запущенный Docker.
 /// </summary>
 public sealed class MessagingFixture : IAsyncLifetime
@@ -62,10 +65,24 @@ public sealed class MessagingFixture : IAsyncLifetime
         .WithImage("rabbitmq:4-alpine")
         .Build();
 
-    public Task InitializeAsync() => Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync());
+    // Тот же образ MinIO, что в docker-compose (публичные образы minio/minio удалены). Данные — во временной папке контейнера.
+    private readonly IContainer _minio = new ContainerBuilder()
+        .WithImage("cgr.dev/chainguard/minio:latest")
+        .WithCommand("server", "/tmp/data")
+        .WithEnvironment("MINIO_ROOT_USER", "promobirzha")
+        .WithEnvironment("MINIO_ROOT_PASSWORD", "promobirzha_test")
+        .WithPortBinding(9000, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPort(9000).ForPath("/minio/health/ready")))
+        .Build();
+
+    /// <summary>Адрес MinIO с машины тестов — на него же подписываются ссылки загрузки.</summary>
+    public string MinioEndpoint => $"http://{_minio.Hostname}:{_minio.GetMappedPublicPort(9000)}";
+
+    public Task InitializeAsync() => Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync(), _minio.StartAsync());
 
     public async Task DisposeAsync()
     {
+        await _minio.DisposeAsync();
         await _rabbit.DisposeAsync();
         await _postgres.DisposeAsync();
     }
@@ -75,6 +92,7 @@ public sealed class MessagingFixture : IAsyncLifetime
         var factory = new ApiFactory { CaptureOutbox = false };
         PostgresFixture.Prepare(factory, _postgres.GetConnectionString());
         factory.Settings["Infrastructure:RabbitMqUri"] = _rabbit.GetConnectionString();
+        factory.Settings["Infrastructure:MinioEndpoint"] = MinioEndpoint;
         factory.Settings["Messaging:Enabled"] = "true";
         factory.Settings["Messaging:PollIntervalMs"] = "100";
         factory.Settings["Messaging:RetryDelaySeconds"] = "1";

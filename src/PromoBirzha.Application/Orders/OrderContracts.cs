@@ -55,10 +55,19 @@ public sealed record OpenDisputeRequest(string Reason);
 /// <summary>Решение модератора с комментарием — его видят обе стороны.</summary>
 public sealed record ResolveDisputeRequest(DisputeDecision Decision, string Comment);
 
-/// <summary><c>clientId</c> — случайный UUID с клиента: повтор отправки после обрыва связи не создаёт дубль.</summary>
-public sealed record SendMessageRequest(Guid ClientId, string Text);
+/// <summary>
+/// Сообщение: текст до 2000 символов и/или до 5 проверенных файлов (<c>purpose = chatAttachment</c>).
+/// <c>clientId</c> — случайный UUID с клиента: повтор отправки после обрыва связи не создаёт дубль.
+/// </summary>
+public sealed record SendMessageRequest(Guid ClientId, string? Text, IReadOnlyList<Guid>? FileIds = null);
 
-public sealed record MessageResponse(Guid Id, Guid OrderId, OrderSideCode Side, string Text, DateTime CreatedAt);
+public sealed record MessageResponse(
+    Guid Id,
+    Guid OrderId,
+    OrderSideCode Side,
+    string Text,
+    DateTime CreatedAt,
+    IReadOnlyList<Files.AttachmentResponse> Attachments);
 
 /// <summary>Сообщения по возрастанию времени. <c>hasMore</c> — есть более старые (запросить с before = id первого).</summary>
 public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, bool HasMore);

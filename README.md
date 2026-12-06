@@ -131,6 +131,21 @@ Telegram локально: создайте бота у @BotFather и задай
 Журнал действий сотрудников (выплаты, споры, владение площадками) — `GET /api/admin/audit`, только админ с 2FA;
 изменить или удалить записи нельзя даже из базы. Как устроено — `docs/adr/0014-outbox-notifications-audit.md`.
 
+## Файлы и проверка статистики
+
+Файлы (фото профиля, обложка, логотип, скриншоты статистики, вложения в переписке) браузер кладёт прямо в MinIO
+по короткой ссылке: `POST /api/files` → `PUT` по `uploadUrl` → `POST /api/files/{id}/complete`. Потом файл проверяется
+из очереди: тип по содержимому, удаление EXIF и других метаданных из фото, антивирус ClamAV. Показывается только
+проверенный — через `GET /api/files/{id}/content` с проверкой доступа.
+
+Локально: `docker compose up -d` поднимает MinIO (http://localhost:9000) и ClamAV (порт 3310, первый старт — пара минут,
+нужно ~1,5 ГБ памяти). Если ClamAV не помещается, в `appsettings.Development.json` поставь `Antivirus:Mode` = `Off` —
+только для своей машины.
+
+Статистика по скриншотам: блогер по подтверждённой площадке подаёт заявку
+(`POST /api/blogger/channels/{id}/stats-reviews`), модератор проверяет в `/api/moderation/stats-reviews`.
+Как устроено — `docs/adr/0015-files-and-stats-proof.md`.
+
 ## Вход и учётные записи
 
 Как устроено и почему — `docs/adr/0007-authentication.md`. Коротко для фронта:
@@ -187,6 +202,18 @@ npm run build          # продовая сборка в web/dist
 | Поле, которого нет во входном DTO (role, rating), игнорируется | `AuthFlowTests.Fields_missing_from_the_input_dto_are_ignored` |
 | Пользователь не может отозвать чужую сессию | `SessionTests.User_manages_own_sessions_…` |
 | Токены и пароли не попадают в логи | `RefreshTokenTests.Tokens_and_passwords_never_reach_the_logs` |
+
+## Definition of Done фазы 06 (бэкенд)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Фото уходит в хранилище мимо API, проверяется и показывается всем без геометки | `FilesTests.An_avatar_is_checked_…` |
+| Файл с чужим типом или вирусом отклоняется с понятной причиной и не показывается | `FilesTests.A_file_whose_content_lies_…` |
+| Вложение видят только стороны заказа и сотрудники; один файл — одно место | `FilesTests.A_chat_attachment_…` |
+| Статистика по скриншотам: только подтверждённая площадка, одна заявка, решение в журнале, уровень «по скриншотам» | `FilesTests.Screenshots_of_statistics_…` |
+| Типы, размеры и роли для каждой цели; «готово» без файла — честная ошибка | `FilesTests.Uploads_are_limited_…` |
+| Неприкреплённые файлы удаляются | `FilesTests.The_janitor_…` |
+| Разбор форматов, очистка метаданных, протокол clamd, имена файлов | `FileTests` (юнит) |
 
 ## Definition of Done фазы 05 (фронтенд)
 
@@ -299,6 +326,6 @@ openapi/v1.json              контракт для фронтенда
 Никаких секретов в файлах. Только переменные окружения:
 `ConnectionStrings__Postgres`, `ConnectionStrings__Redis`, `Infrastructure__RabbitMqUri`, `Infrastructure__MinioEndpoint`, `ASPNETCORE_ENVIRONMENT=Production`,
 `Auth__SigningKey` (base64 от 32 байт, например `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))`),
-`Auth__FrontendBaseUrl`, `Telegram__Mode=Webhook`, `Telegram__BotToken`, `Telegram__BotUsername`, `Telegram__WebhookSecret` (от 32 символов), `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
+`Auth__FrontendBaseUrl`, `Telegram__Mode=Webhook`, `Telegram__BotToken`, `Telegram__BotUsername`, `Telegram__WebhookSecret` (от 32 символов), `Storage__AccessKey`, `Storage__SecretKey`, `Storage__PublicUrl`, `Antivirus__Host`, `Email__SmtpHost`, `Email__SmtpPort`, `Email__EnableSsl=true`, `Email__UserName`, `Email__Password`, `Cors__AllowedOrigins__0`.
 Без `Auth__SigningKey` API в Production не стартует. Локально ключ не нужен: он создаётся при старте.
 В Production `/openapi/v1.json` не публикуется.

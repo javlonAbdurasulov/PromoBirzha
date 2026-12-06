@@ -21,7 +21,8 @@ internal abstract partial class QueueConsumer(
     IOptions<MessagingOptions> options,
     ILogger logger) : BackgroundService
 {
-    private const ushort Prefetch = 8;
+    /// <summary>Сколько событий обработчик берёт сразу. Тяжёлым обработчикам (проверка файлов) — меньше.</summary>
+    protected virtual ushort Prefetch => 8;
 
     protected abstract string Queue { get; }
 

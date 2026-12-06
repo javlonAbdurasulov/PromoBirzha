@@ -1,6 +1,8 @@
 using PromoBirzha.Application.Common;
+using PromoBirzha.Application.Files;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Infrastructure.Persistence;
 
 namespace PromoBirzha.Infrastructure.Profiles;
 
@@ -32,7 +34,10 @@ internal static class ProfileMapping
         .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note))
         .ToList();
 
-    public static OwnChannelResponse ToOwn(this BloggerChannel channel, MarketOptions market) => new(
+    /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>
+    public static string? MediaUrl(Guid? fileId) => fileId is { } id ? FileUrls.Content(id) : null;
+
+    public static OwnChannelResponse ToOwn(this BloggerChannel channel, MarketOptions market, StatsReviewResponse? latestReview = null) => new(
         channel.Id,
         channel.Platform.ToCode(),
         channel.Handle,
@@ -44,9 +49,26 @@ internal static class ProfileMapping
             channel.OwnershipRequestedAt?.UtcDateTime,
             channel.OwnershipRejectReason),
         market.AdsAllowed(channel.Platform),
-        channel.ToPrices());
+        channel.ToPrices(),
+        latestReview);
 
-    public static OwnBloggerProfileResponse ToOwn(this BloggerProfile profile, MarketOptions market, DateOnly today) => new(
+    /// <summary>Свой профиль вместе с последней заявкой на проверку статистики по каждой площадке.</summary>
+    public static async Task<OwnBloggerProfileResponse> ToOwnAsync(
+        this BloggerProfile profile,
+        AppDbContext db,
+        MarketOptions market,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var reviews = await StatsReviewService.LatestByChannelAsync(db, profile.Channels.Select(c => c.Id).ToList(), cancellationToken);
+        return profile.ToOwn(market, today, reviews);
+    }
+
+    public static OwnBloggerProfileResponse ToOwn(
+        this BloggerProfile profile,
+        MarketOptions market,
+        DateOnly today,
+        IReadOnlyDictionary<Guid, StatsReviewResponse>? reviews = null) => new(
         profile.Id,
         profile.DisplayName,
         profile.Niche,
@@ -54,9 +76,11 @@ internal static class ProfileMapping
         profile.About,
         profile.TimeZone,
         profile.HasVerifiedChannel,
-        profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market)).ToList(),
+        profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id))).ToList(),
         profile.Availability.Where(a => a.To >= today).OrderBy(a => a.From).Select(a => new DateRangeDto(a.From, a.To)).ToList(),
-        profile.Version);
+        profile.Version,
+        MediaUrl(profile.AvatarFileId),
+        MediaUrl(profile.CoverFileId));
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
     public static PublicBloggerProfileResponse ToPublic(
@@ -89,7 +113,9 @@ internal static class ProfileMapping
             .Select(a => new DateRangeDto(a.From < today ? today : a.From, a.To))
             .ToList(),
         trust,
-        latestReviews);
+        latestReviews,
+        MediaUrl(profile.AvatarFileId),
+        MediaUrl(profile.CoverFileId));
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,
@@ -99,5 +125,6 @@ internal static class ProfileMapping
         profile.City,
         profile.About,
         profile.TypicalBudget is { } budget ? MoneyDto.From(budget) : null,
-        profile.Version);
+        profile.Version,
+        MediaUrl(profile.LogoFileId));
 }

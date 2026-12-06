@@ -5,8 +5,10 @@ using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
+using PromoBirzha.Infrastructure.Files;
 using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
@@ -58,16 +60,24 @@ internal sealed class OrderChatService(
             .Take(PageSize + 1)
             .ToListAsync(cancellationToken);
 
-        var items = page.Take(PageSize).Reverse().Select(ToResponse).ToList();
+        var shown = page.Take(PageSize).Reverse().ToList();
+        var attachments = await AttachmentsAsync(shown.Select(m => m.Id).ToList(), cancellationToken);
+        var items = shown.Select(m => ToResponse(m, attachments[m.Id])).ToList();
         return Result.Success(new MessagesPageResponse(items, page.Count > PageSize));
     }
 
     public async Task<Result<MessageResponse>> SendAsync(Guid userId, bool isStaff, Guid orderId, SendMessageRequest request, CancellationToken cancellationToken)
     {
         var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length is 0 or > OrderMessage.MaxLength)
+        var fileIds = (request.FileIds ?? []).Distinct().ToList();
+        if (fileIds.Count > OrderMessage.MaxAttachments)
         {
-            return Result.Failure<MessageResponse>(FieldErrors.Single("text", $"Сообщение — от 1 до {OrderMessage.MaxLength} символов."));
+            return Result.Failure<MessageResponse>(FieldErrors.Single("fileIds", $"Не больше {OrderMessage.MaxAttachments} файлов в одном сообщении."));
+        }
+
+        if (text.Length > OrderMessage.MaxLength || (text.Length == 0 && fileIds.Count == 0))
+        {
+            return Result.Failure<MessageResponse>(FieldErrors.Single("text", $"Напишите сообщение (до {OrderMessage.MaxLength} символов) или приложите файл."));
         }
 
         if (request.ClientId == Guid.Empty)
@@ -85,7 +95,7 @@ internal sealed class OrderChatService(
             .FirstOrDefaultAsync(m => m.AuthorUserId == userId && m.ClientId == request.ClientId, cancellationToken);
         if (existing is not null)
         {
-            return Result.Success(ToResponse(existing));
+            return Result.Success(await ToResponseAsync(existing, cancellationToken));
         }
 
         var now = time.GetUtcNow();
@@ -100,13 +110,29 @@ internal sealed class OrderChatService(
             return Result.Failure<MessageResponse>(OrderErrors.ChatClosed);
         }
 
-        var message = OrderMessage.Write(orderId, userId, side, text, request.ClientId, now);
+        var message = OrderMessage.Write(orderId, userId, side, text, request.ClientId, now, hasAttachments: fileIds.Count > 0);
+        var files = await db.StoredFiles.Where(f => fileIds.Contains(f.Id)).ToListAsync(cancellationToken);
+        if (files.Count != fileIds.Count)
+        {
+            return Result.Failure<MessageResponse>(FileErrors.NotFound);
+        }
+
+        foreach (var file in files)
+        {
+            var attached = file.AttachTo(userId, FilePurpose.ChatAttachment, message.Id, now);
+            if (attached.IsFailure)
+            {
+                return Result.Failure<MessageResponse>(attached.Error);
+            }
+        }
+
         db.OrderMessages.Add(message);
         await MoveReadMarkAsync(orderId, userId, now, cancellationToken);
-        await StageNotificationsAsync(order, userId, side, text, cancellationToken);
+        var summary = Summary(text, files);
+        await StageNotificationsAsync(order, userId, side, summary, cancellationToken);
         if (side == OrderSide.Staff)
         {
-            audit.Record(AuditActions.StaffMessage, "order", orderId, Preview(text));
+            audit.Record(AuditActions.StaffMessage, "order", orderId, Preview(summary));
         }
 
         try
@@ -119,10 +145,10 @@ internal sealed class OrderChatService(
             db.ChangeTracker.Clear();
             var saved = await db.OrderMessages.AsNoTracking()
                 .FirstAsync(m => m.AuthorUserId == userId && m.ClientId == request.ClientId, cancellationToken);
-            return Result.Success(ToResponse(saved));
+            return Result.Success(await ToResponseAsync(saved, cancellationToken));
         }
 
-        var response = ToResponse(message);
+        var response = ToResponse(message, files.OrderBy(f => f.CreatedAt));
         await realtime.MessageAddedAsync(response, order.CompanyUserId, order.BloggerUserId, cancellationToken);
         return Result.Success(response);
     }
@@ -222,6 +248,30 @@ internal sealed class OrderChatService(
     private static OrderSide SideOf(Order order, Guid userId) =>
         order.CompanyUserId == userId ? OrderSide.Company : order.BloggerUserId == userId ? OrderSide.Blogger : OrderSide.Staff;
 
-    private static MessageResponse ToResponse(OrderMessage message) =>
-        new(message.Id, message.OrderId, (OrderSideCode)(int)message.Side, message.Text, message.CreatedAt.UtcDateTime);
+    /// <summary>Текст для уведомления и журнала: с вложениями без текста — «Файл: имя».</summary>
+    private static string Summary(string text, IReadOnlyCollection<StoredFile> files) =>
+        files.Count == 0 ? text
+        : text.Length > 0 ? $"{text} (файлов: {files.Count})"
+        : files.Count == 1 ? $"Файл: {files.First().FileName}"
+        : $"Файлов: {files.Count}";
+
+    private async Task<ILookup<Guid, StoredFile>> AttachmentsAsync(IReadOnlyCollection<Guid> messageIds, CancellationToken cancellationToken)
+    {
+        var files = await db.StoredFiles.AsNoTracking()
+            .Where(f => f.Purpose == FilePurpose.ChatAttachment && f.Status == FileStatus.Ready && f.AttachedTo != null && messageIds.Contains(f.AttachedTo.Value))
+            .OrderBy(f => f.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return files.ToLookup(f => f.AttachedTo!.Value);
+    }
+
+    private async Task<MessageResponse> ToResponseAsync(OrderMessage message, CancellationToken cancellationToken) =>
+        ToResponse(message, (await AttachmentsAsync([message.Id], cancellationToken))[message.Id]);
+
+    private static MessageResponse ToResponse(OrderMessage message, IEnumerable<StoredFile> files) => new(
+        message.Id,
+        message.OrderId,
+        (OrderSideCode)(int)message.Side,
+        message.Text,
+        message.CreatedAt.UtcDateTime,
+        files.Select(FileService.ToAttachment).ToList());
 }

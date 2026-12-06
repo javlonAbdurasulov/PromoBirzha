@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Users;
 
@@ -32,6 +33,10 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Navigation(p => p.Availability).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(p => p.HasVerifiedChannel);
+
+        // Фото и обложка — проверенные файлы; удалили файл — профиль остаётся без фото, а не падает.
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.AvatarFileId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.CoverFileId).OnDelete(DeleteBehavior.SetNull);
 
         // Поиск в каталоге: ILIKE '%…%' по имени и тематике использует GIN-индекс на триграммах.
         builder.HasIndex(p => p.DisplayName)
@@ -131,6 +136,7 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         builder.Property(p => p.City).HasMaxLength(CompanyProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(CompanyProfile.AboutMaxLength);
         builder.Property(p => p.TypicalBudgetCurrency).HasMaxLength(3);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.LogoFileId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(p => p.Version).IsRowVersion();
 
         builder.Ignore(p => p.TypicalBudget);

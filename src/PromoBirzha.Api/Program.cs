@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Catalog;
+using PromoBirzha.Api.Files;
 using PromoBirzha.Api.Observability;
 using PromoBirzha.Api.Notifications;
 using PromoBirzha.Api.Orders;
@@ -95,6 +96,7 @@ app.MapCatalogEndpoints();
 app.MapPaymentEndpoints();
 app.MapOrderTrustEndpoints();
 app.MapNotificationEndpoints();
+app.MapFileEndpoints();
 app.MapHub<OrderHub>(OrderHub.Path);
 
 if (app.Environment.IsEnvironment("Testing"))

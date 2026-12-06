@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
@@ -61,6 +62,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TelegramLink> TelegramLinks => Set<TelegramLink>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    public DbSet<StatsReview> StatsReviews => Set<StatsReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

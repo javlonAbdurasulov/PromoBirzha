@@ -373,7 +373,7 @@ export const paymentHandlers = [
     if (text.length === 0 || text.length > 2000) return validation('text', 'Сообщение — от 1 до 2000 символов.');
     const createdAt = tick();
     clock = Date.parse(createdAt);
-    const message: S['MessageResponse'] = { id: newId(), orderId: entry.body.id, side: side ?? 'staff', text, createdAt };
+    const message: S['MessageResponse'] = { id: newId(), orderId: entry.body.id, side: side ?? 'staff', text, createdAt, attachments: [] };
     messages.push({ body: message, authorUserId: who.user.me.id, clientId });
     readMarks.set(`${entry.body.id}:${who.user.me.id}`, createdAt);
     return HttpResponse.json(message, { status: 201 });
@@ -560,7 +560,7 @@ export function mockPayout(sums = 600_000): S['PayoutResponse'] {
 export function mockMessage(orderId: string, side: 'company' | 'blogger', text: string): S['MessageResponse'] {
   const createdAt = tick();
   clock = Date.parse(createdAt);
-  const message: S['MessageResponse'] = { id: newId(), orderId, side, text, createdAt };
+  const message: S['MessageResponse'] = { id: newId(), orderId, side, text, createdAt, attachments: [] };
   messages.push({ body: message, authorUserId: side === 'company' ? MOCK_COMPANY_ID : MOCK_BLOGGER_ID, clientId: message.id });
   return message;
 }

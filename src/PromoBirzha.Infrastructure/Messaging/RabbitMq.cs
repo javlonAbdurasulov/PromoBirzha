@@ -75,12 +75,14 @@ public static class Topology
     public const string EmailQueue = "email";
     public const string InAppQueue = "notifications.inapp";
     public const string TelegramQueue = "notifications.telegram";
+    public const string FileScanQueue = "files.scan";
 
     public static readonly IReadOnlyList<(string Queue, string RoutingKey)> Queues =
     [
         (EmailQueue, MessageTypes.Email),
         (InAppQueue, MessageTypes.Notification),
         (TelegramQueue, MessageTypes.Notification),
+        (FileScanQueue, MessageTypes.FileUploaded),
     ];
 
     /// <summary>Объявление идемпотентно: публикатор и обработчики вызывают его при каждом подключении.</summary>
