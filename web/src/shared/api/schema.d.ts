@@ -1252,6 +1252,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{fileId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Короткая ссылка на содержимое файла (действует 5 минут) — для закрытых файлов в браузере. */
+        get: operations["GetFileLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moderation/stats-reviews": {
         parameters: {
             query?: never;
@@ -1497,6 +1514,11 @@ export interface components {
             value: string;
             /** Format: int32 */
             count: number | string;
+        };
+        FileLinkResponse: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         /** @enum {unknown} */
         FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment";
@@ -5270,6 +5292,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFileLink: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLinkResponse"];
+                };
             };
             /** @description Not Found */
             404: {

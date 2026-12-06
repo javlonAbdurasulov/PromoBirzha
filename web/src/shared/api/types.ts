@@ -60,3 +60,15 @@ export type TelegramStatus = Schemas['TelegramStatusResponse'];
 export type TelegramLink = Schemas['TelegramLinkResponse'];
 export type AuditEntry = Schemas['AuditEntryResponse'];
 export type AuditPage = Schemas['AuditPageResponse'];
+
+export type FilePurpose = Schemas['FilePurposeCode'];
+export type FileState = Schemas['FileState'];
+export type StoredFileInfo = Schemas['FileResponse'];
+export type StartUpload = Schemas['StartUploadResponse'];
+export type FileLink = Schemas['FileLinkResponse'];
+export type Attachment = Schemas['AttachmentResponse'];
+export type StatsReview = Schemas['StatsReviewResponse'];
+export type StatsReviewState = Schemas['StatsReviewState'];
+export type PendingStatsReview = Schemas['PendingStatsReviewResponse'];
+export type SubmitStatsReview = Schemas['SubmitStatsReviewRequest'];
+export type ApproveStatsReview = Schemas['ApproveStatsReviewRequest'];

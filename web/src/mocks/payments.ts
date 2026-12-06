@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
+import { attachFiles, attachmentOf } from './files';
 import { findChannelOwner } from './profiles';
 import { addReview, hasReview, recordDeal, resetTrustMocks } from './trust';
 
@@ -370,10 +371,18 @@ export const paymentHandlers = [
     const repeat = messages.find((m) => m.authorUserId === who.user.me.id && m.clientId === clientId);
     if (repeat) return HttpResponse.json(repeat.body, { status: 201 });
     const text = str(body['text']).trim();
-    if (text.length === 0 || text.length > 2000) return validation('text', 'Сообщение — от 1 до 2000 символов.');
+    const fileIds = [...new Set((body['fileIds'] as string[] | null | undefined) ?? [])];
+    if (fileIds.length > 5) return validation('fileIds', 'Не больше 5 файлов в одном сообщении.');
+    if (text.length > 2000 || (text.length === 0 && fileIds.length === 0)) {
+      return validation('text', 'Сообщение — от 1 до 2000 символов.');
+    }
+    const id = newId();
+    const failed = attachFiles(who.user.me.id, fileIds, 'chatAttachment', `message:${id}`);
+    if (failed) return failed;
     const createdAt = tick();
     clock = Date.parse(createdAt);
-    const message: S['MessageResponse'] = { id: newId(), orderId: entry.body.id, side: side ?? 'staff', text, createdAt, attachments: [] };
+    const attachments = fileIds.map((fileId) => attachmentOf(fileId)).filter((file) => file !== null);
+    const message: S['MessageResponse'] = { id, orderId: entry.body.id, side: side ?? 'staff', text, createdAt, attachments };
     messages.push({ body: message, authorUserId: who.user.me.id, clientId });
     readMarks.set(`${entry.body.id}:${who.user.me.id}`, createdAt);
     return HttpResponse.json(message, { status: 201 });

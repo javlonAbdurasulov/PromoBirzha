@@ -58,8 +58,16 @@ export const ordersApi = {
       (await api.GET('/api/orders/{orderId}/messages', { params: { path: { orderId }, query: before ? { before } : {} } })).data,
     ),
 
-  send: async (orderId: string, clientId: string, text: string): Promise<OrderMessage> =>
-    required((await api.POST('/api/orders/{orderId}/messages', { ...path(orderId), body: { clientId, text } })).data),
+  /** Текст можно не писать, если есть вложения (id проверенных файлов, до 5). */
+  send: async (orderId: string, clientId: string, text: string, fileIds: string[] = []): Promise<OrderMessage> =>
+    required(
+      (
+        await api.POST('/api/orders/{orderId}/messages', {
+          ...path(orderId),
+          body: { clientId, text: text || null, ...(fileIds.length > 0 && { fileIds }) },
+        })
+      ).data,
+    ),
 
   markRead: async (orderId: string): Promise<void> => {
     await api.POST('/api/orders/{orderId}/messages/read', path(orderId));

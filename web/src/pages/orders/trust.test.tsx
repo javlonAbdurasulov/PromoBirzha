@@ -92,7 +92,7 @@ describe('переписка заказа', () => {
     renderApp(`/orders/${order.id}`);
 
     await user.click(await screen.findByRole('button', { name: 'Отправить' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Напишите сообщение.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Напишите сообщение или приложите файл.');
   });
 });
 

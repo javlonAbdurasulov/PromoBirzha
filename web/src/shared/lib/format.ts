@@ -36,3 +36,13 @@ export function pluralWord(count: number, forms: PluralForms): string {
 export function plural(count: number, forms: PluralForms): string {
   return `${count} ${pluralWord(count, forms)}`;
 }
+
+/** Инициалы для пустой аватарки: «Дилноза Каримова» → «ДК». */
+export function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+}

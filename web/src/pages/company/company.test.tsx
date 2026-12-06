@@ -27,4 +27,20 @@ describe('кабинет компании', () => {
     expect(sent).toMatchObject({ name: 'Kofe Lab', typicalBudget: { amount: '300000000', currency: 'UZS' }, website: null, version: null });
     server.events.removeAllListeners();
   });
+
+  it('логотип: загружается после создания профиля', async () => {
+    const user = userEvent.setup();
+    mockSignedIn('company@example.com');
+    await startSession();
+    renderApp('/company');
+
+    await user.type(await screen.findByLabelText('Название'), 'Kofe Lab');
+    await user.type(screen.getByLabelText('Сфера'), 'Кофейни');
+    await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
+    expect(await screen.findByRole('heading', { name: 'Логотип' })).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('Логотип компании: выбрать файл'), new File([new Uint8Array(512)], 'logo.webp', { type: 'image/webp' }));
+    expect(await screen.findByText('Логотип обновлён.', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Логотип компании: текущая' })).toHaveAttribute('src', expect.stringMatching(/\/content$/));
+  });
 });

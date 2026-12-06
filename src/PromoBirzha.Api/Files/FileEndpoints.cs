@@ -74,6 +74,25 @@ public static class FileEndpoints
             .Produces(StatusCodes.Status302Found)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // То же, что /content, но ссылкой в JSON: <img> и <video> не передают токен входа,
+        // поэтому для закрытых файлов фронт берёт ссылку здесь и показывает файл прямо из хранилища.
+        files.MapGet("/{fileId:guid}/link", async (Guid fileId, bool? download, HttpContext http, IFileService service, CancellationToken ct) =>
+            {
+                var result = await service.DownloadAsync(http.User.GetUserId(), IsStaff(http.User), fileId, download == true, ct);
+                if (result.IsFailure)
+                {
+                    return ProblemResult.From(result.Error);
+                }
+
+                http.Response.Headers.CacheControl = "private, no-store";
+                return Results.Ok(new FileLinkResponse(result.Value.Location.ToString(), result.Value.ExpiresAt.UtcDateTime));
+            })
+            .RequireAuthorization()
+            .WithName("GetFileLink")
+            .WithSummary("Короткая ссылка на содержимое файла (действует 5 минут) — для закрытых файлов в браузере.")
+            .Produces<FileLinkResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         app.MapPut("/api/blogger/profile/avatar", async (SetMediaRequest request, HttpContext http, IProfileMediaService service, CancellationToken ct) =>
                 (await service.SetAvatarAsync(http.User.GetUserId(), request, ct)).ToOk())
             .RequireAuthorization(AuthorizationPolicies.Blogger)

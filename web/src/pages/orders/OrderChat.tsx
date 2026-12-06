@@ -1,7 +1,11 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw } from 'lucide-react';
+import { FileText, Paperclip, RotateCcw } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { describeError } from '@/features/auth/serverErrors';
+import { Attachments } from '@/features/files/Attachments';
+import { acceptFor, MAX_MESSAGE_FILES } from '@/features/files/filePolicy';
+import { UploadList } from '@/features/files/UploadList';
+import { useUploads } from '@/features/files/useUploads';
 import { chatClosedReason, type ChatViewer } from '@/features/orders/chatRules';
 import { appendMessage, refreshOrder } from '@/features/orders/orderLive';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
@@ -17,6 +21,9 @@ const POLL_MS = 15_000;
 interface Pending {
   clientId: string;
   text: string;
+  fileIds: string[];
+  /** Имена вложений — показать в ленте, пока сообщение отправляется. */
+  fileNames: string[];
   failed: string | null;
 }
 
@@ -41,6 +48,10 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const closed = chatClosedReason(order, viewer);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Модератор файлы не прикладывает: загружать могут только стороны заказа.
+  const canAttach = viewer !== 'staff';
+  const uploads = useUploads('chatAttachment', { max: MAX_MESSAGE_FILES, onInvalid: setError });
 
   useEffect(() => watchOrder(order.id), [order.id]);
 
@@ -75,7 +86,7 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
 
   const deliver = async (item: Pending) => {
     try {
-      const message = await ordersApi.send(order.id, item.clientId, item.text);
+      const message = await ordersApi.send(order.id, item.clientId, item.text, item.fileIds);
       appendMessage(queryClient, message);
       setPending((list) => list.filter((p) => p.clientId !== item.clientId));
       void refreshOrder(queryClient, order.id);
@@ -87,8 +98,17 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const clean = text.trim();
-    if (clean.length === 0) {
-      setError('Напишите сообщение.');
+    if (uploads.busy) {
+      setError('Дождитесь, пока файлы загрузятся и пройдут проверку.');
+      return;
+    }
+    if (uploads.blocked) {
+      setError('Уберите файлы, которые не загрузились, или загрузите их заново.');
+      return;
+    }
+    const ready = uploads.items.filter((upload) => upload.stage === 'ready' && upload.fileId);
+    if (clean.length === 0 && ready.length === 0) {
+      setError('Напишите сообщение или приложите файл.');
       return;
     }
     if (clean.length > MAX_LENGTH) {
@@ -96,9 +116,16 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
       return;
     }
     setError(null);
-    const item: Pending = { clientId: crypto.randomUUID(), text: clean, failed: null };
+    const item: Pending = {
+      clientId: crypto.randomUUID(),
+      text: clean,
+      fileIds: ready.map((upload) => upload.fileId as string),
+      fileNames: ready.map((upload) => upload.name),
+      failed: null,
+    };
     setPending((list) => [...list, item]);
     setText('');
+    uploads.clear();
     stickToBottom.current = true;
     void deliver(item);
   };
@@ -164,7 +191,16 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
               {pending.map((item) => (
                 <li key={item.clientId} className="chat__msg chat__msg--mine chat__msg--pending">
                   <span className="chat__author">Вы</span>
-                  <p className="chat__text">{item.text}</p>
+                  {item.text && <p className="chat__text">{item.text}</p>}
+                  {item.fileNames.length > 0 && (
+                    <ul className="chat__pending-files" aria-label="Вложения">
+                      {item.fileNames.map((name, index) => (
+                        <li key={`${index}-${name}`}>
+                          <FileText size={14} strokeWidth={1.75} aria-hidden="true" /> {name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {item.failed ? (
                     <span className="chat__failed">
                       Не отправлено: {item.failed}{' '}
@@ -185,7 +221,36 @@ export function OrderChat({ order, viewer }: { order: Order; viewer: ChatViewer 
       {closed ? (
         <p className="chat__closed">{closed}</p>
       ) : (
-        <form className="chat__form" onSubmit={submit} noValidate>
+        <form className={`chat__form${canAttach ? ' chat__form--attach' : ''}`} onSubmit={submit} noValidate>
+          {canAttach && <UploadList uploads={uploads} label="Вложения к сообщению" />}
+          {canAttach && (
+            <>
+              <button
+                type="button"
+                className="icon-button chat__attach"
+                onClick={() => fileInput.current?.click()}
+                aria-label="Приложить файл"
+                title={`Фото или PDF, до ${MAX_MESSAGE_FILES} файлов`}
+              >
+                <Paperclip size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                className="visually-hidden"
+                tabIndex={-1}
+                aria-label="Файлы к сообщению"
+                accept={acceptFor('chatAttachment')}
+                multiple
+                onChange={(event) => {
+                  const files = event.currentTarget.files ? [...event.currentTarget.files] : [];
+                  event.currentTarget.value = '';
+                  setError(null);
+                  uploads.add(files);
+                }}
+              />
+            </>
+          )}
           <label className="visually-hidden" htmlFor={`${titleId}-text`}>
             Сообщение
           </label>
@@ -229,7 +294,8 @@ function Message({ message, order, viewer }: { message: OrderMessage; order: Ord
   return (
     <li className={`chat__msg${mine ? ' chat__msg--mine' : ''}${message.side === 'staff' ? ' chat__msg--staff' : ''}`}>
       <span className="chat__author">{authorName(message.side, order, viewer)}</span>
-      <p className="chat__text">{message.text}</p>
+      {message.text && <p className="chat__text">{message.text}</p>}
+      <Attachments files={message.attachments} className="chat__files" />
       <time className="chat__time" dateTime={message.createdAt}>
         {when(message.createdAt)}
       </time>

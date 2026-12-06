@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { authHandlers } from './auth';
 import { catalogHandlers } from './catalog';
+import { fileHandlers } from './files';
 import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
 import { profileHandlers } from './profiles';
@@ -13,6 +14,7 @@ export const handlers = [
   http.get('/health/ready', () => HttpResponse.text('Healthy')),
   ...authHandlers,
   ...profileHandlers,
+  ...fileHandlers,
   ...catalogHandlers,
   ...paymentHandlers,
   ...notificationHandlers,

@@ -7,6 +7,7 @@ import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
 import { ErrorState, Skeleton } from '@/shared/ui';
 import { CalendarSection } from './CalendarSection';
 import { ChannelsSection } from './ChannelsSection';
+import { MediaSection } from './MediaSection';
 import { ProfileForm } from './ProfileForm';
 import './cabinet.css';
 
@@ -64,6 +65,7 @@ export function BloggerCabinetPage() {
       </div>
 
       <ProfileForm profile={data} />
+      {data && <MediaSection profile={data} />}
       {data && <ChannelsSection profile={data} market={market.data} />}
       {data && <CalendarSection profile={data} />}
       <TwoFactorNudge />

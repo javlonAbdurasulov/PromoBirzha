@@ -1,7 +1,7 @@
 import { ShieldCheck, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatDayMonthShort } from '@/shared/lib/date';
-import { formatCompact, formatRating, plural, pluralWord } from '@/shared/lib/format';
+import { formatCompact, formatRating, initials, plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
 import type { BloggerSummary } from './types';
 import { VerificationBadge } from './VerificationBadge';
@@ -15,14 +15,6 @@ const DAYS = { one: 'день', few: 'дня', many: 'дней' };
 
 /** Период, о котором договорились на весь список. Другой период пишем у цифры, чтобы не сравнивать разное. */
 export const CATALOG_STATS_PERIOD = 30;
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-}
 
 export interface BloggerRowProps {
   blogger: BloggerSummary;
@@ -45,7 +37,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
     <article className="blogger-row" aria-labelledby={headingId}>
       <div className="blogger-row__who">
         <span className={`blogger-row__avatar blogger-row__avatar--${blogger.verification}`} aria-hidden="true">
-          {initials(blogger.name)}
+          {blogger.avatarUrl ? <img src={blogger.avatarUrl} alt="" loading="lazy" /> : initials(blogger.name)}
         </span>
         <div className="blogger-row__identity">
           <Heading id={headingId} className="blogger-row__name">
