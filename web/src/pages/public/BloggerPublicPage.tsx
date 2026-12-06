@@ -66,7 +66,13 @@ export function BloggerPublicPage() {
 
   return (
     <article className="page public">
-      <header className="public__head">
+      {data.coverUrl && (
+        <div className="public__cover">
+          <img src={data.coverUrl} alt="" />
+        </div>
+      )}
+      <header className={`public__head${data.avatarUrl ? ' public__head--avatar' : ''}`}>
+        {data.avatarUrl && <img className="public__avatar" src={data.avatarUrl} alt={`Фото: ${data.displayName}`} />}
         <h1 className="page__title">{data.displayName}</h1>
         <p className="public__niche">
           {data.niche}

@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
+import { MediaUploader } from '@/features/files/MediaUploader';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
 import { ApiError } from '@/shared/api/problem';
 import type { CompanyProfile } from '@/shared/api/types';
+import { initials } from '@/shared/lib/format';
 import { Button, Card, ErrorState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 import '../blogger/cabinet.css';
 
@@ -56,6 +58,7 @@ export function CompanyCabinetPage() {
         />
       )}
       {profile.isSuccess && <CompanyForm profile={profile.data} />}
+      {profile.isSuccess && profile.data && <LogoSection profile={profile.data} />}
       <TwoFactorNudge />
     </div>
   );
@@ -139,6 +142,32 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
           </Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+/** Логотип компании. Пока хранится в профиле; в заказе у блогера появится вместе с карточкой компании (BACKLOG). */
+function LogoSection({ profile }: { profile: CompanyProfile }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const save = async (fileId: string | null) => {
+    queryClient.setQueryData(profileKeys.company, await profileApi.setLogo(fileId));
+    toast.show(fileId ? 'Логотип обновлён.' : 'Логотип убран.', 'success');
+  };
+
+  return (
+    <Card className="cabinet__section" aria-labelledby="logo-title">
+      <h2 id="logo-title">Логотип</h2>
+      <MediaUploader
+        purpose="companyLogo"
+        shape="square"
+        title="Логотип компании"
+        hint="Квадратная картинка на светлом фоне, без мелкого текста."
+        currentUrl={profile.logoUrl ?? null}
+        placeholder={<span className="avatar-placeholder">{initials(profile.name)}</span>}
+        save={save}
+      />
     </Card>
   );
 }

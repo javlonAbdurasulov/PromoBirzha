@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
+import { attachFiles, attachmentOf, contentUrl, resetFileMocks, seedReadyFile } from './files';
 import { latestFor, reviewsPage, trustFor } from './trust';
 
 /**
@@ -105,15 +106,56 @@ function demoProfile(): OwnProfile {
   };
 }
 
+/** Заявки на проверку охватов: id → заявка и где лежит площадка. */
+interface ReviewEntry {
+  review: S['StatsReviewResponse'];
+  profileId: string;
+}
+
+/** Демо-заявка в очереди модератора: Дилноза прислала скриншоты Telegram с новыми цифрами. */
+function demoReview(profile: OwnProfile): ReviewEntry {
+  const channel = profile.channels[0] as OwnChannel;
+  const files = [
+    seedReadyFile('0190f7a4-0000-7000-8000-000000000001', 'statsProof', 'статистика-30-дней.png', 'image/png'),
+    seedReadyFile('0190f7a4-0000-7000-8000-000000000001', 'statsProof', 'охваты-постов.jpg', 'image/jpeg'),
+  ];
+  return {
+    profileId: profile.id,
+    review: {
+      id: '0190f7a4-7777-7000-8000-000000000001',
+      channelId: channel.id,
+      status: 'pending',
+      subscribers: 49100,
+      averageViews: 13100,
+      statsPeriodDays: 30,
+      statsPostsCount: 24,
+      note: 'На втором скриншоте — охваты каждого поста за месяц.',
+      files: files.map((id) => attachmentOf(id)).filter((file) => file !== null),
+      createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      reviewedAt: null,
+      rejectReason: null,
+    },
+  };
+}
+
 let own = new Map<string, OwnProfile>();
 let companies = new Map<string, Company>();
 let demo = demoProfile();
+let reviews = new Map<string, ReviewEntry>();
+
+function seedReviews() {
+  const entry = demoReview(demo);
+  reviews = new Map([[entry.review.id, entry]]);
+}
+seedReviews();
 
 export function resetProfileMocks(): void {
   counter = 0;
   own = new Map();
   companies = new Map();
+  resetFileMocks();
   demo = demoProfile();
+  seedReviews();
 }
 
 /** Для тестов: у блогера уже есть профиль (по умолчанию — пустой, без площадок). */
@@ -215,7 +257,50 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   })),
   trust: trustFor(profile.id),
   latestReviews: latestFor(profile.id),
+  avatarUrl: profile.avatarUrl ?? null,
+  coverUrl: profile.coverUrl ?? null,
 });
+
+/** Фото профиля или обложка: проверенный файл нужного назначения или null — убрать. */
+async function setMedia(request: Request, kind: 'avatar' | 'cover') {
+  const who = withRole(request, 'blogger');
+  if ('error' in who) return who.error;
+  const profile = own.get(who.userId);
+  if (!profile) return notFound();
+  const fileId = (await json(request))['fileId'] as string | null;
+  if (fileId) {
+    const failed = attachFiles(who.userId, [fileId], kind, `${kind}:${profile.id}`);
+    if (failed) return failed;
+  }
+  const url = fileId ? contentUrl(fileId) : null;
+  const saved = bump({ ...profile, ...(kind === 'avatar' ? { avatarUrl: url } : { coverUrl: url }) });
+  own.set(who.userId, saved);
+  return HttpResponse.json(saved);
+}
+
+const numberOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
+
+function pendingReviews(): S['PendingStatsReviewResponse'][] {
+  const result: S['PendingStatsReviewResponse'][] = [];
+  for (const entry of reviews.values()) {
+    if (entry.review.status !== 'pending') continue;
+    const profile = allProfiles().find((p) => p.id === entry.profileId);
+    const channel = profile?.channels.find((c) => c.id === entry.review.channelId);
+    if (!profile || !channel) continue;
+    result.push({
+      id: entry.review.id,
+      channelId: channel.id,
+      profileId: profile.id,
+      displayName: profile.displayName,
+      platform: channel.platform,
+      handle: channel.handle,
+      url: channel.url,
+      current: channel.stats,
+      review: entry.review,
+    });
+  }
+  return result;
+}
 
 export const allProfiles = () => [demo, ...own.values()];
 
@@ -330,6 +415,48 @@ export const profileHandlers = [
     return HttpResponse.json(channel);
   }),
 
+  http.put('/api/blogger/profile/avatar', ({ request }) => setMedia(request, 'avatar')),
+  http.put('/api/blogger/profile/cover', ({ request }) => setMedia(request, 'cover')),
+
+  http.post('/api/blogger/channels/:channelId/stats-reviews', async ({ request, params }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    const channel = findChannel(who.userId, str(params['channelId']));
+    if (!profile || !channel) return notFound();
+    const body = await json(request);
+    const fileIds = (body['fileIds'] as string[] | undefined) ?? [];
+    if (fileIds.length === 0 || fileIds.length > 10) {
+      return problem(400, 'stats_review.files_required', 'Приложите от 1 до 10 скриншотов или записей экрана статистики.');
+    }
+    if (channel.ownership.status !== 'verified') {
+      return problem(409, 'stats_review.ownership_required', 'Сначала подтвердите, что аккаунт ваш, — потом модератор проверит статистику.');
+    }
+    if ([...reviews.values()].some((e) => e.review.channelId === channel.id && e.review.status === 'pending')) {
+      return problem(409, 'stats_review.already_pending', 'Статистика этой площадки уже на проверке. Дождитесь решения модератора.');
+    }
+    const id = newId();
+    const failed = attachFiles(who.userId, fileIds, 'statsProof', `review:${id}`);
+    if (failed) return failed;
+    const review: S['StatsReviewResponse'] = {
+      id,
+      channelId: channel.id,
+      status: 'pending',
+      subscribers: Number(body['subscribers']),
+      averageViews: numberOrNull(body['averageViews']),
+      statsPeriodDays: numberOrNull(body['statsPeriodDays']),
+      statsPostsCount: numberOrNull(body['statsPostsCount']),
+      note: (body['note'] as string | null) ?? null,
+      files: fileIds.map((fileId) => attachmentOf(fileId)).filter((file) => file !== null),
+      createdAt: new Date().toISOString(),
+      reviewedAt: null,
+      rejectReason: null,
+    };
+    reviews.set(id, { review, profileId: profile.id });
+    replaceChannel(who.userId, { ...channel, latestStatsReview: review });
+    return HttpResponse.json(review, { status: 201 });
+  }),
+
   http.put('/api/blogger/availability', async ({ request }) => {
     const who = withRole(request, 'blogger');
     if ('error' in who) return who.error;
@@ -368,6 +495,63 @@ export const profileHandlers = [
     companies.set(who.userId, saved);
     return HttpResponse.json(saved);
   }),
+
+  http.put('/api/company/profile/logo', async ({ request }) => {
+    const who = withRole(request, 'company');
+    if ('error' in who) return who.error;
+    const company = companies.get(who.userId);
+    if (!company) return notFound();
+    const fileId = (await json(request))['fileId'] as string | null;
+    if (fileId) {
+      const failed = attachFiles(who.userId, [fileId], 'companyLogo', `logo:${company.id}`);
+      if (failed) return failed;
+    }
+    const saved: Company = { ...company, logoUrl: fileId ? contentUrl(fileId) : null, version: Number(company.version) + 1 };
+    companies.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.get('/api/moderation/stats-reviews', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    return HttpResponse.json(pendingReviews());
+  }),
+
+  ...(['approve', 'reject'] as const).map((action) =>
+    http.post(`/api/moderation/stats-reviews/:reviewId/${action}`, async ({ request, params }) => {
+      const who = caller(request);
+      if (!who) return unauthorized();
+      const entry = reviews.get(str(params['reviewId']));
+      if (!entry || entry.review.status !== 'pending') {
+        return problem(409, 'stats_review.not_pending', 'Заявка не найдена или уже рассмотрена.');
+      }
+      const body = await json(request);
+      const reason = action === 'reject' ? str(body['reason']).trim() : null;
+      if (action === 'reject' && !reason) return problem(400, 'validation.failed', 'Напишите блогеру причину.');
+      entry.review = {
+        ...entry.review,
+        status: action === 'approve' ? 'approved' : 'rejected',
+        reviewedAt: new Date().toISOString(),
+        rejectReason: reason,
+      };
+      for (const profile of allProfiles()) {
+        const channel = profile.channels.find((c) => c.id === entry.review.channelId);
+        if (!channel) continue;
+        channel.latestStatsReview = entry.review;
+        if (action === 'approve') {
+          channel.stats = {
+            subscribers: Number(body['subscribers']),
+            averageViews: numberOrNull(body['averageViews']),
+            statsPeriodDays: numberOrNull(body['statsPeriodDays']),
+            statsPostsCount: numberOrNull(body['statsPostsCount']),
+            statsUpdatedAt: new Date().toISOString(),
+            statsLevel: 'screenshots',
+          };
+        }
+      }
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
 
   http.get('/api/moderation/ownership', ({ request }) => {
     const who = caller(request);

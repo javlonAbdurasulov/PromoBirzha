@@ -108,14 +108,16 @@ internal sealed class FileService(
         }
 
         var isPublic = FilePolicy.IsPublic(file.Purpose) && file.AttachedAt is not null;
+        var lifetime = TimeSpan.FromMinutes(Options.DownloadUrlMinutes);
+        var expiresAt = time.GetUtcNow() + lifetime;
         var url = await storage.DownloadUrlAsync(
             file.StorageKey,
             file.ContentType,
             file.FileName,
             asAttachment || file.ContentType == FileTypes.Pdf,
-            TimeSpan.FromMinutes(Options.DownloadUrlMinutes),
+            lifetime,
             cancellationToken);
-        return Result.Success(new FileDownload(url, isPublic));
+        return Result.Success(new FileDownload(url, isPublic, expiresAt));
     }
 
     internal static FileResponse ToResponse(StoredFile file) => new(

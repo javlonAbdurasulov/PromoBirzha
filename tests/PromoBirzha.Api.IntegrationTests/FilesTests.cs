@@ -175,6 +175,14 @@ public sealed class FilesTests(MessagingFixture messaging)
         Assert.Equal(HttpStatusCode.NotFound, (await ContentAsync(api, fileId, stranger.Blogger.Token)).Redirect.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ContentAsync(api, fileId, null)).Redirect.StatusCode);
 
+        // Ссылкой в JSON — для <img>/<video> на фронте: стороне заказа даём, чужому — 404, без входа — 401.
+        var link = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/files/{fileId}/link", company.Token));
+        Assert.StartsWith("%PDF-", Encoding.UTF8.GetString(await Storage.GetByteArrayAsync(new Uri(link.GetProperty("url").GetString()!))), StringComparison.Ordinal);
+        Assert.True(link.GetProperty("expiresAt").GetDateTime() > DateTime.UtcNow);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Get, $"/api/files/{fileId}/link", stranger.Blogger.Token)).StatusCode);
+        using var anonymous = api.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/files/{fileId}/link")).StatusCode);
+
         // Тот же файл во второе сообщение не прикрепить.
         var again = await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/messages", company.Token, new { clientId = Guid.NewGuid(), text = "ещё раз", fileIds = new[] { fileId } });
         Assert.Equal("file.already_used", (await AuthClient.ReadProblemAsync(again)).Code);

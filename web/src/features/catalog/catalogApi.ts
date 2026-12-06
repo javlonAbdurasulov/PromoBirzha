@@ -47,5 +47,6 @@ export function toSummary(item: CatalogItem): BloggerSummary {
     price: item.price.price,
     priceTerms: terms || null,
     nearestFreeDate: item.nextFreeDate,
+    avatarUrl: item.avatarUrl ?? null,
   };
 }

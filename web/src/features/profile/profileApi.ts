@@ -7,10 +7,14 @@ import type {
   Market,
   OwnBloggerProfile,
   OwnChannel,
+  ApproveStatsReview,
   PendingOwnership,
+  PendingStatsReview,
   PriceItem,
   PublicBloggerProfile,
   SaveChannel,
+  StatsReview,
+  SubmitStatsReview,
 } from '@/shared/api/types';
 
 type Schemas = components['schemas'];
@@ -33,7 +37,10 @@ export const profileKeys = {
   company: ['company', 'profile'] as const,
   publicBlogger: (id: string) => ['bloggers', id] as const,
   moderation: ['moderation', 'ownership'] as const,
+  statsModeration: ['moderation', 'stats-reviews'] as const,
 };
+
+const review = (reviewId: string) => ({ params: { path: { reviewId } } });
 
 export const profileApi = {
   market: async (): Promise<Market> => required((await api.GET('/api/market')).data),
@@ -62,6 +69,16 @@ export const profileApi = {
   replaceAvailability: async (body: Schemas['ReplaceAvailabilityRequest']): Promise<OwnBloggerProfile> =>
     required((await api.PUT('/api/blogger/availability', { body })).data),
 
+  /** Фото профиля и обложка: id проверенного файла или null — убрать. */
+  setAvatar: async (fileId: string | null): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/profile/avatar', { body: { fileId } })).data),
+
+  setCover: async (fileId: string | null): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/profile/cover', { body: { fileId } })).data),
+
+  submitStatsReview: async (channelId: string, body: SubmitStatsReview): Promise<StatsReview> =>
+    required((await api.POST('/api/blogger/channels/{channelId}/stats-reviews', { ...path(channelId), body })).data),
+
   publicBlogger: async (profileId: string): Promise<PublicBloggerProfile> =>
     required((await api.GET('/api/bloggers/{profileId}', { params: { path: { profileId } } })).data),
 
@@ -69,6 +86,9 @@ export const profileApi = {
 
   saveCompany: async (body: Schemas['SaveCompanyProfileRequest']): Promise<CompanyProfile> =>
     required((await api.PUT('/api/company/profile', { body })).data),
+
+  setLogo: async (fileId: string | null): Promise<CompanyProfile> =>
+    required((await api.PUT('/api/company/profile/logo', { body: { fileId } })).data),
 
   pendingOwnership: async (): Promise<PendingOwnership[]> => required((await api.GET('/api/moderation/ownership')).data),
 
@@ -78,5 +98,15 @@ export const profileApi = {
 
   rejectOwnership: async (channelId: string, reason: string): Promise<void> => {
     await api.POST('/api/moderation/ownership/{channelId}/reject', { ...path(channelId), body: { reason } });
+  },
+
+  pendingStatsReviews: async (): Promise<PendingStatsReview[]> => required((await api.GET('/api/moderation/stats-reviews')).data),
+
+  approveStatsReview: async (reviewId: string, body: ApproveStatsReview): Promise<void> => {
+    await api.POST('/api/moderation/stats-reviews/{reviewId}/approve', { ...review(reviewId), body });
+  },
+
+  rejectStatsReview: async (reviewId: string, reason: string): Promise<void> => {
+    await api.POST('/api/moderation/stats-reviews/{reviewId}/reject', { ...review(reviewId), body: { reason } });
   },
 };

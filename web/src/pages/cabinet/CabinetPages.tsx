@@ -5,6 +5,7 @@ import { authApi } from '@/features/auth/authApi';
 import { AuditJournal } from '@/pages/admin/AuditJournal';
 import { ModerationQueue } from '@/pages/admin/ModerationQueue';
 import { PayoutsQueue } from '@/pages/admin/PayoutsQueue';
+import { StatsReviewQueue } from '@/pages/admin/StatsReviewQueue';
 import { DisputesQueue } from '@/pages/admin/DisputesQueue';
 import { ApiError } from '@/shared/api/problem';
 import { useSession } from '@/shared/auth';
@@ -21,6 +22,7 @@ export function AdminHomePage() {
       <h1 className="page__title">Модерация</h1>
       {access.isPending && <Skeleton height={120} />}
       {access.isSuccess && <ModerationQueue />}
+      {access.isSuccess && <StatsReviewQueue />}
       {access.isSuccess && <DisputesQueue />}
       {access.isSuccess && <PayoutsQueue />}
       {access.isSuccess && isAdmin && <AuditJournal />}

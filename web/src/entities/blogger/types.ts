@@ -31,4 +31,6 @@ export interface BloggerSummary {
   priceTerms: string | null;
   /** Ближайшая свободная дата (DateOnly). null — свободных дат нет. */
   nearestFreeDate: string | null;
+  /** Фото профиля. Нет — показываем инициалы. */
+  avatarUrl?: string | null;
 }

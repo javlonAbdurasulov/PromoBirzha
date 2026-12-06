@@ -62,7 +62,13 @@ public sealed record AttachmentResponse(Guid Id, string FileName, string Content
 public sealed record SetMediaRequest(Guid? FileId);
 
 /// <summary>Куда перенаправить за содержимым: короткая подписанная ссылка на хранилище.</summary>
-public sealed record FileDownload(Uri Location, bool IsPublic);
+public sealed record FileDownload(Uri Location, bool IsPublic, DateTimeOffset ExpiresAt);
+
+/// <summary>
+/// Короткая ссылка на содержимое закрытого файла (скриншоты статистики, вложения). Нужна браузеру:
+/// картинка и видео не умеют передавать токен входа, поэтому фронт сначала получает ссылку, потом показывает файл.
+/// </summary>
+public sealed record FileLinkResponse(string Url, DateTime ExpiresAt);
 
 public interface IFileService
 {
