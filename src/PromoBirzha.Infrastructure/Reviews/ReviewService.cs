@@ -3,15 +3,17 @@ using Npgsql;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Reviews;
+using PromoBirzha.Domain.Notifications;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Reviews;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
 
 namespace PromoBirzha.Infrastructure.Reviews;
 
-internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, TimeProvider time) : IReviewService
+internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, Notifier notifier, TimeProvider time) : IReviewService
 {
     public const int PageSize = 10;
 
@@ -39,6 +41,20 @@ internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, Ti
         }
 
         db.Reviews.Add(review.Value);
+
+        // Отзыв видит вторая сторона сделки: о блогере — в его профиле, о компании — в карточке заказа.
+        var written = review.Value;
+        var recipient = side == OrderSide.Company ? order.BloggerUserId : order.CompanyUserId;
+        var quote = string.IsNullOrWhiteSpace(written.Text) ? string.Empty : $"\n«{written.Text}»";
+        await notifier.StageAsync(
+            recipient,
+            NotificationCategory.Profile,
+            "Новый отзыв",
+            $"{written.AuthorName} оценил(а) сделку: {written.Rating} из 5.",
+            $"orders/{order.Id}",
+            $"Здравствуйте!\n\n{written.AuthorName} оставил(а) отзыв о сделке {order.Platform} @{order.Handle}: {written.Rating} из 5.{quote}",
+            order.Id,
+            cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);

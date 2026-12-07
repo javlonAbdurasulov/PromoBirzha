@@ -146,4 +146,24 @@ public sealed class ProfileDomainTests
         Assert.True(channel.RejectOwnership(Guid.NewGuid(), "Кода нет в описании", Now).IsSuccess);
         Assert.Equal(OwnershipStatus.Rejected, channel.OwnershipStatus);
     }
+
+    [Fact]
+    public void Anonymized_profile_has_no_name_prices_or_free_days_but_keeps_channels()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        profile.UpdateDetails("Дилноза", "Еда", "Ташкент", "О себе", "Asia/Tashkent", Now);
+        var channel = profile.AddChannel(Platform.TikTok, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
+        var price = Money.Create(100_000_00, Currency.UZS);
+        Assert.True(profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Video, price, null, null, null)], Currency.UZS, _ => true, Now).IsSuccess);
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        Assert.True(profile.ReplaceAvailability([new DateRange(today.AddDays(1), today.AddDays(5))], today, Now).IsSuccess);
+
+        profile.Anonymize(Now);
+
+        Assert.Equal(BloggerProfile.DeletedName, profile.DisplayName);
+        Assert.Null(profile.City);
+        Assert.Null(profile.About);
+        Assert.Empty(profile.Availability);
+        Assert.Empty(Assert.Single(profile.Channels).Prices);
+    }
 }

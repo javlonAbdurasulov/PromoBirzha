@@ -76,6 +76,22 @@ public sealed class CompanyProfile : Entity
 
     public static CompanyProfile Create(Guid userId, DateTimeOffset now) => new(userId, now);
 
+    /// <summary>Аккаунт удалён: всё о компании стирается, в прошлых сделках остаётся название на момент заказа.</summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        Name = BloggerProfile.DeletedName;
+        Industry = string.Empty;
+        Website = null;
+        City = null;
+        About = null;
+        TypicalBudgetMinor = null;
+        TypicalBudgetCurrency = null;
+        LegalName = null;
+        Tin = null;
+        LogoFileId = null;
+        UpdatedAt = now;
+    }
+
     public void Update(string name, string industry, string? website, string? city, string? about, Money? typicalBudget, DateTimeOffset now)
     {
         Name = name;

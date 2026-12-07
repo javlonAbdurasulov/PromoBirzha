@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS: S['NotificationSettingsDto'] = {
   telegramOrders: true,
   telegramMessages: true,
   telegramMoney: true,
+  emailProfile: true,
+  telegramProfile: true,
 };
 
 let notifications = new Map<string, S['NotificationResponse'][]>();

@@ -1,4 +1,4 @@
-import { MessageSquareText, Package, Wallet } from 'lucide-react';
+import { BadgeCheck, MessageSquareText, Package, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatWhen, KIND_TITLE, notificationHref } from './notificationText';
@@ -9,6 +9,7 @@ const ICON: Record<NotificationKind, ReactNode> = {
   orders: <Package size={16} strokeWidth={1.75} aria-hidden="true" />,
   messages: <MessageSquareText size={16} strokeWidth={1.75} aria-hidden="true" />,
   money: <Wallet size={16} strokeWidth={1.75} aria-hidden="true" />,
+  profile: <BadgeCheck size={16} strokeWidth={1.75} aria-hidden="true" />,
 };
 
 export interface NotificationItemProps {

@@ -1,6 +1,6 @@
 import { api } from '@/shared/api/client';
 import type { components } from '@/shared/api/schema';
-import type { AuthSession, LegalVersions, LoginResponse, Me, SessionInfo, TwoFactorEnabled, TwoFactorSetup } from '@/shared/api/types';
+import type { AuthSession, LegalStatus, LegalVersions, LoginResponse, Me, SessionInfo, TwoFactorEnabled, TwoFactorSetup } from '@/shared/api/types';
 
 /** Вызовы API входа и учётной записи. Ошибки приходят как ApiError (см. shared/api/client.ts). */
 type Schemas = components['schemas'];
@@ -10,6 +10,14 @@ function required<T>(data: T | undefined): T {
     throw new Error('Сервер ответил без тела, хотя по контракту оно есть.');
   }
   return data;
+}
+
+/** Имя файла из Content-Disposition: сначала filename* (UTF-8), потом filename. */
+export function fileNameOf(header: string | null): string {
+  const encoded = header?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encoded) return decodeURIComponent(encoded.trim());
+  const plain = header?.match(/filename="?([^";]+)"?/i)?.[1];
+  return plain?.trim() || 'promobirzha-data.json';
 }
 
 export const authApi = {
@@ -50,6 +58,21 @@ export const authApi = {
   },
 
   me: async (): Promise<Me> => required((await api.GET('/api/me')).data),
+
+  legalStatus: async (): Promise<LegalStatus> => required((await api.GET('/api/me/legal')).data),
+
+  acceptLegal: async (body: Schemas['AcceptLegalRequest']): Promise<LegalStatus> =>
+    required((await api.POST('/api/me/legal', { body })).data),
+
+  /** Файл с данными аккаунта и имя, которое предложил сервер. */
+  exportData: async (): Promise<{ blob: Blob; fileName: string }> => {
+    const { data, response } = await api.GET('/api/me/export', { parseAs: 'blob' });
+    return { blob: required(data), fileName: fileNameOf(response.headers.get('Content-Disposition')) };
+  },
+
+  deleteAccount: async (body: Schemas['DeleteAccountRequest']): Promise<void> => {
+    await api.POST('/api/me/delete', { body });
+  },
 
   sessions: async (): Promise<SessionInfo[]> => required((await api.GET('/api/auth/sessions')).data),
 

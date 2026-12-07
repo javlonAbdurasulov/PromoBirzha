@@ -207,7 +207,9 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
     public async Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken)
     {
         var profile = await Query(tracking: false).FirstOrDefaultAsync(p => p.Id == profileId, cancellationToken);
-        if (profile is null)
+
+        // Профиль удалённого аккаунта не показываем: по старой ссылке — «не найден».
+        if (profile is null || await db.Users.AnyAsync(u => u.Id == profile.UserId && u.DeletedAt != null, cancellationToken))
         {
             return Result.Failure<PublicBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
         }

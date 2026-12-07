@@ -38,6 +38,12 @@ const seed = (): Map<string, MockUser> =>
   );
 
 let users = seed();
+/** Действующая редакция оферты; тест может «выпустить» новую — mockNewTermsEdition. */
+let termsVersion = LEGAL_VERSION;
+/** Какую редакцию оферты принял каждый; по умолчанию — ту, что действовала при регистрации. */
+let acceptedTerms = new Map<string, string>();
+/** Почему удаление аккаунта откажет: код ошибки бэкенда или null. */
+let deleteBlocker: { code: string; title: string } | null = null;
 /** Кто «вошёл» по refresh-cookie. Настоящую HttpOnly-cookie заглушка поставить не может — помним в памяти. */
 let refreshFor: { email: string; amr: 'pwd' | 'mfa' } | null = null;
 let accessCounter = 0;
@@ -46,7 +52,31 @@ export function resetAuthMocks(): void {
   users = seed();
   refreshFor = null;
   accessCounter = 0;
+  termsVersion = LEGAL_VERSION;
+  acceptedTerms = new Map();
+  deleteBlocker = null;
 }
+
+/** Для тестов: вышла новая редакция оферты — вошедшему нужно её принять. */
+export function mockNewTermsEdition(version: string): void {
+  termsVersion = version;
+}
+
+/** Для тестов: удаление аккаунта упрётся в открытые заказы или деньги на кошельке. */
+export function mockDeleteBlocked(code: string, title: string): void {
+  deleteBlocker = { code, title };
+}
+
+const legalStatus = (email: string) => {
+  const accepted = acceptedTerms.get(email) ?? LEGAL_VERSION;
+  return {
+    termsVersion,
+    privacyVersion: LEGAL_VERSION,
+    acceptedTermsVersion: accepted,
+    acceptedPrivacyVersion: LEGAL_VERSION,
+    updateRequired: accepted !== termsVersion,
+  };
+};
 
 /** Для тестов: начать сеанс так, будто вход уже был (есть refresh-cookie). */
 export function mockSignedIn(email = 'blogger@example.com', amr: 'pwd' | 'mfa' = 'pwd'): void {
@@ -87,14 +117,60 @@ export const json = async (request: Request) => (await request.json()) as Record
 export const str = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export const authHandlers = [
-  http.get('/api/legal/versions', () => HttpResponse.json({ termsVersion: LEGAL_VERSION, privacyVersion: LEGAL_VERSION })),
+  http.get('/api/legal/versions', () => HttpResponse.json({ termsVersion, privacyVersion: LEGAL_VERSION })),
+
+  http.get('/api/me/legal', ({ request }) => {
+    const who = caller(request);
+    return who ? HttpResponse.json(legalStatus(who.user.me.email)) : unauthorized();
+  }),
+
+  http.post('/api/me/legal', async ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const body = await json(request);
+    if (body['termsVersion'] !== termsVersion) {
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', {
+        termsVersion: ['Пользовательское соглашение обновилось ещё раз. Обновите страницу и прочтите новую редакцию.'],
+      });
+    }
+    acceptedTerms.set(who.user.me.email, termsVersion);
+    return HttpResponse.json(legalStatus(who.user.me.email));
+  }),
+
+  http.get('/api/me/export', ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const body = JSON.stringify({ exportedAt: new Date().toISOString(), account: who.user.me }, null, 2);
+    return new HttpResponse(body, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Disposition': `attachment; filename=promobirzha-data-2026-12-07.json; filename*=UTF-8''promobirzha-data-2026-12-07.json`,
+      },
+    });
+  }),
+
+  http.post('/api/me/delete', async ({ request }) => {
+    const who = caller(request);
+    if (!who) return unauthorized();
+    const body = await json(request);
+    if (body['password'] !== who.user.password) {
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', { password: ['Неверный пароль.'] });
+    }
+    if (who.user.me.twoFactorEnabled && str(body['code']).trim() !== MOCK_TOTP) {
+      return problem(400, 'validation.failed', 'Проверьте поля формы.', { code: ['Неверный код.'] });
+    }
+    if (deleteBlocker) return problem(409, deleteBlocker.code, deleteBlocker.title);
+    users.delete(who.user.me.email);
+    refreshFor = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
 
   http.post('/api/auth/register', async ({ request }) => {
     const body = await json(request);
     const errors: Record<string, string[]> = {};
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(str(body['email']))) errors['email'] = ['Введите почту в формате name@example.com.'];
     if (str(body['password']).length < 10) errors['password'] = ['Пароль должен быть не короче 10 символов.'];
-    if (body['acceptedTermsVersion'] !== LEGAL_VERSION) errors['acceptedTermsVersion'] = ['Примите действующую версию соглашения.'];
+    if (body['acceptedTermsVersion'] !== termsVersion) errors['acceptedTermsVersion'] = ['Примите действующую версию соглашения.'];
     if (Object.keys(errors).length > 0) return problem(400, 'validation.failed', 'Проверьте поля формы.', errors);
     return new HttpResponse(null, { status: 202 });
   }),

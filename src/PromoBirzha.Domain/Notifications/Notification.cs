@@ -13,6 +13,9 @@ public enum NotificationCategory
 
     /// <summary>Оплата пришла, выплата отправлена или не прошла.</summary>
     Money = 3,
+
+    /// <summary>Решения модератора по площадкам и статистике, новые отзывы.</summary>
+    Profile = 4,
 }
 
 /// <summary>
@@ -95,11 +98,25 @@ public sealed class NotificationSettings
 
     public bool TelegramMoney { get; private set; } = true;
 
+    public bool EmailProfile { get; private set; } = true;
+
+    public bool TelegramProfile { get; private set; } = true;
+
     /// <summary>Значения по умолчанию для того, кто ещё ничего не настраивал.</summary>
     public static NotificationSettings Default(Guid userId) => new(userId);
 
-    public void Change(bool emailOrders, bool emailMessages, bool emailMoney, bool telegramOrders, bool telegramMessages, bool telegramMoney)
+    public void Change(
+        bool emailOrders,
+        bool emailMessages,
+        bool emailMoney,
+        bool telegramOrders,
+        bool telegramMessages,
+        bool telegramMoney,
+        bool emailProfile = true,
+        bool telegramProfile = true)
     {
+        EmailProfile = emailProfile;
+        TelegramProfile = telegramProfile;
         EmailOrders = emailOrders;
         EmailMessages = emailMessages;
         EmailMoney = emailMoney;
@@ -113,6 +130,7 @@ public sealed class NotificationSettings
         NotificationCategory.Orders => EmailOrders,
         NotificationCategory.Messages => EmailMessages,
         NotificationCategory.Money => EmailMoney,
+        NotificationCategory.Profile => EmailProfile,
         _ => false,
     };
 
@@ -121,6 +139,7 @@ public sealed class NotificationSettings
         NotificationCategory.Orders => TelegramOrders,
         NotificationCategory.Messages => TelegramMessages,
         NotificationCategory.Money => TelegramMoney,
+        NotificationCategory.Profile => TelegramProfile,
         _ => false,
     };
 }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PromoBirzha.Application.Abstractions;
 using PromoBirzha.Infrastructure.Files;
+using PromoBirzha.Infrastructure.Identity;
 using PromoBirzha.Infrastructure.Payments.Providers;
 using PromoBirzha.Infrastructure.Telegram;
 using Serilog.Core;
@@ -36,6 +37,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Click Merchant API без сети: принимает чеки и отдаёт ссылку на них.</summary>
     public FakeClickMerchantApi ClickApi { get; } = new();
+
+    /// <summary>База утечек без сети: «утёк» только <see cref="FakeBreachedPasswords.Leaked"/>.</summary>
+    public FakeBreachedPasswords Breaches { get; } = new();
 
     /// <summary>true — письма перехватываются до outbox; false — идут настоящим путём через очередь.</summary>
     public bool CaptureOutbox { get; set; } = true;
@@ -99,6 +103,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IVirusScanner>(Antivirus);
             services.RemoveAll<IClickMerchantApi>();
             services.AddSingleton<IClickMerchantApi>(ClickApi);
+            services.RemoveAll<IBreachedPasswords>();
+            services.AddSingleton<IBreachedPasswords>(Breaches);
         });
     }
 }
@@ -261,4 +267,15 @@ public sealed class FakeClickMerchantApi : IClickMerchantApi
 
     public Task<string?> GetQrCodeUrlAsync(long paymentId, CancellationToken cancellationToken) =>
         Task.FromResult(_submitted.ContainsKey(paymentId) ? QrFor(paymentId) : null);
+}
+
+/// <summary>Проверка по базе утечек без сети. <see cref="Unavailable"/> = true — сервис «не ответил».</summary>
+public sealed class FakeBreachedPasswords : IBreachedPasswords
+{
+    public const string Leaked = "leaked-password-2024";
+
+    public bool Unavailable { get; set; }
+
+    public Task<bool?> IsBreachedAsync(string password, CancellationToken ct) =>
+        Task.FromResult<bool?>(Unavailable ? null : password == Leaked);
 }

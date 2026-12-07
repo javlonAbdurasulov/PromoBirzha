@@ -117,6 +117,19 @@ public static class DependencyInjection
         services.AddSingleton<AccessTokenIssuer>();
         services.AddSingleton<TwoFactorProtection>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<UnknownEmailLockout>();
+
+        // Пароли из утечек (ADR 0018). Выключено настройкой — проверки нет, регистрация не зависит от внешнего сервиса.
+        services.AddHttpClient<PwnedPasswords>(client =>
+        {
+            client.BaseAddress = new Uri(PwnedPasswords.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(3);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("PromoBirzha");
+        });
+        services.AddScoped<IBreachedPasswords>(provider =>
+            provider.GetRequiredService<IOptions<AuthOptions>>().Value.CheckBreachedPasswords
+                ? provider.GetRequiredService<PwnedPasswords>()
+                : new NoBreachCheck());
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

@@ -190,4 +190,30 @@ public sealed class User : Entity
 
     /// <summary>Назначение ролей появится в админке. Сейчас — для тестов и ручной настройки.</summary>
     public void ChangeRole(UserRole role) => Role = role;
+
+    /// <summary>Когда владелец удалил аккаунт; null — аккаунт действует.</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>
+    /// Удаление по просьбе владельца. Строку не стираем — на неё ссылаются сделки и проводки, которые
+    /// храним для учёта. Почта меняется на заглушку (адрес можно зарегистрировать заново), пароль — на хэш
+    /// случайной строки, 2FA и коды восстановления стираются. Войти в такой аккаунт нельзя.
+    /// </summary>
+    public void Delete(string placeholderEmail, string unusablePasswordHash, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(placeholderEmail);
+        ArgumentException.ThrowIfNullOrWhiteSpace(unusablePasswordHash);
+
+        DisableTwoFactor();
+        Email = placeholderEmail;
+        PasswordHash = unusablePasswordHash;
+        FailedLoginCount = 0;
+        LockoutEndsAt = null;
+        DeletedAt = now;
+    }
+
+    /// <summary>Адрес-заглушка удалённого аккаунта: домен .invalid не существует, писем туда не будет.</summary>
+    public static string DeletedEmail(Guid userId) => $"deleted-{userId:N}@deleted.invalid";
 }

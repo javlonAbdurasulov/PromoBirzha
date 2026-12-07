@@ -71,13 +71,15 @@ public sealed record WalletResponse(
     IReadOnlyList<PaymentMethod> Methods);
 
 /// <summary>Движение по балансу. <c>amount</c> со знаком: плюс — пришло, минус — ушло.</summary>
+/// <param name="TopUpId">Для пополнения и его возврата — id пополнения: по нему фронт находит чек.</param>
 public sealed record OperationResponse(
     Guid Id,
     OperationKind Kind,
     MoneyDto Amount,
     MoneyDto BalanceAfter,
     Guid? OrderId,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    Guid? TopUpId = null);
 
 public sealed record OperationsPageResponse(IReadOnlyList<OperationResponse> Items, int Total, int Page, int PageSize);
 

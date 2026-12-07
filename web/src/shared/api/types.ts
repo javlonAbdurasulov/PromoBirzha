@@ -10,6 +10,7 @@ export type AuthSession = Schemas['AuthSessionResponse'];
 export type LoginResponse = Schemas['LoginResponse'];
 export type SessionInfo = Schemas['SessionResponse'];
 export type LegalVersions = Schemas['LegalVersionsResponse'];
+export type LegalStatus = Schemas['LegalStatusResponse'];
 export type TwoFactorSetup = Schemas['TwoFactorSetupResponse'];
 export type TwoFactorEnabled = Schemas['TwoFactorEnabledResponse'];
 

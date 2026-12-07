@@ -211,6 +211,7 @@ public sealed class TrustTests(PostgresFixture postgres)
         var written = await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/review", company.Token, new { rating = 4, text = "Пост вышел вовремя, охват как обещали." });
         Assert.Equal(HttpStatusCode.Created, written.StatusCode);
         Assert.Equal("Kofe Lab", (await JsonAsync(written)).GetProperty("authorName").GetString());
+        Assert.Contains(api.Emails.To(offer.Blogger.Email), m => m.Subject == "Новый отзыв" && m.Body.Contains("4 из 5", StringComparison.Ordinal));
         var twice = await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/review", company.Token, new { rating = 5, text = (string?)null });
         Assert.Equal("review.already_written", (await AuthClient.ReadProblemAsync(twice)).Code);
 

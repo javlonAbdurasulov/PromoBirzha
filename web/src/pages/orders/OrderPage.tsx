@@ -93,7 +93,10 @@ export function OrderPage() {
         <Card className="order__terms" aria-label="Условия">
           <Term label={role === 'blogger' ? 'Заказчик' : 'Блогер'}>
             {role === 'blogger' ? (
-              data.companyName
+              <span className="order__party">
+                {data.companyLogoUrl && <img className="order__logo" src={data.companyLogoUrl} alt="" width={28} height={28} />}
+                {data.companyName}
+              </span>
             ) : (
               <Link to={`/bloggers/${data.bloggerProfileId}`}>{data.bloggerName}</Link>
             )}

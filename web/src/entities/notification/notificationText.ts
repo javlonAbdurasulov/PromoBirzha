@@ -5,15 +5,17 @@ export const KIND_TITLE: Record<NotificationKind, string> = {
   orders: 'Заказы',
   messages: 'Сообщения',
   money: 'Деньги',
+  profile: 'Профиль и отзывы',
 };
 
 export const KIND_HINT: Record<NotificationKind, string> = {
   orders: 'Новый заказ, ответ блогера, публикация поста, спор и его решение',
   messages: 'Новое сообщение в переписке заказа — одно, пока вы его не прочитали',
   money: 'Оплата за выполненный заказ, выплата отправлена или отклонена',
+  profile: 'Решение модератора по площадке и статистике, новый отзыв о сделке',
 };
 
-export const KINDS: readonly NotificationKind[] = ['orders', 'messages', 'money'];
+export const KINDS: readonly NotificationKind[] = ['orders', 'messages', 'money', 'profile'];
 
 /** Действия сотрудников из журнала — по-человечески. Неизвестное действие показываем как есть. */
 export const AUDIT_ACTION_TITLE: Record<string, string> = {
@@ -27,6 +29,7 @@ export const AUDIT_ACTION_TITLE: Record<string, string> = {
   'stats.rejected': 'Статистика по скриншотам отклонена',
   'topup.refunded': 'Оплата пополнения возвращена',
   'payments.discrepancy': 'Сверка платежей нашла расхождения',
+  'account.deleted': 'Владелец удалил аккаунт',
 };
 
 export const AUDIT_TARGET_TITLE: Record<string, string> = {
@@ -35,6 +38,7 @@ export const AUDIT_TARGET_TITLE: Record<string, string> = {
   channel: 'Площадка',
   top_up: 'Пополнение',
   reconciliation: 'Сверка платежей',
+  user: 'Аккаунт',
 };
 
 export const ROLE_TITLE_SHORT: Record<string, string> = {

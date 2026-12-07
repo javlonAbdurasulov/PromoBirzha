@@ -98,6 +98,23 @@ public sealed record TwoFactorEnabledResponse(IReadOnlyList<string> RecoveryCode
 
 public sealed record LegalVersionsResponse(string TermsVersion, string PrivacyVersion);
 
+/// <summary>
+/// Действующие версии и те, что человек принял последними. UpdateRequired — оферта или политика сменились:
+/// фронт просит принять новые, прежде чем пускать дальше.
+/// </summary>
+public sealed record LegalStatusResponse(
+    string TermsVersion,
+    string PrivacyVersion,
+    string? AcceptedTermsVersion,
+    string? AcceptedPrivacyVersion,
+    bool UpdateRequired);
+
+/// <summary>Номера версий, которые человек видел, когда нажимал «Принимаю».</summary>
+public sealed record AcceptLegalRequest(string TermsVersion, string PrivacyVersion);
+
+/// <summary>Code нужен, только если включена двухфакторная защита.</summary>
+public sealed record DeleteAccountRequest(string Password, string? Code);
+
 /// <summary>Откуда пришёл запрос: для списка сессий и журнала согласий.</summary>
 public sealed record ClientInfo(string? UserAgent, string? IpAddress);
 
@@ -111,3 +128,6 @@ public sealed record LoginOutcome(LoginResponse Response, RefreshTokenGrant? Ref
 /// новый токен уже выдан первой вкладке и лежит в cookie браузера.
 /// </summary>
 public sealed record RefreshOutcome(AuthSessionResponse Response, RefreshTokenGrant? RefreshToken);
+
+/// <summary>Выгрузка своих данных: готовый JSON-файл и имя, под которым его скачать.</summary>
+public sealed record AccountExportFile(byte[] Content, string FileName);

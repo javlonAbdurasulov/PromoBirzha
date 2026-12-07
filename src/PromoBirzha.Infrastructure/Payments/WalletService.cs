@@ -79,7 +79,7 @@ internal sealed partial class WalletService(
             from entry in db.LedgerEntries
             where entry.AccountId == wallet.Id
             join transaction in db.LedgerTransactions on entry.TransactionId equals transaction.Id
-            select new { entry.Id, transaction.Type, entry.Amount, entry.BalanceAfter, transaction.OrderId, transaction.CreatedAt };
+            select new { entry.Id, transaction.Type, entry.Amount, entry.BalanceAfter, transaction.OrderId, transaction.ReferenceId, transaction.CreatedAt };
 
         var total = await query.CountAsync(cancellationToken);
         var rows = await query
@@ -90,7 +90,14 @@ internal sealed partial class WalletService(
             .ToListAsync(cancellationToken);
 
         var items = rows
-            .Select(r => new OperationResponse(r.Id, KindOf(r.Type), Money(r.Amount), Money(r.BalanceAfter), r.OrderId, r.CreatedAt.UtcDateTime))
+            .Select(r => new OperationResponse(
+                r.Id,
+                KindOf(r.Type),
+                Money(r.Amount),
+                Money(r.BalanceAfter),
+                r.OrderId,
+                r.CreatedAt.UtcDateTime,
+                r.Type is TransactionType.TopUp or TransactionType.TopUpRefund ? r.ReferenceId : null))
             .ToList();
         return Result.Success(new OperationsPageResponse(items, total, page, OperationsPageSize));
     }

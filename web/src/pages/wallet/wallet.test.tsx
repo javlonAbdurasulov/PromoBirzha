@@ -71,6 +71,11 @@ describe('баланс', () => {
     expect(within(history).getByText('Зачислено')).toBeInTheDocument();
     expect(within(history).getByText(/Payme/)).toBeInTheDocument();
     expect(within(history).getByRole('link', { name: /^Чек/ }).getAttribute('href')).toMatch(/^https:\/\/ofd\.soliq\.uz\//);
+
+    // Тот же чек — у строки «Пополнение» в истории движений по балансу.
+    const operations = (await screen.findByRole('heading', { name: 'История' })).closest<HTMLElement>('.wallet__section');
+    if (!operations) throw new Error('Нет раздела истории');
+    expect(await within(operations).findByRole('link', { name: /^Чек/ })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/ofd\.soliq\.uz\//));
   });
 
   it('возврат через Click показан в истории с чеком возврата', async () => {

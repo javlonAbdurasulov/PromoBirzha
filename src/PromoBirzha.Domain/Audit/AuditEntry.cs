@@ -76,7 +76,10 @@ public static class AuditActions
     /// <summary>Сверка нашла расхождение между попытками оплаты у провайдеров, пополнениями и проводками.</summary>
     public const string PaymentsDiscrepancy = "payments.discrepancy";
 
+    /// <summary>Владелец удалил свой аккаунт: личные данные стёрты, сделки и проводки остались.</summary>
+    public const string AccountDeleted = "account.deleted";
+
     public static readonly IReadOnlyList<string> All =
         [PayoutPaid, PayoutRejected, DisputeResolved, OwnershipApproved, OwnershipRejected, StaffMessage, StatsApproved, StatsRejected,
-            TopUpRefunded, PaymentsDiscrepancy];
+            TopUpRefunded, PaymentsDiscrepancy, AccountDeleted];
 }

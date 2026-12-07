@@ -106,4 +106,21 @@ public sealed class UserTests
 
         Assert.Equal(Session.UserAgentMaxLength, session.UserAgent!.Length);
     }
+
+    [Fact]
+    public void Deleted_user_loses_email_password_and_second_factor()
+    {
+        var user = NewUser();
+        user.BeginTwoFactorSetup("secret");
+        user.EnableTwoFactor(1, ["code-hash"]);
+
+        user.Delete(User.DeletedEmail(user.Id), "unusable-hash", Now);
+
+        Assert.True(user.IsDeleted);
+        Assert.EndsWith("@deleted.invalid", user.Email, StringComparison.Ordinal);
+        Assert.Equal("unusable-hash", user.PasswordHash);
+        Assert.False(user.TwoFactorEnabled);
+        Assert.Null(user.TwoFactorSecret);
+        Assert.Empty(user.RecoveryCodeHashes);
+    }
 }

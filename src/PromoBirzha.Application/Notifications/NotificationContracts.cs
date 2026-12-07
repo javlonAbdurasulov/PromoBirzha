@@ -9,6 +9,7 @@ public enum NotificationKind
     Orders = 1,
     Messages = 2,
     Money = 3,
+    Profile = 4,
 }
 
 /// <param name="Link">Путь в приложении без домена: <c>orders/…</c>, <c>wallet</c>.</param>
@@ -34,7 +35,9 @@ public sealed record NotificationSettingsDto(
     bool EmailMoney,
     bool TelegramOrders,
     bool TelegramMessages,
-    bool TelegramMoney);
+    bool TelegramMoney,
+    bool EmailProfile = true,
+    bool TelegramProfile = true);
 
 /// <param name="Available">Бот настроен на сервере. Если нет — привязку не предлагаем.</param>
 /// <param name="BotUsername">Имя бота без @, чтобы показать «Откройте @…».</param>

@@ -17,6 +17,9 @@ public sealed class BloggerProfile : Entity
     public const int CityMaxLength = 80;
     public const int AboutMaxLength = 1000;
 
+    /// <summary>Имя удалённого аккаунта — в профиле, отзывах и новых упоминаниях.</summary>
+    public const string DeletedName = "Аккаунт удалён";
+
     private readonly List<BloggerChannel> _channels = [];
     private readonly List<AvailabilityInterval> _availability = [];
 
@@ -86,6 +89,27 @@ public sealed class BloggerProfile : Entity
         City = city;
         About = about;
         TimeZone = timeZone;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Аккаунт удалён: имя, тематика, город, описание, фото и свободные даты стираются, цены снимаются —
+    /// профиль пропадает из каталога. Площадки остаются: на них ссылаются прошлые сделки.
+    /// </summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        DisplayName = DeletedName;
+        Niche = string.Empty;
+        City = null;
+        About = null;
+        AvatarFileId = null;
+        CoverFileId = null;
+        _availability.Clear();
+        foreach (var channel in _channels)
+        {
+            channel.ReplacePrices([]);
+        }
+
         Touch(now);
     }
 

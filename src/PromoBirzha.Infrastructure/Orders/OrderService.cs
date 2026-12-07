@@ -732,7 +732,8 @@ internal sealed partial class OrderService(
     }
 
     /// <summary>Что зависит от того, кто смотрит: непрочитанные сообщения и можно ли оставить отзыв.</summary>
-    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe)
+    /// <param name="CompanyLogoUrl">Логотип заказчика — блогер видит, от кого заказ; у сотрудников не показываем.</param>
+    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe, string? CompanyLogoUrl = null)
     {
         public static readonly OrderView Staff = new(0, false, false);
     }
@@ -754,6 +755,10 @@ internal sealed partial class OrderService(
             .Where(r => ids.Contains(r.OrderId) && r.AuthorUserId == viewerId)
             .Select(r => r.OrderId)
             .ToListAsync(cancellationToken)).ToHashSet();
+        var companyIds = list.Select(o => o.CompanyProfileId).Distinct().ToList();
+        var logos = await db.CompanyProfiles.AsNoTracking()
+            .Where(p => companyIds.Contains(p.Id) && p.LogoFileId != null)
+            .ToDictionaryAsync(p => p.Id, p => p.LogoFileId, cancellationToken);
 
         var now = time.GetUtcNow();
         return list.ToDictionary(o => o.Id, o =>
@@ -764,7 +769,8 @@ internal sealed partial class OrderService(
             var canReview = !mine
                 && o.Status == OrderStatus.Completed
                 && o.ClosedAt is { } closed && now <= closed.AddDays(Review.WindowDays);
-            return new OrderView(unread, canReview, mine);
+            var logo = logos.TryGetValue(o.CompanyProfileId, out var logoId) ? ProfileMapping.MediaUrl(logoId) : null;
+            return new OrderView(unread, canReview, mine, logo);
         });
     }
 
@@ -830,7 +836,8 @@ internal sealed partial class OrderService(
             order.Resolution,
             view.UnreadMessages,
             view.CanReview,
-            view.ReviewedByMe);
+            view.ReviewedByMe,
+            view.CompanyLogoUrl);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

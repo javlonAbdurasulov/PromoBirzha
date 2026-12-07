@@ -11,6 +11,8 @@ public sealed class FieldErrors
 
     public bool HasErrors => _errors.Count > 0;
 
+    public bool Has(string field) => _errors.ContainsKey(field);
+
     public void Add(string field, string message)
     {
         if (!_errors.TryGetValue(field, out var messages))

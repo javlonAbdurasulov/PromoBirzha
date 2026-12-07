@@ -214,6 +214,57 @@ public static class AuthEndpoints
             .Produces<MeResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        var me = app.MapGroup("/api/me").WithTags("Account").RequireAuthorization();
+
+        me.MapGet("/legal", async (HttpContext http, IAuthService service, CancellationToken ct) =>
+                (await service.GetLegalStatusAsync(http.User.GetUserId(), ct)).ToOk())
+            .WithName("GetMyLegalStatus")
+            .WithSummary("Какие редакции оферты и политики приняты. UpdateRequired — вышли новые, их нужно принять.")
+            .Produces<LegalStatusResponse>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        me.MapPost("/legal", async (AcceptLegalRequest request, HttpContext http, IAuthService service, CancellationToken ct) =>
+                (await service.AcceptLegalAsync(http.User.GetUserId(), request, http.GetClientInfo(), ct)).ToOk())
+            .WithName("AcceptLegal")
+            .WithSummary("Принять действующие редакции оферты и политики. Согласие пишется в журнал с датой и адресом.")
+            .Produces<LegalStatusResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        me.MapGet("/export", async (HttpContext http, IAuthService service, CancellationToken ct) =>
+            {
+                var export = await service.ExportAsync(http.User.GetUserId(), ct);
+                return export.IsSuccess
+                    ? Results.File(export.Value.Content, "application/json", export.Value.FileName)
+                    : ProblemResult.From(export.Error);
+            })
+            .WithName("ExportMyData")
+            .WithSummary("Все данные аккаунта одним JSON-файлом: профиль, согласия, сессии, заказы, сообщения, отзывы, деньги, файлы.")
+            .RequireRateLimiting(AuthRateLimiting.Email)
+            .Produces(StatusCodes.Status200OK, contentType: "application/json")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        me.MapPost("/delete", async (DeleteAccountRequest request, HttpContext http, IAuthService service, CancellationToken ct) =>
+            {
+                var result = await service.DeleteAccountAsync(http.User.GetUserId(), request, ct);
+                if (result.IsSuccess)
+                {
+                    RefreshCookie.Clear(http.Response);
+                }
+
+                return result.ToNoContent();
+            })
+            .WithName("DeleteMyAccount")
+            .WithSummary("Удалить аккаунт: пароль и код 2FA, если включена. Нельзя при открытых заказах, деньгах на кошельке, идущих платежах.")
+            .RequireRateLimiting(AuthRateLimiting.TwoFactor)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         app.MapGet("/api/legal/versions", (IAuthService service) => Results.Ok(service.GetLegalVersions()))
             .WithTags("Account")
             .WithName("GetLegalVersions")

@@ -63,6 +63,11 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         builder.ToTable("notification_settings");
         builder.HasKey(s => s.UserId);
         builder.HasOne<User>().WithOne().HasForeignKey<NotificationSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // Категория «Профиль» появилась позже: у тех, кто уже сохранял настройки, она включена.
+        // Sentinel true: EF не пишет true явно (за него — default базы) и всегда пишет false.
+        builder.Property(s => s.EmailProfile).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(s => s.TelegramProfile).HasDefaultValue(true).HasSentinel(true);
     }
 }
 

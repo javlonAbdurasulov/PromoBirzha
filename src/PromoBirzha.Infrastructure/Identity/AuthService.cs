@@ -3,8 +3,14 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using PromoBirzha.Application.Abstractions;
+using PromoBirzha.Application.Audit;
 using PromoBirzha.Application.Auth;
 using PromoBirzha.Application.Common;
+using PromoBirzha.Domain.Audit;
+using PromoBirzha.Domain.Files;
+using PromoBirzha.Domain.Orders;
+using PromoBirzha.Domain.Payments;
+using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Users;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
@@ -20,7 +26,10 @@ internal sealed partial class AuthService(
     PasswordHashing passwords,
     AccessTokenIssuer accessTokens,
     TwoFactorProtection twoFactor,
+    IBreachedPasswords breached,
+    UnknownEmailLockout unknownLockout,
     IEmailOutbox emails,
+    IAuditLog audit,
     IOptions<AuthOptions> authOptions,
     IOptions<LegalOptions> legalOptions,
     TimeProvider time,
@@ -51,6 +60,7 @@ internal sealed partial class AuthService(
             errors.Add("acceptedPrivacyVersion", "Примите действующую версию политики обработки данных.");
         }
 
+        await CheckBreachedAsync(errors, "password", request.Password, cancellationToken);
         if (errors.HasErrors)
         {
             return Result.Failure(errors.ToError());
@@ -138,8 +148,7 @@ internal sealed partial class AuthService(
 
         if (user is null)
         {
-            passwords.VerifyAgainstDummy(password);
-            return Result.Failure<LoginOutcome>(AuthErrors.InvalidCredentials);
+            return Result.Failure<LoginOutcome>(await FailUnknownLoginAsync(email, password, cancellationToken));
         }
 
         if (user.IsLockedOut(now))
@@ -338,6 +347,7 @@ internal sealed partial class AuthService(
 
         var user = await db.Users.FirstAsync(u => u.Id == lookup.UserId, cancellationToken);
         AuthValidation.ValidateNewPassword(errors, "newPassword", request.NewPassword, user.Email);
+        await CheckBreachedAsync(errors, "newPassword", request.NewPassword, cancellationToken);
         if (errors.HasErrors)
         {
             return Result.Failure(errors.ToError());
@@ -373,6 +383,7 @@ internal sealed partial class AuthService(
 
         var errors = new FieldErrors();
         AuthValidation.ValidateNewPassword(errors, "newPassword", request.NewPassword, user.Email);
+        await CheckBreachedAsync(errors, "newPassword", request.NewPassword, cancellationToken);
         if (errors.HasErrors)
         {
             return Result.Failure(errors.ToError());
@@ -642,6 +653,187 @@ internal sealed partial class AuthService(
     public LegalVersionsResponse GetLegalVersions() =>
         new(legalOptions.Value.TermsVersion, legalOptions.Value.PrivacyVersion);
 
+    public async Task<Result<LegalStatusResponse>> GetLegalStatusAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == userId, cancellationToken))
+        {
+            return Result.Failure<LegalStatusResponse>(AuthErrors.UserNotFound);
+        }
+
+        return Result.Success(await LegalStatusAsync(userId, cancellationToken));
+    }
+
+    public async Task<Result<LegalStatusResponse>> AcceptLegalAsync(
+        Guid userId,
+        AcceptLegalRequest request,
+        ClientInfo client,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == userId, cancellationToken))
+        {
+            return Result.Failure<LegalStatusResponse>(AuthErrors.UserNotFound);
+        }
+
+        // Принять можно только то, что действует сейчас: если редакция сменилась, пока человек читал, — пусть прочтёт новую.
+        var legal = legalOptions.Value;
+        var errors = new FieldErrors();
+        if (!string.Equals(request.TermsVersion, legal.TermsVersion, StringComparison.Ordinal))
+        {
+            errors.Add("termsVersion", "Пользовательское соглашение обновилось ещё раз. Обновите страницу и прочтите новую редакцию.");
+        }
+
+        if (!string.Equals(request.PrivacyVersion, legal.PrivacyVersion, StringComparison.Ordinal))
+        {
+            errors.Add("privacyVersion", "Политика обработки данных обновилась ещё раз. Обновите страницу и прочтите новую редакцию.");
+        }
+
+        if (errors.HasErrors)
+        {
+            return Result.Failure<LegalStatusResponse>(errors.ToError());
+        }
+
+        var current = await LegalStatusAsync(userId, cancellationToken);
+        var now = time.GetUtcNow();
+        if (!string.Equals(current.AcceptedTermsVersion, legal.TermsVersion, StringComparison.Ordinal))
+        {
+            db.UserConsents.Add(UserConsent.Accept(userId, LegalDocument.Terms, legal.TermsVersion, now, client.IpAddress));
+        }
+
+        if (!string.Equals(current.AcceptedPrivacyVersion, legal.PrivacyVersion, StringComparison.Ordinal))
+        {
+            db.UserConsents.Add(UserConsent.Accept(userId, LegalDocument.Privacy, legal.PrivacyVersion, now, client.IpAddress));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success(await LegalStatusAsync(userId, cancellationToken));
+    }
+
+    public Task<Result<AccountExportFile>> ExportAsync(Guid userId, CancellationToken cancellationToken) =>
+        AccountExport.BuildAsync(db, userId, time.GetUtcNow(), cancellationToken);
+
+    public async Task<Result> DeleteAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(AuthErrors.UserNotFound);
+        }
+
+        if (user.IsStaff)
+        {
+            return Result.Failure(AuthErrors.StaffCannotDelete);
+        }
+
+        var now = time.GetUtcNow();
+        var reauth = await ReauthenticateAsync(user, request.Password, "password", now, cancellationToken);
+        if (reauth.IsFailure)
+        {
+            return reauth;
+        }
+
+        if (user.TwoFactorEnabled && !VerifySecondFactor(user, request.Code, now))
+        {
+            return Result.Failure(await RegisterFailedAttemptAsync(user, now, FieldErrors.Single("code", "Неверный код."), cancellationToken));
+        }
+
+        var blocker = await DeletionBlockerAsync(userId, cancellationToken);
+        if (blocker is not null)
+        {
+            return Result.Failure(blocker);
+        }
+
+        var formerEmail = user.Email;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Пароль — хэш случайной строки, которую никто не знает: войти нельзя, а формат хэша остаётся обычным.
+        user.Delete(User.DeletedEmail(user.Id), passwords.Hash(SecureTokens.Create()), now);
+
+        var blogger = await db.BloggerProfiles
+            .Include(p => p.Channels).ThenInclude(c => c.Prices)
+            .Include(p => p.Availability)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        blogger?.Anonymize(now);
+        var company = await db.CompanyProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        company?.Anonymize(now);
+
+        // Фото профиля и логотип отвязываем — уборщик файлов сотрёт их из хранилища. Вложения в чатах
+        // и скриншоты статистики остаются: это материалы прошлых сделок.
+        var pictures = await db.StoredFiles
+            .Where(f => f.OwnerUserId == userId
+                && (f.Purpose == FilePurpose.Avatar || f.Purpose == FilePurpose.Cover || f.Purpose == FilePurpose.CompanyLogo))
+            .ToListAsync(cancellationToken);
+        foreach (var picture in pictures)
+        {
+            picture.Detach();
+        }
+
+        // В отзывах, которые человек оставил, вместо имени — «Аккаунт удалён». Оценка и текст остаются у того, о ком отзыв.
+        await db.Reviews
+            .Where(r => r.AuthorUserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.AuthorName, BloggerProfile.DeletedName), cancellationToken);
+
+        audit.Record(AuditActions.AccountDeleted, "user", user.Id, null);
+        emails.Enqueue(EmailTemplates.AccountDeleted(formerEmail));
+        await db.SaveChangesAsync(cancellationToken);
+
+        await db.TelegramLinks.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await db.Notifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await db.OneTimeTokens
+            .Where(t => t.UserId == userId && t.UsedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, (DateTimeOffset?)now), cancellationToken);
+        await RevokeSessionsAsync(user.Id, exceptSessionId: null, SessionRevokeReasons.AccountDeleted, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        LogAccountDeleted(logger, user.Id);
+        return Result.Success();
+    }
+
+    private async Task<LegalStatusResponse> LegalStatusAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var legal = legalOptions.Value;
+        // Согласий у человека — единицы, считаем последнее по каждому документу в памяти.
+        var consents = await db.UserConsents
+            .AsNoTracking()
+            .Where(c => c.UserId == userId && (c.Document == LegalDocument.Terms || c.Document == LegalDocument.Privacy))
+            .Select(c => new { c.Document, c.Version, c.AcceptedAt })
+            .ToListAsync(cancellationToken);
+        var terms = consents.Where(c => c.Document == LegalDocument.Terms).MaxBy(c => c.AcceptedAt)?.Version;
+        var privacy = consents.Where(c => c.Document == LegalDocument.Privacy).MaxBy(c => c.AcceptedAt)?.Version;
+        var updateRequired = !string.Equals(terms, legal.TermsVersion, StringComparison.Ordinal)
+            || !string.Equals(privacy, legal.PrivacyVersion, StringComparison.Ordinal);
+        return new LegalStatusResponse(legal.TermsVersion, legal.PrivacyVersion, terms, privacy, updateRequired);
+    }
+
+    /// <summary>
+    /// Что мешает удалить аккаунт. Деньги и сделки должны быть закрыты: иначе кто-то останется без оплаты
+    /// или без размещения, а деньги на кошельке пропадут.
+    /// </summary>
+    private async Task<Error?> DeletionBlockerAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var openOrders = await db.Orders.AnyAsync(
+            o => (o.CompanyUserId == userId || o.BloggerUserId == userId)
+                && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.Accepted
+                    || o.Status == OrderStatus.Published || o.Status == OrderStatus.Disputed),
+            cancellationToken);
+        if (openOrders)
+        {
+            return AuthErrors.OpenOrders;
+        }
+
+        var paymentsInProgress = await db.Payouts.AnyAsync(p => p.UserId == userId && p.Status == PayoutStatus.Requested, cancellationToken)
+            || await db.TopUps.AnyAsync(t => t.UserId == userId && t.Status == TopUpStatus.Pending, cancellationToken);
+        if (paymentsInProgress)
+        {
+            return AuthErrors.PaymentsInProgress;
+        }
+
+        var hasMoney = await db.LedgerAccounts.AnyAsync(
+            a => a.Kind == AccountKind.Wallet && a.OwnerId == userId && a.Balance != 0,
+            cancellationToken);
+        return hasMoney ? AuthErrors.BalanceNotEmpty : null;
+    }
+
     private static MeResponse ToMe(User user) => new(
         user.Id,
         user.Email,
@@ -794,6 +986,43 @@ internal sealed partial class AuthService(
         return Result.Success();
     }
 
+    /// <summary>
+    /// Вход в несуществующий аккаунт отвечает так же, как в настоящий: та же ошибка, то же время на хэш
+    /// и та же блокировка после серии неудач — по ответу нельзя узнать, зарегистрирована ли почта.
+    /// </summary>
+    private async Task<Error> FailUnknownLoginAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        if (!AuthValidation.IsValidEmail(email))
+        {
+            passwords.VerifyAgainstDummy(password);
+            return AuthErrors.InvalidCredentials;
+        }
+
+        if (await unknownLockout.RemainingAsync(email, cancellationToken) is { } remaining)
+        {
+            return AuthErrors.LockedOut(remaining);
+        }
+
+        passwords.VerifyAgainstDummy(password);
+        return await unknownLockout.RegisterFailureAsync(email, cancellationToken) is { } lockedFor
+            ? AuthErrors.LockedOut(lockedFor)
+            : AuthErrors.InvalidCredentials;
+    }
+
+    /// <summary>Пароль из базы утечек не принимаем. Проверяем, только когда остальное в пароле в порядке.</summary>
+    private async Task CheckBreachedAsync(FieldErrors errors, string field, string? password, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(password) || errors.Has(field))
+        {
+            return;
+        }
+
+        if (await breached.IsBreachedAsync(password, cancellationToken) == true)
+        {
+            errors.Add(field, "Этот пароль есть в базах утёкших паролей — его подбирают первым. Придумайте другой.");
+        }
+    }
+
     private async Task<Error> RegisterFailedAttemptAsync(User user, DateTimeOffset now, Error error, CancellationToken cancellationToken)
     {
         var lockedNow = user.RegisterFailedLogin(now, Options.MaxFailedLoginAttempts, Options.LockoutDuration);
@@ -836,6 +1065,9 @@ internal sealed partial class AuthService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Вход для пользователя {UserId} временно заблокирован после серии неудачных попыток")]
     private static partial void LogLockedOut(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Пользователь {UserId} удалил аккаунт")]
+    private static partial void LogAccountDeleted(ILogger logger, Guid userId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Повтор refresh-токена: сессия {SessionId} пользователя {UserId} отозвана")]
     private static partial void LogRefreshReuse(ILogger logger, Guid userId, Guid sessionId);

@@ -44,4 +44,16 @@ public interface IAuthService
     Task<Result> DisableTwoFactorAsync(Guid userId, DisableTwoFactorRequest request, CancellationToken cancellationToken);
 
     LegalVersionsResponse GetLegalVersions();
+
+    /// <summary>Какие версии документов принял пользователь и нужно ли принять новые.</summary>
+    Task<Result<LegalStatusResponse>> GetLegalStatusAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Принять действующие редакции оферты и политики (после их смены).</summary>
+    Task<Result<LegalStatusResponse>> AcceptLegalAsync(Guid userId, AcceptLegalRequest request, ClientInfo client, CancellationToken cancellationToken);
+
+    /// <summary>Всё, что мы храним о человеке, одним JSON-файлом (закон о персональных данных, право на доступ).</summary>
+    Task<Result<AccountExportFile>> ExportAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Удалить свой аккаунт: пароль (и код, если включена 2FA), без открытых сделок и денег на кошельке.</summary>
+    Task<Result> DeleteAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken cancellationToken);
 }

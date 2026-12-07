@@ -1,11 +1,12 @@
 import { useSession } from '@/shared/auth';
+import { DataSection } from './DataSection';
 import { EmailSection } from './EmailSection';
 import { PasswordSection } from './PasswordSection';
 import { SessionsSection } from './SessionsSection';
 import { TwoFactorSection } from './TwoFactorSection';
 import './account.css';
 
-/** Безопасность аккаунта: устройства, пароль, вход с кодом. */
+/** Безопасность аккаунта: устройства, пароль, вход с кодом, свои данные. */
 export function SecurityPage() {
   const session = useSession();
   if (session.status !== 'authenticated') return null;
@@ -20,6 +21,7 @@ export function SecurityPage() {
       <SessionsSection />
       <EmailSection email={session.user.email} />
       <PasswordSection />
+      <DataSection user={session.user} />
     </div>
   );
 }
