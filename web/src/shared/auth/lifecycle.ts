@@ -2,6 +2,7 @@ import { queryClient } from '@/shared/api/queryClient';
 import { broadcast, listen } from './channel';
 import { CSRF_HEADER } from './csrf';
 import { clearDrafts } from './drafts';
+import { startProactiveRefresh, stopProactiveRefresh } from './proactive';
 import { refreshSession } from './refresh';
 import { getSession, setAnonymous, setSession } from './session';
 
@@ -58,6 +59,7 @@ export async function startSession(): Promise<void> {
     }
   });
 
+  startProactiveRefresh();
   const restored = await refreshSession();
   if (!restored && getSession().status === 'loading') {
     setAnonymous();
@@ -67,4 +69,5 @@ export async function startSession(): Promise<void> {
 /** Только для тестов. */
 export function resetLifecycleForTests(): void {
   started = false;
+  stopProactiveRefresh();
 }

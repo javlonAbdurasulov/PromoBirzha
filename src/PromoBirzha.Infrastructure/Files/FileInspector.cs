@@ -13,7 +13,9 @@ public sealed record InspectionResult(bool Accepted, string? RejectCode)
 /// <summary>
 /// Проверка содержимого и очистка. Тип определяется по первым байтам и должен совпасть с заявленным.
 /// Из фото убираются метаданные (EXIF с координатами и моделью телефона, XMP, IPTC, текстовые блоки): сами пиксели
-/// не перекодируются, поэтому качество не теряется. Видео MP4 и PDF копируются как есть (см. BACKLOG).
+/// не перекодируются, поэтому качество не теряется. В MP4 и PDF метаданные стираются на месте, без изменения
+/// длины файла (<see cref="Mp4Metadata"/>, <see cref="PdfMetadata"/>): для них <c>destination</c> должен
+/// поддерживать перемотку и запись — как временный файл у сканера.
 /// </summary>
 public static class FileInspector
 {
@@ -70,8 +72,23 @@ public static class FileInspector
 
         if (!FileTypes.IsImage(detected))
         {
+            var start = destination.CanSeek ? destination.Position : 0;
             await destination.WriteAsync(head.AsMemory(0, headLength), cancellationToken);
             await source.CopyToAsync(destination, cancellationToken);
+            if (start != 0)
+            {
+                // Очистка на месте считает файл с начала потока; сканер всегда пишет в пустой файл.
+                return InspectionResult.Ok;
+            }
+
+            if (detected == FileTypes.Mp4)
+            {
+                return await Mp4Metadata.StripAsync(destination, cancellationToken)
+                    ? InspectionResult.Ok
+                    : InspectionResult.Reject(FileRejection.Corrupt);
+            }
+
+            await PdfMetadata.StripAsync(destination, cancellationToken);
             return InspectionResult.Ok;
         }
 

@@ -213,6 +213,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailOrders")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EmailProfile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("TelegramMessages")
                         .HasColumnType("boolean");
 
@@ -221,6 +226,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("TelegramOrders")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("TelegramProfile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.HasKey("UserId");
 
@@ -1389,6 +1399,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")

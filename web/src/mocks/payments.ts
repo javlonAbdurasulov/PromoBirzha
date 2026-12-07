@@ -63,8 +63,8 @@ export function mockSettleTopUp(topUpId: string, outcome: 'succeeded' | 'refunde
   const topUp = topUps.get(topUpId);
   if (!topUp) throw new Error(`Нет пополнения ${topUpId}`);
   const amount = BigInt(topUp.body.amount.amount);
-  if (outcome === 'succeeded' && topUp.body.status === 'pending') move(topUp.owner, amount, 'topUp');
-  if (outcome === 'refunded' && topUp.body.status === 'succeeded') move(topUp.owner, -amount, 'topUpRefund');
+  if (outcome === 'succeeded' && topUp.body.status === 'pending') move(topUp.owner, amount, 'topUp', null, topUpId);
+  if (outcome === 'refunded' && topUp.body.status === 'succeeded') move(topUp.owner, -amount, 'topUpRefund', null, topUpId);
   topUp.body = {
     ...topUp.body,
     status: outcome,
@@ -81,11 +81,11 @@ export function lastTopUpId(): string {
   return last;
 }
 
-function move(userId: string, delta: bigint, kind: S['OperationKind'], orderId: string | null = null) {
+function move(userId: string, delta: bigint, kind: S['OperationKind'], orderId: string | null = null, topUpId: string | null = null) {
   const after = balance(userId) + delta;
   balances.set(userId, after);
   const list = operations.get(userId) ?? [];
-  list.unshift({ id: newId(), kind, amount: money(delta), balanceAfter: money(after), orderId, createdAt: now() });
+  list.unshift({ id: newId(), kind, amount: money(delta), balanceAfter: money(after), orderId, createdAt: now(), topUpId });
   operations.set(userId, list);
 }
 

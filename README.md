@@ -176,6 +176,9 @@ UPDATE users SET "Role" = 'Admin' WHERE "Email" = 'you@example.com';
 
 Админ попадает в админские эндпоинты только после входа со вторым фактором (2FA).
 
+Свои данные — `GET /api/me/export` (JSON-файл), удаление аккаунта — `POST /api/me/delete`, согласие с новой
+редакцией документов — `GET`/`POST /api/me/legal`. Как устроено — `docs/adr/0018-pre-launch-hardening.md`.
+
 ## 4. Git и GitHub
 
 ```powershell
@@ -226,6 +229,20 @@ npm run build          # продовая сборка в web/dist
 | Вложение в переписке: без текста, до 5 файлов, пока грузится — не отправить; модератор файлы не прикладывает | `pages/orders/attachments.test.tsx` |
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
+
+## Definition of Done «полезно до запуска» (ADR 0018)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Выгрузка своих данных одним JSON без секретов | `AccountDataTests.Export_is_a_json_file…`, `DataSection.test.tsx` |
+| Удаление: пароль, выход везде, профиль пропал, почту можно занять снова; нельзя с деньгами или открытым заказом | `AccountDataTests`, `DataSection.test.tsx` |
+| Новая редакция документов: кабинет закрыт до согласия, «Безопасность» открыта | `AccountDataTests.New_terms_edition…`, `app/LegalGate.test.tsx` |
+| Пароль из утечек отклоняется; сервис утечек молчит — пароль принимается | `BreachedPasswordTests`, `BreachedPasswordsTests` (unit) |
+| Несуществующая почта блокируется так же, как настоящая; почта в Redis не хранится | `BreachedPasswordTests.Unknown_address_is_locked…` |
+| Токен обновляется за минуту до истечения | `shared/auth/proactive.test.ts` |
+| Из MP4 и PDF стёрты координаты, модель телефона, автор; длина файла та же | `MediaMetadataTests` |
+| Уведомление о новом отзыве; решения модератора по площадке и статистике — в категории «Профиль и отзывы» | `TrustTests.Reviews_after_completion…` |
+| Чек у строки «Пополнение» в истории | `PaymentsTests` (`topUpId`), `wallet.test.tsx` |
 
 ## Definition of Done фазы 07 (фронтенд)
 

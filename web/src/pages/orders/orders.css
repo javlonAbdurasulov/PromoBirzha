@@ -416,3 +416,17 @@
   margin-top: 2px;
   color: var(--saffron-deep);
 }
+
+.order__party {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.order__logo {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}

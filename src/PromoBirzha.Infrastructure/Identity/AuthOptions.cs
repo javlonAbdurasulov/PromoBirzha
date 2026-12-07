@@ -40,6 +40,9 @@ public sealed class AuthOptions
     [TimeSpanRange("00:01:00", "1.00:00:00")]
     public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>Проверять новый пароль по базе утёкших паролей (Have I Been Pwned, k-анонимность). Выключать — только без интернета.</summary>
+    public bool CheckBreachedPasswords { get; set; } = true;
+
     [TimeSpanRange("00:10:00", "7.00:00:00")]
     public TimeSpan EmailConfirmationLifetime { get; set; } = TimeSpan.FromHours(24);
 

@@ -4,6 +4,7 @@ import { homeFor } from '@/features/auth/homeFor';
 import type { AccountRole } from '@/shared/api/types';
 import { loginPath, safeReturnTo, useSession } from '@/shared/auth';
 import { EmptyState, Spinner } from '@/shared/ui';
+import { LegalGate } from './LegalGate';
 
 /** Пока восстанавливаем вход по cookie — спокойный индикатор, а не мигающая форма входа. */
 export function PageLoader() {
@@ -14,7 +15,7 @@ export function PageLoader() {
   );
 }
 
-/** Только для вошедших. Остальных — на вход с возвратом сюда же. */
+/** Только для вошедших. Остальных — на вход с возвратом сюда же. Новая редакция документов — сначала согласие. */
 export function RequireAuth() {
   const session = useSession();
   const location = useLocation();
@@ -23,7 +24,11 @@ export function RequireAuth() {
   if (session.status === 'anonymous') {
     return <Navigate to={loginPath(`${location.pathname}${location.search}`)} replace />;
   }
-  return <Outlet />;
+  return (
+    <LegalGate>
+      <Outlet />
+    </LegalGate>
+  );
 }
 
 /** Только для указанных ролей. Чужая роль видит объяснение, а не пустой экран. */

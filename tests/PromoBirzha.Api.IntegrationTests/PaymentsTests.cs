@@ -32,6 +32,7 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         var operation = Assert.Single(operations.GetProperty("items").EnumerateArray());
         Assert.Equal("topUp", operation.GetProperty("kind").GetString());
         Assert.Equal(Sums(500_000), operation.GetProperty("amount").GetProperty("amount").GetString());
+        Assert.Equal(topUp.GetProperty("id").GetString(), operation.GetProperty("topUpId").GetString());
 
         await AssertLedgerBalancedAsync(api);
     }

@@ -93,4 +93,5 @@ public static class SessionRevokeReasons
     public const string PasswordReset = "password_reset";
     public const string RefreshTokenReuse = "refresh_token_reuse";
     public const string EmailChanged = "email_changed";
+    public const string AccountDeleted = "account_deleted";
 }

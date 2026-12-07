@@ -6,6 +6,7 @@ using PromoBirzha.Domain.Audit;
 using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Infrastructure.Files;
+using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
 
@@ -15,7 +16,7 @@ namespace PromoBirzha.Infrastructure.Profiles;
 /// Проверка охватов по скриншотам. Подать можно только по своей подтверждённой площадке и только одну заявку за раз;
 /// файлы — свои, проверенные, загруженные для статистики. Решение модератора пишется в журнал действий.
 /// </summary>
-internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, TimeProvider time) : IStatsReviewService
+internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, Notifier notifier, TimeProvider time) : IStatsReviewService
 {
     public async Task<Result<StatsReviewResponse>> SubmitAsync(Guid userId, Guid channelId, SubmitStatsReviewRequest request, CancellationToken cancellationToken)
     {
@@ -136,6 +137,7 @@ internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, TimeP
             "channel",
             channel.Id,
             $"{channel.Platform} @{channel.Handle}: подписчиков {confirmed.Subscribers}, просмотров {confirmed.AverageViews} за {confirmed.PeriodDays} дн. по {confirmed.PostsCount} публикациям");
+        await ProfileNotices.StatsApprovedAsync(db, notifier, channel, cancellationToken);
         return await SaveAsync(cancellationToken);
     }
 
@@ -154,6 +156,12 @@ internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, TimeP
         }
 
         audit.Record(AuditActions.StatsRejected, "channel", review.ChannelId, review.RejectReason);
+        var rejectedChannel = await db.BloggerChannels.AsNoTracking().FirstOrDefaultAsync(c => c.Id == review.ChannelId, cancellationToken);
+        if (rejectedChannel is not null)
+        {
+            await ProfileNotices.StatsRejectedAsync(db, notifier, rejectedChannel, review.RejectReason, cancellationToken);
+        }
+
         return await SaveAsync(cancellationToken);
     }
 

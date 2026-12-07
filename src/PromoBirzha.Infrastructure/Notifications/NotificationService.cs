@@ -55,7 +55,7 @@ internal sealed class NotificationService(AppDbContext db, TimeProvider time) : 
             db.NotificationSettings.Add(stored);
         }
 
-        stored.Change(settings.EmailOrders, settings.EmailMessages, settings.EmailMoney, settings.TelegramOrders, settings.TelegramMessages, settings.TelegramMoney);
+        stored.Change(settings.EmailOrders, settings.EmailMessages, settings.EmailMoney, settings.TelegramOrders, settings.TelegramMessages, settings.TelegramMoney, settings.EmailProfile, settings.TelegramProfile);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -65,7 +65,7 @@ internal sealed class NotificationService(AppDbContext db, TimeProvider time) : 
             // Две вкладки сохранили одновременно: побеждает последнее сохранение.
             db.ChangeTracker.Clear();
             var existing = await db.NotificationSettings.FirstAsync(s => s.UserId == userId, cancellationToken);
-            existing.Change(settings.EmailOrders, settings.EmailMessages, settings.EmailMoney, settings.TelegramOrders, settings.TelegramMessages, settings.TelegramMoney);
+            existing.Change(settings.EmailOrders, settings.EmailMessages, settings.EmailMoney, settings.TelegramOrders, settings.TelegramMessages, settings.TelegramMoney, settings.EmailProfile, settings.TelegramProfile);
             await db.SaveChangesAsync(cancellationToken);
             stored = existing;
         }
@@ -77,5 +77,5 @@ internal sealed class NotificationService(AppDbContext db, TimeProvider time) : 
         new(n.Id, (NotificationKind)(int)n.Category, n.Title, n.Text, n.Link, n.CreatedAt, n.ReadAt is not null);
 
     private static NotificationSettingsDto ToDto(NotificationSettings s) =>
-        new(s.EmailOrders, s.EmailMessages, s.EmailMoney, s.TelegramOrders, s.TelegramMessages, s.TelegramMoney);
+        new(s.EmailOrders, s.EmailMessages, s.EmailMoney, s.TelegramOrders, s.TelegramMessages, s.TelegramMoney, s.EmailProfile, s.TelegramProfile);
 }

@@ -52,7 +52,9 @@ function ChannelsForm({ initial, telegramLinked }: { initial: NotificationSettin
   const queryClient = useQueryClient();
   const toast = useToast();
   const [value, setValue] = useState(initial);
-  const dirty = KINDS.some((kind) => (['email', 'telegram'] as const).some((c) => value[field(c, kind)] !== initial[field(c, kind)]));
+  const dirty = KINDS.some((kind) =>
+    (['email', 'telegram'] as const).some((c) => (value[field(c, kind)] ?? true) !== (initial[field(c, kind)] ?? true)),
+  );
 
   const save = useMutation({
     mutationFn: () => notificationsApi.saveSettings(value),
@@ -63,7 +65,7 @@ function ChannelsForm({ initial, telegramLinked }: { initial: NotificationSettin
   });
 
   const toggle = (channel: Channel, kind: NotificationKind) =>
-    setValue((current) => ({ ...current, [field(channel, kind)]: !current[field(channel, kind)] }));
+    setValue((current) => ({ ...current, [field(channel, kind)]: !(current[field(channel, kind)] ?? true) }));
 
   return (
     <form
@@ -97,7 +99,7 @@ function ChannelsForm({ initial, telegramLinked }: { initial: NotificationSettin
                   <input
                     type="checkbox"
                     className="nsettings__box"
-                    checked={value[field(channel, kind)]}
+                    checked={value[field(channel, kind)] ?? true}
                     onChange={() => toggle(channel, kind)}
                     aria-label={`${KIND_TITLE[kind]}: ${channel === 'email' ? 'на почту' : 'в Telegram'}`}
                   />

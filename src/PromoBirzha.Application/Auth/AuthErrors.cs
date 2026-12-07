@@ -48,6 +48,18 @@ public static class AuthErrors
     public static readonly Error EmailTaken =
         Error.Conflict("auth.email_taken", "Эта почта уже занята другим аккаунтом.");
 
+    public static readonly Error StaffCannotDelete =
+        Error.Forbidden("account.staff_cannot_delete", "Аккаунт администратора или модератора удаляет администратор, а не владелец.");
+
+    public static readonly Error OpenOrders =
+        Error.Conflict("account.open_orders", "Есть незакрытые заказы или спор. Дождитесь, когда они закончатся, и удалите аккаунт.");
+
+    public static readonly Error BalanceNotEmpty =
+        Error.Conflict("account.balance_not_empty", "На кошельке остались деньги. Выведите их, потом удаляйте аккаунт.");
+
+    public static readonly Error PaymentsInProgress =
+        Error.Conflict("account.payments_in_progress", "Идёт пополнение или вывод. Дождитесь, когда оно закончится.");
+
     public static Error LockedOut(TimeSpan retryAfter) =>
         Error.TooManyRequests("auth.locked_out", "Слишком много неудачных попыток. Вход временно закрыт.", retryAfter);
 }

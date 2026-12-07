@@ -30,7 +30,8 @@ internal sealed class Notifier(AppDbContext db, Outbox outbox, IEmailOutbox emai
         Guid? orderId,
         CancellationToken cancellationToken)
     {
-        var email = await db.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+        // Удалённому аккаунту ничего не шлём: почта у него — заглушка, Telegram отвязан.
+        var email = await db.Users.Where(u => u.Id == userId && u.DeletedAt == null).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
         if (email is null)
         {
             return;

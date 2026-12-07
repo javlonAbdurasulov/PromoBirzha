@@ -296,3 +296,6 @@
   font-size: var(--text-sm);
   color: var(--color-text-2);
 }
+.operation__receipt {
+  font-size: var(--text-xs);
+}

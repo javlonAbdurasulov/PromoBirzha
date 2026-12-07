@@ -224,6 +224,9 @@ function TopUpLinks({ topUp }: { topUp: TopUp }) {
 
 function Operations() {
   const [page, setPage] = useState(1);
+  // Чеки — в списке пополнений; тот же запрос, что у раздела «Пополнения и чеки», второй раз не уходит.
+  const topUps = useQuery({ queryKey: walletKeys.topUps, queryFn: paymentsApi.topUps });
+  const topUpById = new Map((topUps.data ?? []).map((topUp) => [topUp.id, topUp]));
   const operations = useQuery({
     queryKey: walletKeys.operations(page),
     queryFn: () => paymentsApi.operations(page),
@@ -243,7 +246,11 @@ function Operations() {
       {operations.data && operations.data.items.length > 0 && (
         <ul className="operations">
           {operations.data.items.map((operation) => (
-            <OperationRow key={operation.id} operation={operation} />
+            <OperationRow
+              key={operation.id}
+              operation={operation}
+              topUp={operation.topUpId ? topUpById.get(operation.topUpId) : undefined}
+            />
           ))}
         </ul>
       )}
@@ -264,13 +271,19 @@ function Operations() {
   );
 }
 
-function OperationRow({ operation }: { operation: Operation }) {
+function OperationRow({ operation, topUp }: { operation: Operation; topUp: TopUp | undefined }) {
   const incoming = !operation.amount.amount.startsWith('-');
+  const receipt = operation.kind === 'topUpRefund' ? topUp?.refundReceiptUrl : topUp?.receiptUrl;
   return (
     <li className="operation">
       <div>
         <span className="operation__kind">{KIND_LABEL[operation.kind]}</span>
         <span className="operation__when">{moment.format(new Date(operation.createdAt))}</span>
+        {receipt && (
+          <span className="operation__receipt">
+            <ReceiptLink href={receipt}>{operation.kind === 'topUpRefund' ? 'Чек возврата' : 'Чек'}</ReceiptLink>
+          </span>
+        )}
       </div>
       <div className="operation__money">
         <strong className={incoming ? 'operation__in' : 'operation__out'}>

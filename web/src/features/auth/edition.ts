@@ -5,4 +5,4 @@ export function describeEdition(version: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(version) ? `от ${editionDate.format(new Date(`${version}T00:00:00Z`))}` : version;
 }
 
-export const legalKeys = { versions: ['legal', 'versions'] as const };
+export const legalKeys = { versions: ['legal', 'versions'] as const, status: ['legal', 'status'] as const };

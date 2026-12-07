@@ -106,4 +106,5 @@ public sealed record OrderResponse(
     string? Resolution,
     int UnreadMessages,
     bool CanReview,
-    bool ReviewedByMe);
+    bool ReviewedByMe,
+    string? CompanyLogoUrl = null);
