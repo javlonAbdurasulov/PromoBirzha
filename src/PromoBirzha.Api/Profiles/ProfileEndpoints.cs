@@ -79,6 +79,13 @@ public static class ProfileEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        blogger.MapPut("/profile/primary-channel", async (SetPrimaryChannelRequest request, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
+                (await service.SetPrimaryChannelAsync(http.User.GetUserId(), request, ct)).ToOk())
+            .WithName("SetPrimaryChannel")
+            .WithSummary("Основной аккаунт: под ним блогер виден в шапке, переписке и отзывах. Не выбран — подтверждённый с наибольшей аудиторией.")
+            .Produces<OwnBloggerProfileResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         blogger.MapPut("/channels/{channelId:guid}/prices", async (Guid channelId, ReplacePricesRequest request, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
                 (await service.ReplacePricesAsync(http.User.GetUserId(), channelId, request, ct)).ToOk())
             .WithName("ReplaceChannelPrices")

@@ -67,7 +67,7 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
     <Card className="cabinet__section" aria-labelledby="calendar-title">
       <div className="cabinet__section-head">
         <div>
-          <h2 id="calendar-title">Свободные даты</h2>
+          <h2 id="calendar-title">Календарь</h2>
           <p className="cabinet__text">
             Отметьте дни, когда готовы выпустить рекламу. Заказчик выберет дату только из них. Даты — по вашему часовому поясу.
           </p>

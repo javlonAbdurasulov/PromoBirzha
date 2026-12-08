@@ -27,13 +27,13 @@ describe('каталог блогеров', () => {
     expect(screen.getByRole('heading', { name: /Нашли 11 блогеров/ })).toBeInTheDocument();
     expect(screen.getByText(/Пост в канале: цена за одно размещение/)).toBeInTheDocument();
 
-    const dilnoza = screen.getByRole('heading', { name: 'Дилноза Каримова, аккаунт подтверждён' }).closest('article') as HTMLElement;
+    const dilnoza = screen.getByRole('heading', { name: '@dilnoza_eats, аккаунт подтверждён' }).closest('article') as HTMLElement;
     expect(within(dilnoza).getByText(/≈\s12\sтыс\.\sпросмотров/)).toBeInTheDocument();
     expect(within(dilnoza).getByText('по скриншотам')).toBeInTheDocument();
     expect(within(dilnoza).getByText('1 200 000 сум')).toBeInTheDocument();
     expect(within(dilnoza).getByText('закреп 24 ч, не удалять 7 дней')).toBeInTheDocument();
     expect(within(dilnoza).getByText('Новый на платформе, 0 сделок')).toBeInTheDocument();
-    expect(within(dilnoza).getByRole('link', { name: 'Профиль: Дилноза Каримова' })).toHaveAttribute(
+    expect(within(dilnoza).getByRole('link', { name: 'Профиль: @dilnoza_eats' })).toHaveAttribute(
       'href',
       '/bloggers/0190f7a4-1111-7000-8000-000000000001',
     );
@@ -48,7 +48,7 @@ describe('каталог блогеров', () => {
     expect(screen.getByLabelText('Цена до, сум')).toHaveValue('1 000 000');
 
     await waitFor(() => expect(query()?.searchParams.get('maxPrice')).toBe('100000000'));
-    await waitFor(() => expect(screen.queryByText('Дилноза Каримова')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('@dilnoza_eats')).not.toBeInTheDocument());
     expect(router.state.location.search).toContain('maxPrice=1000000');
   });
 
@@ -63,7 +63,8 @@ describe('каталог блогеров', () => {
 
     await waitFor(() => expect(query()?.searchParams.get('format')).toBe('story'));
     expect(await screen.findByText(/Сторис: цена за одно размещение/)).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Дилноза Каримова' })).toBeInTheDocument();
+    // В каталоге Instagram блогер показан аккаунтом Instagram, а не именем.
+    expect(await screen.findByRole('heading', { name: '@dilnoza.eats' })).toBeInTheDocument();
   });
 
   it('сортировка и страницы', async () => {

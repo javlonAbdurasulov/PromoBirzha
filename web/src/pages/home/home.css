@@ -1,0 +1,194 @@
+.home {
+  display: grid;
+  gap: var(--space-8);
+}
+
+/* ───────── Первый экран: обещание слева, живой пример заказа справа ───────── */
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--space-7);
+  align-items: center;
+  padding-top: var(--space-5);
+}
+.home-hero__text {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+.home-hero__title {
+  max-width: 15ch;
+  font: 800 clamp(2.4rem, 5.4vw, var(--text-xl)) / 1.02 var(--font-display);
+  font-variation-settings: 'SHRP' 100;
+  letter-spacing: -0.03em;
+}
+.home-hero__lead {
+  max-width: 44ch;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+.home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.home-deal {
+  display: grid;
+  gap: var(--space-5);
+}
+.home-deal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.home-deal__who {
+  font: 700 var(--text-md) / 1.2 var(--font-display);
+}
+.home-deal__format {
+  font-size: var(--text-xs);
+  color: var(--color-text-2);
+}
+.home-deal__price {
+  font: 800 var(--text-md) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.home-deal__note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--text-xs);
+  color: var(--color-text-2);
+}
+.home-deal__note svg {
+  flex: none;
+  color: var(--ishkor);
+}
+
+/* ───────── Разделы как в журнале: название слева, содержимое справа ───────── */
+.home-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-line);
+}
+.home-row__title {
+  font: 700 var(--text-md) / 1.2 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.home-row h3 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.home-row p,
+.home-row li {
+  color: var(--color-text-2);
+}
+
+/* Шаги сделки — настоящая последовательность, поэтому с номерами */
+.home-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.home-steps__item {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  counter-increment: step;
+}
+.home-steps__item::before {
+  content: counter(step);
+  font: 800 var(--text-lg) / 1 var(--font-display);
+  font-variation-settings: 'SHRP' 100;
+  color: var(--ishkor);
+}
+.home-steps__item p {
+  font-size: var(--text-xs);
+}
+
+.home-audiences {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-6);
+}
+.home-audience {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+.home-audience ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.home-audience .btn {
+  justify-self: start;
+}
+
+.home-featured {
+  display: grid;
+  gap: var(--space-4);
+}
+.home-featured__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-featured__all {
+  justify-self: start;
+  font-weight: 600;
+  color: var(--ishkor-deep);
+  text-underline-offset: 3px;
+}
+.home-featured__all:hover {
+  color: var(--ishkor);
+}
+
+.home-guarantees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-guarantees li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.home-guarantees svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ishkor);
+}
+.home-guarantees p {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 860px) {
+  .home {
+    gap: var(--space-7);
+  }
+  .home-hero,
+  .home-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-row {
+    gap: var(--space-4);
+  }
+  .home-guarantees {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

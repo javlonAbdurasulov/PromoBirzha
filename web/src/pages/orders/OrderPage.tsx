@@ -98,12 +98,12 @@ export function OrderPage() {
                 {data.companyName}
               </span>
             ) : (
-              <Link to={`/bloggers/${data.bloggerProfileId}`}>{data.bloggerName}</Link>
+              <Link to={`/bloggers/${data.bloggerProfileId}`}>@{data.handle}</Link>
             )}
           </Term>
           <Term label="Площадка">
             <a href={data.channelUrl} target="_blank" rel="noopener noreferrer">
-              {PLATFORM_LABEL[data.platform]} @{data.handle}
+              {role === 'blogger' ? `${PLATFORM_LABEL[data.platform]} @${data.handle}` : `Открыть в ${PLATFORM_LABEL[data.platform]}`}
             </a>
           </Term>
           <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>

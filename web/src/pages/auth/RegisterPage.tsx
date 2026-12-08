@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
 import { authApi } from '@/features/auth/authApi';
 import { describeEdition, legalKeys } from '@/features/auth/edition';
@@ -30,6 +30,9 @@ const NEXT_STEPS = {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  // С главной приходят с ?as=company или ?as=blogger — роль уже выбрана.
+  const [params] = useSearchParams();
+  const preselected = params.get('as') === 'company' ? 'company' : 'blogger';
   const [formError, setFormError] = useState<string | null>(null);
   const legal = useQuery({ queryKey: legalKeys.versions, queryFn: authApi.legalVersions, staleTime: Infinity });
 
@@ -41,7 +44,7 @@ export function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterForm, unknown, z.output<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { accountType: 'blogger', email: '', password: '', acceptTerms: false, acceptPrivacy: false, acceptMarketing: false },
+    defaultValues: { accountType: preselected, email: '', password: '', acceptTerms: false, acceptPrivacy: false, acceptMarketing: false },
   });
   const accountType = useWatch({ control, name: 'accountType' });
 

@@ -35,7 +35,7 @@ export function ChannelsSection({ profile, market }: { profile: OwnBloggerProfil
     <Card className="cabinet__section" aria-labelledby="channels-title">
       <div className="cabinet__section-head">
         <div>
-          <h2 id="channels-title">Площадки и цены</h2>
+          <h2 id="channels-title">Ваши площадки</h2>
           <p className="cabinet__text">
             Охваты — средние просмотры одной публикации за выбранный период. Пока их не проверили, заказчик видит пометку «со
             слов блогера».

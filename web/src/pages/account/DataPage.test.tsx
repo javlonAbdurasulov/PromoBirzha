@@ -8,8 +8,8 @@ import { fileNameOf } from '@/features/auth/authApi';
 async function openSecurity(email = 'blogger@example.com') {
   mockSignedIn(email);
   await startSession();
-  const view = renderApp('/account/security');
-  await screen.findByRole('heading', { name: 'Ваши данные' });
+  const view = renderApp('/account/data');
+  await screen.findByRole('heading', { name: 'Мои данные' });
   return view;
 }
 

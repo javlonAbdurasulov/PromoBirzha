@@ -57,7 +57,11 @@ describe('кабинет компании', () => {
     await user.type(await screen.findByLabelText('Название'), 'Kofe Lab');
     await user.type(screen.getByLabelText('Сфера'), 'Кофейни');
     await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
-    expect(await screen.findByRole('heading', { name: 'Реквизиты для документов' })).toBeInTheDocument();
+    expect(await screen.findByText('Профиль создан.')).toBeInTheDocument();
+
+    // Реквизиты — отдельный раздел кабинета.
+    await user.click(screen.getByRole('link', { name: 'Реквизиты' }));
+    expect(await screen.findByRole('heading', { name: 'Для чеков и документов' })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Юридическое название'), 'ООО «Kofe Lab»');
     await user.type(screen.getByLabelText('ИНН'), '30987654');

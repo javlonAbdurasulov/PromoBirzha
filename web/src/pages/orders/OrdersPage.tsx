@@ -89,9 +89,10 @@ function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; r
           <li key={order.id}>
             <Link className="order-row" to={`/orders/${order.id}`}>
               <span className="order-row__who">
-                <strong>{role === 'blogger' ? order.companyName : order.bloggerName}</strong>
+                <strong>{role === 'blogger' ? order.companyName : `@${order.handle}`}</strong>
                 <span>
-                  {formatLabel(order.platform, order.format)}, {PLATFORM_LABEL[order.platform]} @{order.handle}
+                  {formatLabel(order.platform, order.format)}, {PLATFORM_LABEL[order.platform]}
+                  {role === 'blogger' && <> @{order.handle}</>}
                 </span>
               </span>
               <span className="order-row__date">{formatWeekdayDayMonth(order.publishOn)}</span>

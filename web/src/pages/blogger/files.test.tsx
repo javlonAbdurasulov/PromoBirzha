@@ -33,19 +33,22 @@ function channel(ownership: OwnChannel['ownership']['status'], patch: Partial<Ow
   };
 }
 
-async function openCabinet() {
+async function openCabinet(path = '/blogger', heading = 'Фото и обложка') {
   mockSignedIn('blogger@example.com');
   await startSession();
-  renderApp('/blogger');
-  return screen.findByRole('heading', { name: 'Фото и обложка' });
+  renderApp(path);
+  return screen.findByRole('heading', { name: heading });
 }
+
+const openChannels = () => openCabinet('/blogger/channels', 'Площадки и цены');
 
 describe('фото профиля и обложка', () => {
   it('фото загружается, проверяется и встаёт в профиль', async () => {
     const user = userEvent.setup();
     mockOwnProfile(BLOGGER_ID);
-    await openCabinet();
-    expect(screen.getByText('АР')).toBeInTheDocument();
+    const media = (await openCabinet()).closest<HTMLElement>('.cabinet__section');
+    if (!media) throw new Error('Нет раздела фото');
+    expect(within(media).getByText('АР')).toBeInTheDocument();
 
     await user.upload(screen.getByLabelText('Фото профиля: выбрать файл'), png('me.png'));
 
@@ -75,7 +78,7 @@ describe('фото профиля и обложка', () => {
 describe('охваты по скриншотам', () => {
   it('без подтверждённого аккаунта отправить нельзя — объясняем почему', async () => {
     mockOwnProfile(BLOGGER_ID, { channels: [channel('unverified')] });
-    await openCabinet();
+    await openChannels();
     expect(screen.getByText(/Подтвердить охваты скриншотами можно после того/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Подтвердить охваты скриншотами' })).not.toBeInTheDocument();
   });
@@ -83,7 +86,7 @@ describe('охваты по скриншотам', () => {
   it('блогер присылает скриншоты — площадка ждёт проверки модератора', async () => {
     const user = userEvent.setup();
     mockOwnProfile(BLOGGER_ID, { channels: [channel('verified')] });
-    await openCabinet();
+    await openChannels();
 
     await user.click(screen.getByRole('button', { name: 'Подтвердить охваты скриншотами' }));
     const form = screen.getByRole('form', { name: 'Подтвердить охваты скриншотами' });

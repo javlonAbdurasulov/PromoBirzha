@@ -286,7 +286,8 @@ function emptyText(viewer: ChatViewer): string {
 function authorName(side: OrderSide, order: Order, viewer: ChatViewer): string {
   if (side === 'staff') return viewer === 'staff' ? 'Модератор (вы)' : 'Модератор';
   if (side === viewer) return 'Вы';
-  return side === 'company' ? order.companyName : order.bloggerName;
+  // Блогер в сделке — аккаунт, на котором выходит реклама; имя и фамилия — только в его профиле.
+  return side === 'company' ? order.companyName : `@${order.handle}`;
 }
 
 function Message({ message, order, viewer }: { message: OrderMessage; order: Order; viewer: ChatViewer }) {

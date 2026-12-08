@@ -15,7 +15,7 @@
   grid-column: 2;
 }
 .public__avatar {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
   width: 88px;
   height: 88px;
   border-radius: 50%;
@@ -45,6 +45,23 @@
     width: 64px;
     height: 64px;
   }
+}
+.public__main {
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.public__name {
+  font-weight: 600;
+}
+.public-channel__main {
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 .public__niche {
   font-size: var(--text-md);

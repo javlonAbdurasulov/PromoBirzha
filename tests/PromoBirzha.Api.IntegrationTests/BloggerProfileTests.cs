@@ -308,4 +308,37 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
         Assert.NotNull(problem.Errors);
         Assert.Contains("statsPeriodDays", problem.Errors.Keys);
     }
+
+    [Fact]
+    public async Task Blogger_chooses_the_main_account_and_loses_it_with_the_channel()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var token = await BloggerWithProfileAsync(client);
+        var first = await AddChannelAsync(client, token, "telegram", "main" + Guid.NewGuid().ToString("N")[..8]);
+        var second = await AddChannelAsync(client, token, "instagram", "insta" + Guid.NewGuid().ToString("N")[..8]);
+        var secondId = second.GetProperty("id").GetString();
+
+        // Не выбирал — основным считается старейший (оба без проверки и без разницы в аудитории не хуже).
+        var before = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/blogger/profile", token));
+        Assert.NotEqual(JsonValueKind.Null, before.GetProperty("primaryChannelId").ValueKind);
+        Assert.False(before.GetProperty("primaryChannelChosen").GetBoolean());
+
+        var chosen = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/primary-channel", token, new { channelId = secondId });
+        Assert.Equal(HttpStatusCode.OK, chosen.StatusCode);
+        var profile = await JsonAsync(chosen);
+        Assert.Equal(secondId, profile.GetProperty("primaryChannelId").GetString());
+        Assert.True(profile.GetProperty("primaryChannelChosen").GetBoolean());
+
+        var publicView = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{profile.GetProperty("id").GetString()}"));
+        Assert.Equal(secondId, publicView.GetProperty("primaryChannelId").GetString());
+
+        var stranger = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/primary-channel", token, new { channelId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Delete, $"/api/blogger/channels/{secondId}", token)).StatusCode);
+        var after = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/blogger/profile", token));
+        Assert.Equal(first.GetProperty("id").GetString(), after.GetProperty("primaryChannelId").GetString());
+        Assert.False(after.GetProperty("primaryChannelChosen").GetBoolean());
+    }
 }

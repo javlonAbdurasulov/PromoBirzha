@@ -358,6 +358,17 @@ export const profileHandlers = [
     return HttpResponse.json(saved);
   }),
 
+  http.put('/api/blogger/profile/primary-channel', async ({ request }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    const channelId = str((await json(request))['channelId']);
+    if (!profile || !findChannel(who.userId, channelId)) return notFound();
+    const saved = bump({ ...profile, primaryChannelId: channelId, primaryChannelChosen: true });
+    own.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
   http.post('/api/blogger/channels', async ({ request }) => {
     const who = withRole(request, 'blogger');
     if ('error' in who) return who.error;
@@ -384,7 +395,15 @@ export const profileHandlers = [
     if ('error' in who) return who.error;
     const profile = own.get(who.userId);
     if (!profile || !findChannel(who.userId, str(params['channelId']))) return notFound();
-    own.set(who.userId, bump({ ...profile, channels: profile.channels.filter((c) => c.id !== params['channelId']) }));
+    own.set(
+      who.userId,
+      bump({
+        ...profile,
+        channels: profile.channels.filter((c) => c.id !== params['channelId']),
+        primaryChannelId: profile.primaryChannelId === params['channelId'] ? null : (profile.primaryChannelId ?? null),
+        primaryChannelChosen: profile.primaryChannelId === params['channelId'] ? false : (profile.primaryChannelChosen ?? false),
+      }),
+    );
     return new HttpResponse(null, { status: 204 });
   }),
 

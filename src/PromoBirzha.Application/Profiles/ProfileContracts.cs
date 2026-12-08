@@ -124,7 +124,12 @@ public sealed record OwnBloggerProfileResponse(
     IReadOnlyList<DateRangeDto> Availability,
     uint Version,
     string? AvatarUrl = null,
-    string? CoverUrl = null);
+    string? CoverUrl = null,
+    Guid? PrimaryChannelId = null,
+    bool PrimaryChannelChosen = false);
+
+/// <summary>Какую площадку показывать как основной аккаунт блогера.</summary>
+public sealed record SetPrimaryChannelRequest(Guid ChannelId);
 
 // ───────── Публичный профиль ─────────
 
@@ -150,7 +155,8 @@ public sealed record PublicBloggerProfileResponse(
     Reviews.TrustResponse Trust,
     IReadOnlyList<Reviews.ReviewResponse> LatestReviews,
     string? AvatarUrl = null,
-    string? CoverUrl = null);
+    string? CoverUrl = null,
+    Guid? PrimaryChannelId = null);
 
 // ───────── Компания ─────────
 

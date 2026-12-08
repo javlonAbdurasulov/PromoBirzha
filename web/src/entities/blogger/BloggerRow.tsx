@@ -37,7 +37,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
     <article className="blogger-row" aria-labelledby={headingId}>
       <div className="blogger-row__who">
         <span className={`blogger-row__avatar blogger-row__avatar--${blogger.verification}`} aria-hidden="true">
-          {blogger.avatarUrl ? <img src={blogger.avatarUrl} alt="" loading="lazy" /> : initials(blogger.name)}
+          {blogger.avatarUrl ? <img src={blogger.avatarUrl} alt="" loading="lazy" /> : initials(blogger.name.replace(/^@/, ''))}
         </span>
         <div className="blogger-row__identity">
           <Heading id={headingId} className="blogger-row__name">

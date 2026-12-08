@@ -201,7 +201,7 @@ describe('отзывы и рейтинг', () => {
     await user.click(screen.getByRole('button', { name: 'Оставить отзыв' }));
     expect(await screen.findByText('Вы оставили отзыв, он виден в профиле блогера.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Дилноза Каримова' }));
+    await user.click(screen.getByRole('link', { name: '@dilnoza_eats' }));
     expect(await screen.findByText(/из 5 — 1 отзыв, 1 выполненная сделка/)).toBeInTheDocument();
     const reviews = screen.getByRole('region', { name: /Отзывы компаний/ });
     expect(within(reviews).getByText('Пост вышел вовремя, охват как обещали.')).toBeInTheDocument();

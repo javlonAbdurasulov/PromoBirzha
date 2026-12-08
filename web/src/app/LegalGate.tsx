@@ -11,19 +11,21 @@ import { Button, Card, Checkbox, FormAlert } from '@/shared/ui';
 /**
  * Новая редакция оферты или политики: пока человек её не примет, кабинет не открывается — вместо него
  * экран с тем, что изменилось. Не удалось узнать статус (сеть, сервер) — пускаем: проверим при следующем заходе.
- * Раздел «Безопасность» открыт всегда: несогласный должен иметь возможность выгрузить данные и удалить аккаунт.
+ * Разделы «Безопасность» и «Мои данные» открыты всегда: несогласный должен иметь возможность выгрузить данные и удалить аккаунт.
  */
 export function LegalGate({ children }: { children: ReactNode }) {
   const location = useLocation();
   const status = useQuery({ queryKey: legalKeys.status, queryFn: authApi.legalStatus, staleTime: 10 * 60_000, retry: 1 });
 
-  if (status.data?.updateRequired && !location.pathname.startsWith(SECURITY_PATH)) {
+  if (status.data?.updateRequired && !location.pathname.startsWith(ACCOUNT_PATH)) {
     return <ReConsent />;
   }
   return children;
 }
 
-const SECURITY_PATH = '/account/security';
+/** Безопасность и «Мои данные» открыты всегда. */
+const ACCOUNT_PATH = '/account/';
+const DATA_PATH = '/account/data';
 
 function ReConsent() {
   const queryClient = useQueryClient();
@@ -99,7 +101,7 @@ function ReConsent() {
           </Button>
         </div>
         <p className="reconsent__note">
-          Не согласны — в разделе <Link to={SECURITY_PATH}>«Безопасность»</Link> можно скачать свои данные и удалить аккаунт.
+          Не согласны — в разделе <Link to={DATA_PATH}>«Мои данные»</Link> можно скачать копию данных и удалить аккаунт.
         </p>
       </Card>
     </div>

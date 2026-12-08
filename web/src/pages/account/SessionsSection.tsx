@@ -59,7 +59,7 @@ export function SessionsSection() {
         />
       )}
       {sessions.data && (
-        <ul className="devices">
+        <ul className="devices" aria-label="Устройства">
           {sessions.data.map((item) => (
             <DeviceRow
               key={item.id}

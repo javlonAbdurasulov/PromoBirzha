@@ -62,6 +62,33 @@ public sealed class BloggerProfile : Entity
 
     public IReadOnlyList<BloggerChannel> Channels => _channels;
 
+    /// <summary>Основной аккаунт, который блогер выбрал сам; null — не выбирал.</summary>
+    public Guid? PrimaryChannelId { get; private set; }
+
+    /// <summary>
+    /// Под каким аккаунтом блогера показывать в шапке, переписке и отзывах: выбранный, иначе подтверждённый
+    /// с наибольшей аудиторией, иначе самый старый. Без площадок — null (тогда показываем имя).
+    /// </summary>
+    public BloggerChannel? MainChannel =>
+        (PrimaryChannelId is { } id ? FindChannel(id) : null)
+        ?? _channels
+            .OrderByDescending(c => c.IsOwnershipVerified)
+            .ThenByDescending(c => c.Subscribers)
+            .ThenBy(c => c.CreatedAt)
+            .FirstOrDefault();
+
+    public Result SetPrimaryChannel(Guid channelId, DateTimeOffset now)
+    {
+        if (FindChannel(channelId) is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        PrimaryChannelId = channelId;
+        Touch(now);
+        return Result.Success();
+    }
+
     public IReadOnlyList<AvailabilityInterval> Availability => _availability;
 
     /// <summary>Хотя бы один аккаунт подтверждён модератором. Без этого профиль не поднимается в каталоге.</summary>
@@ -104,6 +131,7 @@ public sealed class BloggerProfile : Entity
         About = null;
         AvatarFileId = null;
         CoverFileId = null;
+        PrimaryChannelId = null;
         _availability.Clear();
         foreach (var channel in _channels)
         {
@@ -158,6 +186,11 @@ public sealed class BloggerProfile : Entity
         }
 
         _channels.Remove(channel);
+        if (PrimaryChannelId == channelId)
+        {
+            PrimaryChannelId = null;
+        }
+
         Touch(now);
         return Result.Success();
     }

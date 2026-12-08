@@ -16,7 +16,7 @@ describe('безопасность аккаунта', () => {
   it('показывает устройства и отмечает текущее', async () => {
     await openSecurity();
 
-    const list = await screen.findByRole('list');
+    const list = await screen.findByRole('list', { name: 'Устройства' });
     expect(within(list).getByText('Chrome, Windows')).toBeInTheDocument();
     expect(within(list).getByText('Это устройство')).toBeInTheDocument();
     expect(within(list).getByText('Safari, iOS')).toBeInTheDocument();

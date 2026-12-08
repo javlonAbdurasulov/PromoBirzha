@@ -33,6 +33,10 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Navigation(p => p.Availability).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(p => p.HasVerifiedChannel);
+        builder.Ignore(p => p.MainChannel);
+
+        // Основной аккаунт без внешнего ключа: удаление площадки сбрасывает его в домене (RemoveChannel).
+        builder.Property(p => p.PrimaryChannelId);
 
         // Фото и обложка — проверенные файлы; удалили файл — профиль остаётся без фото, а не падает.
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.AvatarFileId).OnDelete(DeleteBehavior.SetNull);

@@ -7,8 +7,9 @@ import { authApi } from '@/features/auth/authApi';
 import { passwordOnlySchema } from '@/features/auth/schemas';
 import { applyServerErrors, describeError } from '@/features/auth/serverErrors';
 import type { Me } from '@/shared/api/types';
-import { signedOutEverywhere } from '@/shared/auth';
+import { signedOutEverywhere, useSession } from '@/shared/auth';
 import { Button, Card, FormAlert, Modal, TextField, useToast } from '@/shared/ui';
+import './account.css';
 
 /** Сохранить файл из ответа: ссылка на blob и «клик» по ней. */
 function saveFile(blob: Blob, fileName: string): void {
@@ -22,13 +23,27 @@ function saveFile(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-export const DELETED_NOTICE = 'Аккаунт удалён. Письмо об этом отправили на вашу почту.';
+const DELETED_NOTICE = 'Аккаунт удалён. Письмо об этом отправили на вашу почту.';
 
-/** Свои данные: выгрузка одним файлом и удаление аккаунта. */
-export function DataSection({ user }: { user: Me }) {
+/** Мои данные: копия всего, что о вас хранится, и удаление аккаунта. */
+export function DataPage() {
+  const session = useSession();
+  if (session.status !== 'authenticated') return null;
+  return (
+    <div className="page security">
+      <div>
+        <h1 className="page__title">Мои данные</h1>
+        <p className="page__lead">Скачайте всё, что ПромоБиржа о вас хранит, или удалите аккаунт.</p>
+      </div>
+      <ExportSection />
+      <DeleteSection user={session.user} />
+    </div>
+  );
+}
+
+function ExportSection() {
   const toast = useToast();
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const download = async () => {
     setExporting(true);
@@ -44,11 +59,11 @@ export function DataSection({ user }: { user: Me }) {
   };
 
   return (
-    <Card className="security__section" aria-labelledby="data-title">
+    <Card className="security__section" aria-labelledby="export-title">
       <div>
-        <h2 id="data-title">Ваши данные</h2>
+        <h2 id="export-title">Копия данных</h2>
         <p className="security__text">
-          Выгрузка — один JSON-файл: профиль, согласия с документами, устройства, заказы, ваши сообщения и отзывы, пополнения и выплаты.
+          Один JSON-файл: профиль, согласия с документами, устройства, заказы, ваши сообщения и отзывы, пополнения и выплаты.
           Пароль и полные реквизиты в файл не попадают.
         </p>
       </div>
@@ -57,15 +72,33 @@ export function DataSection({ user }: { user: Me }) {
           <Download size={18} strokeWidth={1.75} aria-hidden="true" />
           Скачать мои данные
         </Button>
-        {user.role === 'blogger' || user.role === 'company' ? (
+      </div>
+    </Card>
+  );
+}
+
+function DeleteSection({ user }: { user: Me }) {
+  const [deleting, setDeleting] = useState(false);
+  const staff = user.role !== 'blogger' && user.role !== 'company';
+
+  return (
+    <Card className="security__section" aria-labelledby="delete-title">
+      <div>
+        <h2 id="delete-title">Удаление аккаунта</h2>
+        <p className="security__text">
+          {staff
+            ? 'Аккаунт сотрудника удаляет администратор.'
+            : 'Профиль пропадёт из каталога, все устройства выйдут. Удалить можно, когда нет незакрытых заказов и денег на кошельке.'}
+        </p>
+      </div>
+      {!staff && (
+        <div className="security__actions">
           <Button variant="ghost" className="security__danger" onClick={() => setDeleting(true)}>
             <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
             Удалить аккаунт
           </Button>
-        ) : (
-          <p className="security__text">Аккаунт сотрудника удаляет администратор.</p>
-        )}
-      </div>
+        </div>
+      )}
       <DeleteAccountDialog open={deleting} twoFactor={user.twoFactorEnabled} onClose={() => setDeleting(false)} />
     </Card>
   );

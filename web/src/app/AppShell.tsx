@@ -1,15 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { homeFor, ROLE_TITLE } from '@/features/auth/homeFor';
+import { useEffect } from 'react';
+import { Link, NavLink, Outlet } from 'react-router';
 import { bindNotificationLive } from '@/features/notifications/notificationLive';
 import { bindOrderLive } from '@/features/orders/orderLive';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { toNumber } from '@/shared/api/required';
 import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub';
-import { logout, useSession } from '@/shared/auth';
-import { Button } from '@/shared/ui';
+import { useSession } from '@/shared/auth';
+import { AccountChip } from './AccountChip';
 import { NotificationBell } from './NotificationBell';
 import './app.css';
 
@@ -44,8 +42,6 @@ export function AppShell() {
 
 export function AccountMenu() {
   const session = useSession();
-  const navigate = useNavigate();
-  const [leaving, setLeaving] = useState(false);
 
   if (session.status === 'loading') return null;
 
@@ -66,22 +62,15 @@ export function AccountMenu() {
   }
 
   const { user } = session;
-  const signOut = async () => {
-    setLeaving(true);
-    // Сначала уходим на публичную страницу, чтобы защищённая не успела запросить вход с возвратом.
-    void navigate('/', { replace: true });
-    await logout();
-  };
+  const party = user.role === 'blogger' || user.role === 'company';
 
+  // Каждый день: каталог, заказы, баланс, уведомления. Профиль, настройки и выход — в кабинете (кнопка с именем).
   return (
     <nav className="appbar__nav" aria-label="Аккаунт">
       <NavLink to="/catalog" className="appbar__link">
         Блогеры
       </NavLink>
-      <NavLink to={homeFor(user.role)} className="appbar__link">
-        Кабинет
-      </NavLink>
-      {(user.role === 'blogger' || user.role === 'company') && (
+      {party && (
         <>
           <NavLink to="/orders" className="appbar__link">
             Заказы
@@ -92,18 +81,13 @@ export function AccountMenu() {
           </NavLink>
         </>
       )}
-      <NavLink to="/account/security" className="appbar__link">
-        <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
-        Безопасность
-      </NavLink>
-      {(user.role === 'blogger' || user.role === 'company') && <NotificationBell />}
-      <span className="appbar__who" title={user.email}>
-        <span className="appbar__email">{user.email}</span>
-        <span className="appbar__role">{ROLE_TITLE[user.role]}</span>
-      </span>
-      <Button variant="ghost" onClick={signOut} loading={leaving} loadingLabel="Выходим" icon={<LogOut size={16} strokeWidth={1.75} />}>
-        Выйти
-      </Button>
+      {!party && (
+        <NavLink to="/admin" className="appbar__link">
+          Модерация
+        </NavLink>
+      )}
+      {party && <NotificationBell />}
+      <AccountChip user={user} />
     </nav>
   );
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import type { RouteObject } from 'react-router';
 import { AppShell, NotFoundPage } from './AppShell';
+import { CabinetLayout } from './CabinetLayout';
 import { GuestOnly, PageLoader, RequireAuth, RequireRole } from './guards';
 
 /**
@@ -28,10 +29,12 @@ const order = () => import('@/pages/orders/OrderPage');
 
 /** Карта маршрутов. Доступ: GuestOnly — только гости, RequireAuth — вошедшие, RequireRole — нужная роль. */
 export const routes: RouteObject[] = [
-  { index: true, element: page(() => import('@/pages/SystemPage'), 'SystemPage') },
+  // Витрина дизайн-системы — только при разработке; в сборку для прода её маршрут не попадает.
+  ...(import.meta.env.DEV ? [{ path: 'dev/system', element: page(() => import('@/pages/SystemPage'), 'SystemPage') }] : []),
   {
     element: <AppShell />,
     children: [
+      { index: true, element: page(() => import('@/pages/home/HomePage'), 'HomePage') },
       {
         element: <GuestOnly />,
         children: [
@@ -51,20 +54,35 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
-          { path: 'account/security', element: page(account, 'SecurityPage') },
           { path: 'notifications', element: page(() => import('@/pages/notifications/NotificationsPage'), 'NotificationsPage') },
           {
-            path: 'settings/notifications',
-            element: page(() => import('@/pages/notifications/NotificationSettingsPage'), 'NotificationSettingsPage'),
-          },
-          { element: <RequireRole roles={['blogger']} />, children: [{ path: 'blogger', element: page(blogger, 'BloggerCabinetPage') }] },
-          {
-            element: <RequireRole roles={['company']} />,
+            // Кабинет: разделы слева — профиль, настройки аккаунта, выход.
+            element: <CabinetLayout />,
             children: [
-              { path: 'company', element: page(company, 'CompanyCabinetPage') },
-              { path: 'wallet/top-ups/:topUpId', element: page(topUp, 'TopUpPage') },
+              { path: 'account/security', element: page(account, 'SecurityPage') },
+              { path: 'account/data', element: page(() => import('@/pages/account/DataPage'), 'DataPage') },
+              {
+                path: 'settings/notifications',
+                element: page(() => import('@/pages/notifications/NotificationSettingsPage'), 'NotificationSettingsPage'),
+              },
+              {
+                element: <RequireRole roles={['blogger']} />,
+                children: [
+                  { path: 'blogger', element: page(blogger, 'BloggerCabinetPage') },
+                  { path: 'blogger/channels', element: page(blogger, 'BloggerChannelsPage') },
+                  { path: 'blogger/calendar', element: page(blogger, 'BloggerCalendarPage') },
+                ],
+              },
+              {
+                element: <RequireRole roles={['company']} />,
+                children: [
+                  { path: 'company', element: page(company, 'CompanyCabinetPage') },
+                  { path: 'company/requisites', element: page(company, 'CompanyRequisitesPage') },
+                ],
+              },
             ],
           },
+          { element: <RequireRole roles={['company']} />, children: [{ path: 'wallet/top-ups/:topUpId', element: page(topUp, 'TopUpPage') }] },
           {
             element: <RequireRole roles={['blogger', 'company']} />,
             children: [

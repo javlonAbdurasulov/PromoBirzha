@@ -230,13 +230,26 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done правок интерфейса, партия 1 (ADR 0019)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Гость видит лендинг; вошедший сразу попадает в кабинет; витрина дизайн-системы — только `/dev/system` в dev | `pages/home/home.test.tsx` |
+| В шапке — имя компании или основной @аккаунт блогера, без почты; «Заказы» и «Баланс» на месте | `cabinet.test.tsx` («Кабинет: @aziz_tech»), `company.test.tsx` |
+| Кабинет с вертикальными разделами слева; «Безопасность», «Мои данные», «Уведомления» и «Выйти» — внутри | `cabinet.test.tsx`, `company.test.tsx`, `DataPage.test.tsx`, `SecurityPage.test.tsx` |
+| Блогер выбирает основной аккаунт; удалил площадку — выбор сброшен | `BloggerProfileTests.Blogger_chooses_the_main_account…`, `cabinet.test.tsx` |
+| Меню аккаунта в шапке: разделы кабинета и «Выйти», Escape закрывает | `app/AccountChip.test.tsx` |
+| Не выбрал основной аккаунт при нескольких площадках — напоминание в профиле и кнопка «Оставить» | `cabinet.test.tsx`, `BloggerProfileTests` (`primaryChannelChosen`) |
+| Публичный профиль: крупно основной @аккаунт, имя под ним, основная площадка первой | `pages/public/public.test.tsx` |
+| В каталоге, заказах, переписке, отзывах и уведомлениях блогер — @аккаунт, а не имя | `catalog.test.tsx`, `trust.test.tsx`, `TrustDomainTests` |
+
 ## Definition of Done «полезно до запуска» (ADR 0018)
 
 | Пункт | Чем подтверждается |
 |---|---|
-| Выгрузка своих данных одним JSON без секретов | `AccountDataTests.Export_is_a_json_file…`, `DataSection.test.tsx` |
-| Удаление: пароль, выход везде, профиль пропал, почту можно занять снова; нельзя с деньгами или открытым заказом | `AccountDataTests`, `DataSection.test.tsx` |
-| Новая редакция документов: кабинет закрыт до согласия, «Безопасность» открыта | `AccountDataTests.New_terms_edition…`, `app/LegalGate.test.tsx` |
+| Выгрузка своих данных одним JSON без секретов | `AccountDataTests.Export_is_a_json_file…`, `DataPage.test.tsx` |
+| Удаление: пароль, выход везде, профиль пропал, почту можно занять снова; нельзя с деньгами или открытым заказом | `AccountDataTests`, `DataPage.test.tsx` |
+| Новая редакция документов: кабинет закрыт до согласия, «Мои данные» открыты | `AccountDataTests.New_terms_edition…`, `app/LegalGate.test.tsx` |
 | Пароль из утечек отклоняется; сервис утечек молчит — пароль принимается | `BreachedPasswordTests`, `BreachedPasswordsTests` (unit) |
 | Несуществующая почта блокируется так же, как настоящая; почта в Redis не хранится | `BreachedPasswordTests.Unknown_address_is_locked…` |
 | Токен обновляется за минуту до истечения | `shared/auth/proactive.test.ts` |

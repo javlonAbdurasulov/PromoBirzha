@@ -11,10 +11,10 @@ import { renderApp } from '@/test/renderApp';
 
 const BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
 
-async function openCabinet() {
+async function openCabinet(path = '/blogger/channels') {
   mockSignedIn('blogger@example.com');
   await startSession();
-  return renderApp('/blogger');
+  return renderApp(path);
 }
 
 async function addTelegram(user: ReturnType<typeof userEvent.setup>) {
@@ -31,18 +31,23 @@ async function addTelegram(user: ReturnType<typeof userEvent.setup>) {
 describe('кабинет блогера', () => {
   it('без профиля — анкета; после создания появляются площадки и даты', async () => {
     const user = userEvent.setup();
-    await openCabinet();
+    await openCabinet('/blogger');
 
     await screen.findByRole('heading', { name: 'Профиль блогера' });
-    expect(screen.queryByRole('heading', { name: 'Площадки и цены' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Фото и обложка' })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Имя или название блога'), 'Азиз Рахимов');
     await user.type(screen.getByLabelText('Тематика'), 'IT и гаджеты');
     await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
 
-    expect(await screen.findByRole('heading', { name: 'Площадки и цены' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Свободные даты' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Азиз Рахимов' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Фото и обложка' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Как видят заказчики' })).toBeInTheDocument();
+
+    // Площадки и даты — свои разделы кабинета слева.
+    const nav = screen.getByRole('navigation', { name: 'Разделы кабинета' });
+    await user.click(within(nav).getByRole('link', { name: 'Площадки и цены' }));
+    expect(await screen.findByText('Пока нет ни одной площадки')).toBeInTheDocument();
   });
 
   it('площадка: имя из ссылки, охват «со слов блогера», код → на проверку', async () => {
@@ -53,7 +58,8 @@ describe('кабинет блогера', () => {
 
     await addTelegram(user);
 
-    const row = (await screen.findByRole('link', { name: /@aziz_tech/ })).closest('li') as HTMLElement;
+    const channels = await screen.findByRole('list', { name: 'Площадки' });
+    const row = (await within(channels).findByRole('link', { name: /@aziz_tech/ })).closest('li') as HTMLElement;
     expect(within(row).getByText('≈ 4,2 тыс. просмотров')).toBeInTheDocument();
     expect(within(row).getByText('со слов блогера')).toBeInTheDocument();
     expect(within(row).getByText('в среднем на публикацию за 30 дней, по 20 публикациям')).toBeInTheDocument();
@@ -61,6 +67,9 @@ describe('кабинет блогера', () => {
 
     await user.click(within(row).getByRole('button', { name: 'Код в описании — проверить' }));
     expect(await within(row).findByText(/Ждёт проверки модератора/)).toBeInTheDocument();
+
+    // Площадка одна — она и есть основной аккаунт: в шапке блогер виден под ней.
+    expect(screen.getByRole('button', { name: 'Аккаунт: @aziz_tech' })).toBeInTheDocument();
   });
 
   it('цены уходят в минимальных единицах, только по форматам площадки', async () => {
@@ -96,7 +105,7 @@ describe('кабинет блогера', () => {
       if (request.url.endsWith('/api/blogger/availability')) sent = await request.clone().json();
     });
     mockOwnProfile(BLOGGER_ID, { version: 4 });
-    await openCabinet();
+    await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
 
     const tomorrow = addDays(todayIn('Asia/Tashkent'), 1);
@@ -115,7 +124,7 @@ describe('кабинет блогера', () => {
   it('правка из другой вкладки: 409 и кнопка загрузить свежую версию', async () => {
     const user = userEvent.setup();
     mockOwnProfile(BLOGGER_ID, { version: 4 });
-    await openCabinet();
+    await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
     mockOwnProfile(BLOGGER_ID, { version: 9 });
 
@@ -161,5 +170,49 @@ describe('кабинет блогера', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
 
     await waitFor(() => expect(within(dialog).getByLabelText('Аккаунт')).toHaveAccessibleDescription(/Этот аккаунт уже добавлен/));
+  });
+});
+
+describe('основной аккаунт', () => {
+  it('блогер с двумя площадками выбирает, под каким аккаунтом его видят', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await addTelegram(user);
+    expect(screen.queryByRole('heading', { name: 'Основной аккаунт' })).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
+    await user.selectOptions(within(dialog).getByLabelText('Площадка'), 'instagram');
+    await user.type(within(dialog).getByLabelText('Аккаунт'), 'aziz.reviews');
+    await user.type(within(dialog).getByLabelText('Подписчики'), '9000');
+    await user.type(within(dialog).getByLabelText('Просмотры'), '2100');
+    await user.type(within(dialog).getByLabelText('По скольким публикациям'), '12');
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const main = await screen.findByRole('group', { name: 'Основной аккаунт' });
+    expect(within(main).getByRole('radio', { name: /@aziz_tech/ })).toBeChecked();
+    // Не выбирал — видно, что выбор сделан за него, и его можно оставить одной кнопкой.
+    expect(screen.getByText(/пока основным считается @aziz_tech/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Оставить @aziz_tech' })).toBeInTheDocument();
+
+    // В профиле — напоминание выбрать.
+    const nav = screen.getByRole('navigation', { name: 'Разделы кабинета' });
+    await user.click(within(nav).getByRole('link', { name: 'Профиль' }));
+    const hint = await screen.findByRole('complementary', { name: 'Выберите, какой аккаунт видят компании' });
+    await user.click(within(hint).getByRole('link', { name: 'Выбрать аккаунт' }));
+
+    const again = await screen.findByRole('group', { name: 'Основной аккаунт' });
+    await user.click(within(again).getByRole('radio', { name: /@aziz\.reviews/ }));
+
+    expect(await screen.findByText('Основной аккаунт выбран.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Аккаунт: @aziz.reviews' })).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /^Оставить/ })).not.toBeInTheDocument();
+
+    await user.click(within(nav).getByRole('link', { name: 'Профиль' }));
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('complementary', { name: /Выберите, какой аккаунт/ })).not.toBeInTheDocument();
   });
 });

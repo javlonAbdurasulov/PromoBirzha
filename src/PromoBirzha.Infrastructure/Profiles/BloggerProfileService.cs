@@ -125,6 +125,23 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
         return saved;
     }
 
+    public async Task<Result<OwnBloggerProfileResponse>> SetPrimaryChannelAsync(
+        Guid userId,
+        SetPrimaryChannelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ChannelNotFound);
+        }
+
+        var chosen = profile.SetPrimaryChannel(request.ChannelId, time.GetUtcNow());
+        return chosen.IsFailure
+            ? Result.Failure<OwnBloggerProfileResponse>(chosen.Error)
+            : await SaveAndMapAsync(profile, cancellationToken);
+    }
+
     public async Task<Result<OwnChannelResponse>> ReplacePricesAsync(
         Guid userId,
         Guid channelId,
