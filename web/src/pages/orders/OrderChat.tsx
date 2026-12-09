@@ -13,6 +13,7 @@ import { toNumber } from '@/shared/api/required';
 import type { Order, OrderMessage, OrderSide } from '@/shared/api/types';
 import { useHubStatus, watchOrder } from '@/shared/realtime/orderHub';
 import { Button, Card, FormAlert, Skeleton } from '@/shared/ui';
+import { PLATFORM_TIME_ZONE, tashkentDayOf } from '@/shared/lib/date';
 
 const MAX_LENGTH = 2000;
 /** Без живого соединения переписка подтягивается опросом. */
@@ -27,12 +28,12 @@ interface Pending {
   failed: string | null;
 }
 
-const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const dayTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
+const dayTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 function when(iso: string): string {
   const date = new Date(iso);
-  return date.toDateString() === new Date().toDateString() ? time.format(date) : dayTime.format(date);
+  return tashkentDayOf(date) === tashkentDayOf(new Date()) ? time.format(date) : dayTime.format(date);
 }
 
 /**

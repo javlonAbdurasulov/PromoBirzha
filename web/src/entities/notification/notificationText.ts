@@ -1,4 +1,5 @@
 import type { NotificationKind } from '@/shared/api/types';
+import { PLATFORM_TIME_ZONE, tashkentDayOf } from '@/shared/lib/date';
 
 /** Категории — как их видит человек в настройках и в списке. */
 export const KIND_TITLE: Record<NotificationKind, string> = {
@@ -47,12 +48,11 @@ export const ROLE_TITLE_SHORT: Record<string, string> = {
   system: 'система',
 };
 
-const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const dayMonth = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
-const dayMonthYear = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+// Время — по Ташкенту, где бы ни открыли сайт.
+const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
+const dayMonth = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: PLATFORM_TIME_ZONE });
+const dayMonthYear = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Когда пришло уведомление: «только что», «12 мин назад», «сегодня в 14:30», «вчера в 09:05»,
@@ -63,11 +63,13 @@ export function formatWhen(iso: string, now: Date = new Date()): string {
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
   if (minutes < 1) return 'только что';
   if (minutes < 60) return `${minutes} мин назад`;
-  if (sameDay(date, now)) return `сегодня в ${time.format(date)}`;
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (sameDay(date, yesterday)) return `вчера в ${time.format(date)}`;
-  const day = date.getFullYear() === now.getFullYear() ? dayMonth.format(date) : dayMonthYear.format(date);
-  return `${day} в ${time.format(date)}`;
+  const day = tashkentDayOf(date);
+  const today = tashkentDayOf(now);
+  if (day === today) return `сегодня в ${time.format(date)}`;
+  // В Ташкенте нет перехода на летнее время: сутки назад — это вчера.
+  if (day === tashkentDayOf(new Date(now.getTime() - DAY_MS))) return `вчера в ${time.format(date)}`;
+  const label = day.slice(0, 4) === today.slice(0, 4) ? dayMonth.format(date) : dayMonthYear.format(date);
+  return `${label} в ${time.format(date)}`;
 }
 
 /** Ссылка из уведомления — путь внутри приложения без домена («orders/…», «wallet»). Чужие адреса не открываем. */

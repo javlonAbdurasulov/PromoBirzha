@@ -30,7 +30,6 @@ internal static class ProfileTestKit
             niche = "Еда и рестораны",
             city = "Ташкент",
             about = "Обзоры кафе Ташкента",
-            timeZone = "Asia/Tashkent",
         });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         return token;

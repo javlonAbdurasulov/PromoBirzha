@@ -8,9 +8,10 @@ import { ApiError } from '@/shared/api/problem';
 import type { PendingOwnership } from '@/shared/api/types';
 import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, useToast } from '@/shared/ui';
 import './moderation.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const REASON_MAX = 300;
-const requestedAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const requestedAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 /**
  * Очередь подтверждения владения. Модератор открывает аккаунт, ищет код в описании

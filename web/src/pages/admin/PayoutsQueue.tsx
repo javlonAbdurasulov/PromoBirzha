@@ -8,8 +8,9 @@ import type { StaffPayout } from '@/shared/api/types';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 import './moderation.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
-const requested = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const requested = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 type Action = { kind: 'paid' | 'reject'; payout: StaffPayout } | null;
 

@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { VerificationBadge } from '@/entities';
-import { formatRange, todayIn } from '@/features/profile/calendar';
+import { MonthCalendar, VerificationBadge } from '@/entities';
+import { addDays, expandRanges } from '@/features/profile/calendar';
 import { mainChannelOf } from '@/features/profile/mainChannel';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
@@ -11,13 +11,13 @@ import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } 
 import { ApiError } from '@/shared/api/problem';
 import type { DateRange, PriceInfo, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
+import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
 import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NEAREST_RANGES = 4;
 
 /** Публичный профиль блогера — то, что видит заказчик. Каждая цифра — с пояснением, откуда она. */
 export function BloggerPublicPage() {
@@ -62,7 +62,7 @@ export function BloggerPublicPage() {
   }
 
   const data = profile.data;
-  const today = todayIn('Asia/Tashkent');
+  const today = todayInTashkent();
   const upcoming = data.availability.filter((range) => range.to >= today);
   // Компания выбирает аккаунт, а не человека: крупно — основной @аккаунт, имя и фамилия — под ним.
   const main = mainChannelOf(data);
@@ -128,7 +128,7 @@ export function BloggerPublicPage() {
 
       <section className="public__section" aria-labelledby="public-dates">
         <h2 id="public-dates">Свободные даты</h2>
-        <FreeDates ranges={upcoming} />
+        <FreeDates ranges={upcoming} today={today} />
       </section>
 
       <ReviewsSection profile={data} />
@@ -203,15 +203,17 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
   );
 }
 
-function FreeDates({ ranges }: { ranges: DateRange[] }) {
+/** Свободные даты календарём: залитые дни — свободные. Компания выбирает день уже в заказе. */
+function FreeDates({ ranges, today }: { ranges: DateRange[]; today: string }) {
   if (ranges.length === 0) {
     return <p className="public__muted">Свободных дат пока нет.</p>;
   }
-  const shown = ranges.slice(0, NEAREST_RANGES);
+  const free = expandRanges(ranges);
+  const nearest = ranges[0]?.from;
   return (
-    <p>
-      Ближайшие: {shown.map(formatRange).join(', ')}
-      {ranges.length > shown.length && <span className="public__muted"> и ещё {ranges.length - shown.length}</span>}
-    </p>
+    <>
+      {nearest && <p>Ближайший свободный день — {formatWeekdayDayMonth(nearest)}.</p>}
+      <MonthCalendar today={today} lastDay={addDays(today, 365)} free={free} label="Свободные даты блогера" />
+    </>
   );
 }

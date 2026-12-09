@@ -32,7 +32,6 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
         var niche = ProfileValidation.Text(errors, "niche", request.Niche, BloggerProfile.NicheMaxLength, required: true, minLength: 2);
         var city = ProfileValidation.Text(errors, "city", request.City, BloggerProfile.CityMaxLength, required: false);
         var about = ProfileValidation.Text(errors, "about", request.About, BloggerProfile.AboutMaxLength, required: false);
-        var timeZone = ProfileValidation.TimeZone(errors, "timeZone", string.IsNullOrWhiteSpace(request.TimeZone) ? Market.DefaultTimeZone : request.TimeZone);
         if (errors.HasErrors)
         {
             return Result.Failure<OwnBloggerProfileResponse>(errors.ToError());
@@ -50,7 +49,7 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
             ExpectVersion(profile, request.Version);
         }
 
-        profile.UpdateDetails(displayName!, niche!, city, about, timeZone!, now);
+        profile.UpdateDetails(displayName!, niche!, city, about, now);
         return await SaveAndMapAsync(profile, cancellationToken);
     }
 
@@ -215,7 +214,7 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
         ExpectVersion(profile, request.Version);
         var now = time.GetUtcNow();
         var ranges = (request.Ranges ?? []).Select(r => new DateRange(r.From, r.To)).ToList();
-        var replaced = profile.ReplaceAvailability(ranges, ProfileValidation.Today(profile.TimeZone, now), now);
+        var replaced = profile.ReplaceAvailability(ranges, ProfileValidation.Today(Market.DefaultTimeZone, now), now);
         return replaced.IsFailure
             ? Result.Failure<OwnBloggerProfileResponse>(replaced.Error)
             : await SaveAndMapAsync(profile, cancellationToken);
@@ -233,7 +232,7 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
 
         var trust = await Reviews.TrustQueries.ForBloggerAsync(db, profile.Id, cancellationToken);
         var latest = await Reviews.TrustQueries.LatestForBloggerAsync(db, profile.Id, 3, cancellationToken);
-        return Result.Success(profile.ToPublic(Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()), trust, latest));
+        return Result.Success(profile.ToPublic(Market, ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow()), trust, latest));
     }
 
     public MarketResponse GetMarket() => new(
@@ -305,7 +304,7 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
     }
 
     private Task<OwnBloggerProfileResponse> ToOwnAsync(BloggerProfile profile, CancellationToken cancellationToken) =>
-        profile.ToOwnAsync(db, Market, ProfileValidation.Today(profile.TimeZone, time.GetUtcNow()), cancellationToken);
+        profile.ToOwnAsync(db, Market, ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow()), cancellationToken);
 
     private async Task<Result<OwnBloggerProfileResponse>> SaveAndMapAsync(BloggerProfile profile, CancellationToken cancellationToken)
     {

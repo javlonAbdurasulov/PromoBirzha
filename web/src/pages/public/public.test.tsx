@@ -22,7 +22,10 @@ describe('публичный профиль блогера', () => {
     expect(within(instagram).getByText('Владение аккаунтом ещё не подтверждено')).toBeInTheDocument();
     expect(within(instagram).getByText('со слов блогера')).toBeInTheDocument();
 
-    expect(screen.getByText(/^Ближайшие:/)).toBeInTheDocument();
+    // Свободные даты — календарём: залитые дни подписаны «свободно».
+    const calendar = screen.getByRole('group', { name: 'Свободные даты блогера' });
+    expect(within(calendar).getAllByRole('img', { name: /, свободно$/ }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/^Ближайший свободный день —/)).toBeInTheDocument();
   });
 
   it('несуществующий профиль', async () => {

@@ -44,9 +44,6 @@ public sealed class BloggerProfile : Entity
 
     public string? About { get; private set; }
 
-    /// <summary>Часовой пояс IANA, например <c>Asia/Tashkent</c>. От него считается «сегодня» для календаря.</summary>
-    public string TimeZone { get; private set; } = "Asia/Tashkent";
-
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -109,13 +106,12 @@ public sealed class BloggerProfile : Entity
         UpdatedAt = now;
     }
 
-    public void UpdateDetails(string displayName, string niche, string? city, string? about, string timeZone, DateTimeOffset now)
+    public void UpdateDetails(string displayName, string niche, string? city, string? about, DateTimeOffset now)
     {
         DisplayName = displayName;
         Niche = niche;
         City = city;
         About = about;
-        TimeZone = timeZone;
         Touch(now);
     }
 

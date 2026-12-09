@@ -6,9 +6,10 @@ import { notificationKeys, notificationsApi } from '@/features/notifications/not
 import { ApiError } from '@/shared/api/problem';
 import type { TelegramLink } from '@/shared/api/types';
 import { Button, Card, ErrorState, FormAlert, Skeleton, useToast } from '@/shared/ui';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
-const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const since = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
+const since = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
 
 /** Пока ждём «Start» в боте, спрашиваем сервер раз в 3 секунды: привязка случается в Telegram, не на сайте. */
 const WAIT_POLL_MS = 3_000;

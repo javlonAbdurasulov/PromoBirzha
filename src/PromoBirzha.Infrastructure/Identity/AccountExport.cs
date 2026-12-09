@@ -137,7 +137,6 @@ internal static class AccountExport
                 blogger.Niche,
                 blogger.City,
                 blogger.About,
-                blogger.TimeZone,
                 blogger.CreatedAt,
                 channels = blogger.Channels.Select(c => new
                 {

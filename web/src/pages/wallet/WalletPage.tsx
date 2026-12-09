@@ -14,6 +14,7 @@ import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, ErrorState, FormAlert, Skeleton, TextField } from '@/shared/ui';
 import { PayoutSection } from './PayoutSection';
 import './wallet.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const KIND_LABEL: Record<OperationKind, string> = {
   topUp: 'Пополнение',
@@ -25,7 +26,7 @@ const KIND_LABEL: Record<OperationKind, string> = {
   topUpRefund: 'Возврат оплаты пополнения',
 };
 
-const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 /** Баланс: у компании — пополнение и заморозка под заказы, у блогера — заработок и вывод на счёт. */
 export function WalletPage() {
@@ -166,7 +167,7 @@ function TopUpForm({ wallet }: { wallet: Wallet }) {
   );
 }
 
-const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
 const SHOWN = 5;
 
 /** Пополнения компании с чеками: чек — ссылка на сайт налоговой, его можно показать бухгалтеру. */

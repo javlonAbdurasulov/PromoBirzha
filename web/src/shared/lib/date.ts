@@ -9,9 +9,38 @@ export function toDateOnly(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Время платформы. Все даты и часы — по Ташкенту, где бы ни открыли сайт: «сегодня», сроки, время сообщений.
+ * Свой часовой пояс никто не настраивает (ADR 0020).
+ */
+export const PLATFORM_TIME_ZONE = 'Asia/Tashkent';
+
+const tashkentDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: PLATFORM_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** День момента времени по Ташкенту: «2026-12-08». */
+export const tashkentDayOf = (moment: Date): string => tashkentDay.format(moment);
+
+/** «Сегодня» по Ташкенту, а не по часам браузера. */
+export const todayInTashkent = (now: Date = new Date()): string => tashkentDayOf(now);
+
 export function parseDateOnly(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+}
+
+/** Дни от `a` до `b` включительно («YYYY-MM-DD»), в любом порядке концов. */
+export function daysBetween(a: string, b: string): string[] {
+  const [from, to] = a <= b ? [a, b] : [b, a];
+  const days: string[] = [];
+  for (const date = parseDateOnly(from); toDateOnly(date) <= to; date.setDate(date.getDate() + 1)) {
+    days.push(toDateOnly(date));
+  }
+  return days;
 }
 
 const weekdayShort = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });

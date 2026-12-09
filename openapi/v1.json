@@ -6164,7 +6164,6 @@
           "niche",
           "city",
           "about",
-          "timeZone",
           "hasVerifiedChannel",
           "channels",
           "availability",
@@ -6193,9 +6192,6 @@
               "null",
               "string"
             ]
-          },
-          "timeZone": {
-            "type": "string"
           },
           "hasVerifiedChannel": {
             "type": "boolean"
@@ -7078,8 +7074,7 @@
           "displayName",
           "niche",
           "city",
-          "about",
-          "timeZone"
+          "about"
         ],
         "type": "object",
         "properties": {
@@ -7100,9 +7095,6 @@
               "null",
               "string"
             ]
-          },
-          "timeZone": {
-            "type": "string"
           },
           "version": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

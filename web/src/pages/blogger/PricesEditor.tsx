@@ -110,6 +110,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
                 {row.format !== 'story' && (
                   <TextField
                     label="Не удалять, дней"
+                    hint="0 — не удалять никогда"
                     inputMode="numeric"
                     value={row.keepDays}
                     onChange={(event) => update(row.format, { keepDays: event.target.value.replace(/\D/g, '').slice(0, 3) })}

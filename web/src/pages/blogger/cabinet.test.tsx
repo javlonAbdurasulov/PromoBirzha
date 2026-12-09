@@ -4,12 +4,14 @@ import { http, HttpResponse } from 'msw';
 import { mockSignedIn } from '@/mocks/auth';
 import { mockOwnProfile } from '@/mocks/profiles';
 import { server } from '@/mocks/server';
-import { addDays, todayIn } from '@/features/profile/calendar';
+import { addDays } from '@/features/profile/calendar';
+import { todayInTashkent } from '@/shared/lib/date';
 import { startSession } from '@/shared/auth';
 import { parseDateOnly } from '@/shared/lib/date';
 import { renderApp } from '@/test/renderApp';
 
 const BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
+const dayLabel = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
 async function openCabinet(path = '/blogger/channels') {
   mockSignedIn('blogger@example.com');
@@ -98,7 +100,7 @@ describe('кабинет блогера', () => {
     server.events.removeAllListeners();
   });
 
-  it('календарь: отмеченный день сохраняется периодом с версией профиля', async () => {
+  it('календарь: выбранные дни становятся свободными и сохраняются периодом с версией профиля', async () => {
     const user = userEvent.setup();
     let sent: unknown = null;
     server.events.on('request:start', async ({ request }) => {
@@ -108,17 +110,68 @@ describe('кабинет блогера', () => {
     await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
 
-    const tomorrow = addDays(todayIn('Asia/Tashkent'), 1);
-    const label = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' }).format(parseDateOnly(tomorrow));
-    const day = screen.getByRole('button', { name: label });
+    const today = todayInTashkent();
+    const tomorrow = addDays(today, 1);
+    const dayName = (day: string) => dayLabel.format(parseDateOnly(day));
+    const day = screen.getByRole('button', { name: `${dayName(tomorrow)}, занято` });
     expect(day).toHaveAttribute('aria-pressed', 'false');
     await user.click(day);
     expect(day).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Выбрано: 1 день')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Сделать свободными' }));
+    expect(screen.getByRole('button', { name: `${dayName(tomorrow)}, свободно` })).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
     expect(await screen.findByText('Свободные даты сохранены.')).toBeInTheDocument();
     expect(sent).toEqual({ ranges: [{ from: tomorrow, to: tomorrow }], version: 4 });
     server.events.removeAllListeners();
+  });
+
+  it('календарь: «свободны все, кроме выбранных» — на год вперёд без выбранного дня', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.url.endsWith('/api/blogger/availability')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    await openCabinet('/blogger/calendar');
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+
+    const today = todayInTashkent();
+    const day = addDays(today, 2);
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${dayLabel.format(parseDateOnly(day))},`) }));
+    await user.click(screen.getByRole('button', { name: 'Свободны все, кроме выбранных' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
+
+    expect(await screen.findByText('Свободные даты сохранены.')).toBeInTheDocument();
+    expect(sent).toEqual({
+      ranges: [
+        { from: today, to: addDays(today, 1) },
+        { from: addDays(today, 3), to: addDays(today, 365) },
+      ],
+      version: 4,
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('календарь: «заняты все, кроме выбранных» оставляет свободным только выбранное, Shift — диапазон', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    await openCabinet('/blogger/calendar');
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+
+    const today = todayInTashkent();
+    const name = (offset: number) => new RegExp(`^${dayLabel.format(parseDateOnly(addDays(today, offset)))},`);
+    await user.click(screen.getByRole('button', { name: name(1) }));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByRole('button', { name: name(3) }));
+    await user.keyboard('{/Shift}');
+    expect(screen.getByText('Выбрано: 3 дня')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Заняты все, кроме выбранных' }));
+    expect(screen.getByText(/^Свободно 3 дня, ближайший —/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: name(4) })).toHaveAccessibleName(/, занято$/);
   });
 
   it('правка из другой вкладки: 409 и кнопка загрузить свежую версию', async () => {
@@ -128,7 +181,8 @@ describe('кабинет блогера', () => {
     await screen.findByRole('heading', { name: 'Свободные даты' });
     mockOwnProfile(BLOGGER_ID, { version: 9 });
 
-    await user.click(screen.getAllByRole('button', { name: /,/ }).find((b) => !(b as HTMLButtonElement).disabled) as HTMLElement);
+    await user.click(screen.getAllByRole('button', { name: /, занято$/ }).find((b) => !(b as HTMLButtonElement).disabled) as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'Сделать свободными' }));
     await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
 
     expect(await screen.findByText('Профиль изменился в другой вкладке.')).toBeInTheDocument();

@@ -6,13 +6,13 @@ import { describeError } from '@/features/auth/serverErrors';
 import { formatMoment, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { walletKeys } from '@/features/payments/paymentsApi';
-import { todayIn } from '@/features/profile/calendar';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
+import { keepText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AccountRole, Order } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
-import { formatOnDate, formatWeekdayDayMonth } from '@/shared/lib/date';
+import { formatOnDate, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
@@ -20,7 +20,6 @@ import { OrderChat } from './OrderChat';
 import { ReviewCard } from './ReviewCard';
 import './orders.css';
 
-const DAYS = { one: 'день', few: 'дня', many: 'дней' };
 const HOURS = { one: 'час', few: 'часа', many: 'часов' };
 
 /** Один заказ: условия, что сейчас происходит и что можно сделать именно вам. */
@@ -133,13 +132,13 @@ function terms(order: Order): string {
   const pin = toNumber(order.pinHours);
   const keep = toNumber(order.keepDays);
   if (pin) parts.push(`закреп ${plural(pin, HOURS)}`);
-  if (keep) parts.push(`не удалять ${plural(keep, DAYS)}`);
+  if (keep !== null) parts.push(keepText(keep));
   return parts.length > 0 ? parts.join(', ') : 'без особых условий';
 }
 
 /** Что сейчас происходит и какое действие — ваше. Одно главное действие на экран. */
 function NextStep({ order, role }: { order: Order; role: AccountRole }) {
-  const today = todayIn('Asia/Tashkent');
+  const today = todayInTashkent();
 
   switch (order.status) {
     case 'awaitingBlogger':

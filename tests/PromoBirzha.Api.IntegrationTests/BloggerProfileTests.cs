@@ -250,7 +250,7 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
         var token = await BloggerWithProfileAsync(client);
         var version = (await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/blogger/profile", token))).GetProperty("version").GetUInt32();
 
-        object Body(string name) => new { displayName = name, niche = "Еда", timeZone = "Asia/Tashkent", version };
+        object Body(string name) => new { displayName = name, niche = "Еда", version };
 
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, Body("Первая вкладка"))).StatusCode);
         var stale = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, Body("Вторая вкладка"));

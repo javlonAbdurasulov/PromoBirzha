@@ -4,11 +4,11 @@ import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
-import { expandRanges, todayIn } from '@/features/profile/calendar';
+import { expandRanges } from '@/features/profile/calendar';
 import { priceTerms } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
-import { formatWeekdayDayMonth } from '@/shared/lib/date';
+import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, FormAlert, Modal, Select, TextArea } from '@/shared/ui';
 
@@ -38,7 +38,7 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
   const wallet = useQuery({ queryKey: walletKeys.wallet, queryFn: paymentsApi.wallet });
 
   const days = useMemo(() => {
-    const today = todayIn('Asia/Tashkent');
+    const today = todayInTashkent();
     return [...expandRanges(profile.availability)].filter((d) => d > today).sort().slice(0, MAX_DAYS);
   }, [profile.availability]);
 

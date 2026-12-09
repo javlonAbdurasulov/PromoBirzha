@@ -1839,7 +1839,6 @@ export interface components {
             niche: string;
             city: null | string;
             about: null | string;
-            timeZone: string;
             hasVerifiedChannel: boolean;
             channels: components["schemas"]["OwnChannelResponse"][];
             availability: components["schemas"]["DateRangeDto"][];
@@ -2062,7 +2061,6 @@ export interface components {
             niche: string;
             city: null | string;
             about: null | string;
-            timeZone: string;
             /** Format: uint32 */
             version?: null | number | string;
         };

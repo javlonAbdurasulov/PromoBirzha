@@ -10,9 +10,10 @@ import { toNumber } from '@/shared/api/required';
 import type { ChannelStats, PendingStatsReview, StatsReview } from '@/shared/api/types';
 import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Select, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 import './moderation.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const REASON_MAX = 300;
-const submittedAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const submittedAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 const numberFormat = new Intl.NumberFormat('ru-RU');
 
 type Numbers = Pick<StatsReview, 'subscribers' | 'averageViews' | 'statsPeriodDays' | 'statsPostsCount'>;

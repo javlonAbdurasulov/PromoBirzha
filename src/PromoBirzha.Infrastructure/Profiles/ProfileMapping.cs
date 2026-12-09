@@ -74,7 +74,6 @@ internal static class ProfileMapping
         profile.Niche,
         profile.City,
         profile.About,
-        profile.TimeZone,
         profile.HasVerifiedChannel,
         profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id))).ToList(),
         profile.Availability.Where(a => a.To >= today).OrderBy(a => a.From).Select(a => new DateRangeDto(a.From, a.To)).ToList(),

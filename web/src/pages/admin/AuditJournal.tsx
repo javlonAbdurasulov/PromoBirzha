@@ -8,8 +8,9 @@ import { ApiError } from '@/shared/api/problem';
 import type { AuditEntry } from '@/shared/api/types';
 import { Button, Card, EmptyState, ErrorState, Select, Skeleton, TextField } from '@/shared/ui';
 import './moderation.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
-const when = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 const ACTION_OPTIONS = Object.entries(AUDIT_ACTION_TITLE).map(([value, label]) => ({ value, label }));
 

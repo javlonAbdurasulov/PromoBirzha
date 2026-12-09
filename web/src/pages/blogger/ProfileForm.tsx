@@ -3,11 +3,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
-import { TIME_ZONES } from '@/features/profile/labels';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
 import type { OwnBloggerProfile } from '@/shared/api/types';
-import { Button, Card, FormAlert, Select, TextArea, TextField, useToast } from '@/shared/ui';
+import { Button, Card, FormAlert, TextArea, TextField, useToast } from '@/shared/ui';
 import { useProfileCache } from './useProfileCache';
 
 const schema = z.object({
@@ -15,12 +14,11 @@ const schema = z.object({
   niche: z.string().trim().min(2, { error: 'Например: еда и рестораны, путешествия, IT.' }).max(60, { error: 'Не длиннее 60 символов.' }),
   city: z.string().trim().max(80, { error: 'Не длиннее 80 символов.' }),
   about: z.string().trim().max(1000, { error: 'Не длиннее 1000 символов.' }),
-  timeZone: z.string().min(1),
 });
 
 type Form = z.infer<typeof schema>;
 
-const FIELDS = ['displayName', 'niche', 'city', 'about', 'timeZone'] as const;
+const FIELDS = ['displayName', 'niche', 'city', 'about'] as const;
 
 /** Анкета. Сохраняется с версией профиля: правка из другой вкладки не перезапишется молча. */
 export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) {
@@ -40,7 +38,6 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
       niche: profile?.niche ?? '',
       city: profile?.city ?? '',
       about: profile?.about ?? '',
-      timeZone: profile?.timeZone ?? 'Asia/Tashkent',
     },
     resetOptions: { keepDirtyValues: true },
   });
@@ -53,7 +50,6 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
         niche: form.niche,
         city: form.city || null,
         about: form.about || null,
-        timeZone: form.timeZone,
         version: profile?.version ?? null,
       });
       cache.setProfile(saved);
@@ -95,13 +91,6 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
           <TextField label="Имя или название блога" autoComplete="nickname" error={errors.displayName?.message} {...register('displayName')} />
           <TextField label="Тематика" hint="Коротко, как в каталоге: «еда и рестораны»" error={errors.niche?.message} {...register('niche')} />
           <TextField label="Город" autoComplete="address-level2" error={errors.city?.message} {...register('city')} />
-          <Select
-            label="Часовой пояс"
-            hint="По нему считаются свободные даты"
-            options={TIME_ZONES.map((zone) => ({ value: zone.value, label: zone.label }))}
-            error={errors.timeZone?.message}
-            {...register('timeZone')}
-          />
         </div>
         <TextArea
           label="О себе"

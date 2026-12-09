@@ -194,6 +194,23 @@
   font-weight: 600;
   color: var(--color-text-3);
 }
+.reviews-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.reviews-summary__score {
+  font: 800 2.5rem / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.reviews-summary__details {
+  display: grid;
+  gap: var(--space-1);
+}
+.reviews-summary__counts {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .reviews {
   list-style: none;
   margin: 0;

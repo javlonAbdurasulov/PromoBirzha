@@ -1,4 +1,5 @@
 import type { AccountRole, Order, OrderState } from '@/shared/api/types';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 export const STATUS_LABEL: Record<OrderState, string> = {
   awaitingBlogger: 'Ждёт ответа блогера',
@@ -34,6 +35,6 @@ export function needsMyAction(order: Order, role: AccountRole): boolean {
   return false;
 }
 
-const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 export const formatMoment = (iso: string) => moment.format(new Date(iso));

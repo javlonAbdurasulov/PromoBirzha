@@ -206,6 +206,9 @@ describe('отзывы и рейтинг', () => {
     const reviews = screen.getByRole('region', { name: /Отзывы компаний/ });
     expect(within(reviews).getByText('Пост вышел вовремя, охват как обещали.')).toBeInTheDocument();
     expect(within(reviews).getByRole('img', { name: 'Оценка 4 из 5' })).toBeInTheDocument();
+    // Итог над списком — как в шапке профиля, чтобы не листать вверх.
+    expect(within(reviews).getByRole('img', { name: 'Средняя оценка 4,0 из 5' })).toBeInTheDocument();
+    expect(within(reviews).getByText('1 отзыв, 1 выполненная сделка')).toBeInTheDocument();
   });
 
   it('у нового блогера — «новый на платформе», а не ноль звёзд', async () => {

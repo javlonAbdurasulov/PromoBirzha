@@ -258,7 +258,7 @@ public sealed class ChannelPrice : Entity
     /// <summary>Сколько часов пост висит закреплённым (Telegram, Instagram).</summary>
     public int? PinHours { get; private set; }
 
-    /// <summary>Не удалять публикацию раньше стольких дней.</summary>
+    /// <summary>Не удалять публикацию раньше стольких дней; 0 — не удалять никогда, null — без условия.</summary>
     public int? KeepDays { get; private set; }
 
     public string? Note { get; private set; }
@@ -272,11 +272,12 @@ public sealed class ChannelPrice : Entity
             return Result.Failure<ChannelPrice>(ProfileErrors.PriceNotPositive);
         }
 
-        if (pinHours is < 0 or > 720 || keepDays is < 1 or > 365)
+        // 0 часов закрепа — без закрепа; 0 дней — пост не удаляется никогда.
+        if (pinHours is < 0 or > 720 || keepDays is < 0 or > 365)
         {
             return Result.Failure<ChannelPrice>(Error.Validation(
                 "price.terms_invalid",
-                "Закреп — от 0 до 720 часов, срок до удаления — от 1 до 365 дней."));
+                "Закреп — от 0 до 720 часов, срок до удаления — от 0 (не удалять никогда) до 365 дней."));
         }
 
         var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();

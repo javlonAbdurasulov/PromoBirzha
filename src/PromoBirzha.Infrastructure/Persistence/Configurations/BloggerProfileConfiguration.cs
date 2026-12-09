@@ -21,7 +21,6 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(p => p.Niche).HasMaxLength(BloggerProfile.NicheMaxLength).IsRequired();
         builder.Property(p => p.City).HasMaxLength(BloggerProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(BloggerProfile.AboutMaxLength);
-        builder.Property(p => p.TimeZone).HasMaxLength(64).IsRequired();
 
         // xmin: PostgreSQL меняет его при каждом обновлении строки — оптимистическая блокировка без своего столбца.
         builder.Property(p => p.Version).IsRowVersion();

@@ -56,7 +56,6 @@ public sealed record SaveBloggerProfileRequest(
     string Niche,
     string? City,
     string? About,
-    string TimeZone,
     uint? Version = null);
 
 /// <summary>
@@ -118,7 +117,6 @@ public sealed record OwnBloggerProfileResponse(
     string Niche,
     string? City,
     string? About,
-    string TimeZone,
     bool HasVerifiedChannel,
     IReadOnlyList<OwnChannelResponse> Channels,
     IReadOnlyList<DateRangeDto> Availability,

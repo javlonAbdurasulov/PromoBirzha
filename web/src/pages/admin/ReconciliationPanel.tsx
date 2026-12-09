@@ -6,8 +6,9 @@ import { toNumber } from '@/shared/api/required';
 import type { ReconciliationReport } from '@/shared/api/types';
 import { Button, Card, ErrorState, FormAlert, Skeleton } from '@/shared/ui';
 import './moderation.css';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
-const ranAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const ranAt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 /**
  * Сверка платежей Payme и Click с пополнениями, проводками и чеками. Сервер сам запускает её раз в сутки;

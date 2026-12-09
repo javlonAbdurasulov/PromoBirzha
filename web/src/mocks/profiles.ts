@@ -57,9 +57,9 @@ function demoProfile(): OwnProfile {
     niche: 'Еда и рестораны',
     city: 'Ташкент',
     about: 'Пишу про кафе и уличную еду Ташкента. Аудитория — 20–35 лет, в основном Ташкент и Самарканд.',
-    timeZone: 'Asia/Tashkent',
     hasVerifiedChannel: true,
     version: 7,
+    primaryChannelChosen: false,
     availability: [
       { from: inDays(2), to: inDays(4) },
       { from: inDays(9), to: inDays(9) },
@@ -166,11 +166,11 @@ export function mockOwnProfile(userId: string, patch: Partial<OwnProfile> = {}):
     niche: 'IT и гаджеты',
     city: null,
     about: null,
-    timeZone: 'Asia/Tashkent',
     hasVerifiedChannel: false,
     version: 1,
     availability: [],
     channels: [],
+    primaryChannelChosen: false,
     ...patch,
   };
   own.set(userId, profile);
@@ -352,7 +352,6 @@ export const profileHandlers = [
       niche: str(body['niche']).trim(),
       city: (body['city'] as string | null) ?? null,
       about: (body['about'] as string | null) ?? null,
-      timeZone: str(body['timeZone']) || 'Asia/Tashkent',
     });
     own.set(who.userId, saved);
     return HttpResponse.json(saved);

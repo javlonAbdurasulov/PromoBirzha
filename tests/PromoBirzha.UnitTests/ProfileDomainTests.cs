@@ -108,6 +108,20 @@ public sealed class ProfileDomainTests
     }
 
     [Fact]
+    public void Zero_days_means_the_post_is_never_deleted()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Telegram, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
+        var price = Money.Create(100_000_00, Currency.UZS);
+
+        Assert.True(profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Post, price, 0, 0, null)], Currency.UZS, _ => true, Now).IsSuccess);
+        Assert.Equal(0, Assert.Single(channel.Prices).KeepDays);
+        Assert.Equal(
+            "price.terms_invalid",
+            profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Post, price, 0, -1, null)], Currency.UZS, _ => true, Now).Error.Code);
+    }
+
+    [Fact]
     public void New_handle_restarts_ownership_check_and_new_numbers_are_declared_again()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
@@ -151,7 +165,7 @@ public sealed class ProfileDomainTests
     public void Anonymized_profile_has_no_name_prices_or_free_days_but_keeps_channels()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
-        profile.UpdateDetails("Дилноза", "Еда", "Ташкент", "О себе", "Asia/Tashkent", Now);
+        profile.UpdateDetails("Дилноза", "Еда", "Ташкент", "О себе", Now);
         var channel = profile.AddChannel(Platform.TikTok, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
         var price = Money.Create(100_000_00, Currency.UZS);
         Assert.True(profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Video, price, null, null, null)], Currency.UZS, _ => true, Now).IsSuccess);

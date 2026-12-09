@@ -1,15 +1,6 @@
 import type { DateRange } from '@/shared/api/types';
 import { parseDateOnly, toDateOnly } from '@/shared/lib/date';
 
-/** «Сегодня» у блогера: в его часовом поясе, а не в поясе браузера. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  } catch {
-    return toDateOnly(now);
-  }
-}
-
 export function addDays(day: string, count: number): string {
   const date = parseDateOnly(day);
   date.setDate(date.getDate() + count);

@@ -97,10 +97,10 @@ internal sealed partial class OrderService(
             }
 
             var now = time.GetUtcNow();
-            var bloggerToday = ProfileValidation.Today(profile.TimeZone, now);
+            var bloggerToday = ProfileValidation.Today(Market.DefaultTimeZone, now);
             if (request.PublishOn <= bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
             {
-                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по времени блогера) и не дальше чем через год."));
+                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по Ташкенту) и не дальше чем через год."));
             }
 
             if (!profile.IsFreeOn(request.PublishOn))
@@ -108,7 +108,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(OrderErrors.DayNotFree);
             }
 
-            var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, profile.TimeZone));
+            var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, Market.DefaultTimeZone));
             var order = Order.Place(
                 new OrderDraft(
                     request.RequestId,
@@ -312,7 +312,7 @@ internal sealed partial class OrderService(
             }
 
             var now = time.GetUtcNow();
-            var cancelled = order.Cancel(reason, await BloggerTodayAsync(order, now, cancellationToken), now);
+            var cancelled = order.Cancel(reason, PlatformToday(now), now);
             if (cancelled.IsFailure)
             {
                 return Result.Failure<Order>(cancelled.Error);
@@ -359,7 +359,7 @@ internal sealed partial class OrderService(
             var now = time.GetUtcNow();
             var published = order.MarkPublished(
                 url,
-                await BloggerTodayAsync(order, now, cancellationToken),
+                PlatformToday(now),
                 TimeSpan.FromHours(orders.Value.ConfirmHours),
                 now);
             if (published.IsFailure)
@@ -774,13 +774,10 @@ internal sealed partial class OrderService(
         });
     }
 
-    private async Task<DateOnly> BloggerTodayAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        var timeZone = await db.BloggerProfiles.Where(p => p.Id == order.BloggerProfileId).Select(p => p.TimeZone).FirstOrDefaultAsync(cancellationToken);
-        return ProfileValidation.Today(timeZone ?? Market.DefaultTimeZone, now);
-    }
+    /// <summary>«Сегодня» по Ташкенту: время у всех одно, свой часовой пояс никто не настраивает (ADR 0020).</summary>
+    private DateOnly PlatformToday(DateTimeOffset now) => ProfileValidation.Today(Market.DefaultTimeZone, now);
 
-    /// <summary>Начало дня в часовом поясе блогера, в UTC: PostgreSQL хранит timestamptz только с нулевым смещением.</summary>
+    /// <summary>Начало дня по времени платформы, в UTC: PostgreSQL хранит timestamptz только с нулевым смещением.</summary>
     private static DateTimeOffset StartOfDay(DateOnly day, string timeZoneId)
     {
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var found) ? found : TimeZoneInfo.Utc;
