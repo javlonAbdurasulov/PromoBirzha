@@ -60,6 +60,7 @@ function demoProfile(): OwnProfile {
     hasVerifiedChannel: true,
     version: 7,
     primaryChannelChosen: false,
+    timeZone: 'Asia/Tashkent',
     availability: [
       { from: inDays(2), to: inDays(4) },
       { from: inDays(9), to: inDays(9) },
@@ -171,6 +172,7 @@ export function mockOwnProfile(userId: string, patch: Partial<OwnProfile> = {}):
     availability: [],
     channels: [],
     primaryChannelChosen: false,
+    timeZone: 'Asia/Tashkent',
     ...patch,
   };
   own.set(userId, profile);

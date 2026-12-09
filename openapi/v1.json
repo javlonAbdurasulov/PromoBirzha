@@ -6238,6 +6238,10 @@
           "primaryChannelChosen": {
             "type": "boolean",
             "default": false
+          },
+          "timeZone": {
+            "type": "string",
+            "default": "Asia/Tashkent"
           }
         }
       },
