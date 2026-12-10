@@ -14,7 +14,7 @@ import { toNumber } from '@/shared/api/required';
 import type { AccountRole, Operation, OperationKind, PaymentMethod, TopUp, Wallet } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, Card, ErrorState, FormAlert, Skeleton, TextField } from '@/shared/ui';
+import { Button, Card, ErrorState, FormAlert, Skeleton, TextField, useBackState } from '@/shared/ui';
 import { PayoutSection } from './PayoutSection';
 import './wallet.css';
 import { formatWeekdayDayMonth, PLATFORM_TIME_ZONE } from '@/shared/lib/date';
@@ -123,6 +123,7 @@ function Summary({ wallet, role }: { wallet: Wallet; role: AccountRole | null })
 
 /** Из чего складывается «В заказах» / «Ожидается»: кому и сколько заморожено, сколько придёт и когда. */
 function HeldOrders({ side, role }: { side: 'company' | 'blogger'; role: AccountRole }) {
+  const back = useBackState('Баланс');
   const orders = useQuery({ queryKey: orderKeys.list, queryFn: ordersApi.list });
   if (orders.isPending) return <Skeleton height={48} />;
   if (orders.isError) return <p className="wallet__held-empty">Не удалось загрузить заказы.</p>;
@@ -137,7 +138,7 @@ function HeldOrders({ side, role }: { side: 'company' | 'blogger'; role: Account
     <ul className="wallet__held" aria-label={side === 'company' ? 'Заморожено в заказах' : 'Ожидается по заказам'}>
       {held.map((order) => (
         <li key={order.id}>
-          <Link to={`/orders/${order.id}`}>
+          <Link to={`/orders/${order.id}`} state={back}>
             {side === 'company' ? `@${order.handle}` : order.companyName} · {formatLabel(order.platform, order.format)},{' '}
             {formatWeekdayDayMonth(order.publishOn)}
           </Link>
@@ -325,6 +326,7 @@ function Operations() {
 }
 
 function OperationRow({ operation, topUp }: { operation: Operation; topUp: TopUp | undefined }) {
+  const back = useBackState('Баланс');
   const incoming = !operation.amount.amount.startsWith('-');
   const receipt = operation.kind === 'topUpRefund' ? topUp?.refundReceiptUrl : topUp?.receiptUrl;
   return (
@@ -335,7 +337,7 @@ function OperationRow({ operation, topUp }: { operation: Operation; topUp: TopUp
           {operation.orderId && (
             <>
               {' · '}
-              <Link to={`/orders/${operation.orderId}`}>заказ</Link>
+              <Link to={`/orders/${operation.orderId}`} state={back}>заказ</Link>
             </>
           )}
         </span>

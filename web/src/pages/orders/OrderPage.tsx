@@ -15,7 +15,7 @@ import { useSession } from '@/shared/auth';
 import { formatOnDate, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
+import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useBackState, useToast } from '@/shared/ui';
 import { OrderChat } from './OrderChat';
 import { ReviewCard } from './ReviewCard';
 import './orders.css';
@@ -24,6 +24,7 @@ const HOURS = { one: 'час', few: 'часа', many: 'часов' };
 
 /** Один заказ: условия, что сейчас происходит и что можно сделать именно вам. */
 export function OrderPage() {
+  const back = useBackState('Заказ');
   const { orderId = '' } = useParams();
   const session = useSession();
   const accountRole = session.status === 'authenticated' ? session.user.role : 'company';
@@ -41,6 +42,7 @@ export function OrderPage() {
   if (order.isError) {
     return (
       <div className="page order">
+        <BackLink to="/orders" label="Заказы" />
         {order.error instanceof ApiError && order.error.status === 404 ? (
           <EmptyState title="Заказ не найден" description="Он создан в другом аккаунте или ссылка с ошибкой." />
         ) : (
@@ -57,9 +59,7 @@ export function OrderPage() {
   const role = sideOf(data, accountRole);
   return (
     <div className="page order">
-      <Link className="order__back" to="/orders">
-        Все заказы
-      </Link>
+      <BackLink to="/orders" label="Заказы" />
       <header className="order__head">
         <h1 className="page__title">
           {formatLabel(data.platform, data.format)} {formatOnDate(data.publishOn)}
@@ -102,13 +102,13 @@ export function OrderPage() {
               <span className="order__party">
                 {data.companyLogoUrl && <img className="order__logo" src={data.companyLogoUrl} alt="" width={28} height={28} />}
                 {data.customerIsBlogger ? (
-                  <Link to={`/bloggers/${data.companyProfileId}`}>{data.companyName}</Link>
+                  <Link to={`/bloggers/${data.companyProfileId}`} state={back}>{data.companyName}</Link>
                 ) : (
                   data.companyName
                 )}
               </span>
             ) : (
-              <Link to={`/bloggers/${data.bloggerProfileId}`}>@{data.handle}</Link>
+              <Link to={`/bloggers/${data.bloggerProfileId}`} state={back}>@{data.handle}</Link>
             )}
           </Term>
           {role === 'blogger' && data.companyPhone && (

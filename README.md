@@ -232,6 +232,15 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done правок интерфейса, партия 5 (ADR 0024)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| У площадки видно, на какое число цифры; старше 30 дней — «давно не обновлялось» | `public.test.tsx` → «открывается без входа» |
+| «Цифры прежние» сдвигает только дату, уровень проверки остаётся; чужую площадку не тронуть | `ProfileDomainTests.Confirming_numbers_moves_only_the_date_and_keeps_the_check_level`, `BloggerProfileTests.Blogger_confirms_numbers_are_still_actual_and_only_the_date_moves`, `BloggerProfileTests.Blogger_cannot_change_another_bloggers_channel_prices_or_dates` |
+| В кабинете старые цифры — просьба обновить и две кнопки | `cabinet.test.tsx` → «цифрам больше месяца» |
+| «← Каталог» на вложенных страницах; из каталога возвращает с фильтрами, по прямой ссылке — в раздел | `public.test.tsx` → «← Каталог», «пришли из каталога с фильтрами» |
+
 ## Definition of Done правок интерфейса, партия 4 (ADR 0023)
 
 | Пункт | Чем подтверждается |

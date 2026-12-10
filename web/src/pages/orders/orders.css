@@ -88,9 +88,6 @@
   color: var(--color-text-2);
 }
 
-.order__back {
-  font-size: var(--text-sm);
-}
 .order__head {
   display: flex;
   flex-wrap: wrap;

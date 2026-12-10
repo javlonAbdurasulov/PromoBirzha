@@ -12,7 +12,7 @@ import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth } from '@/shared/lib/date';
 import { plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import { EmptyState, ErrorState, Skeleton, useBackState } from '@/shared/ui';
 import './orders.css';
 
 /** Заказы: сначала те, где ход за мной, потом остальные открытые, потом закрытые. */
@@ -77,6 +77,7 @@ export function OrdersPage() {
 }
 
 function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; role: AccountRole }) {
+  const back = useBackState('Заказы');
   const id = useId();
   if (orders.length === 0) return null;
   return (
@@ -87,7 +88,7 @@ function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; r
       <ul className="orders__list">
         {orders.map((order) => (
           <li key={order.id}>
-            <Link className="order-row" to={`/orders/${order.id}`}>
+            <Link className="order-row" to={`/orders/${order.id}`} state={back}>
               <span className="order-row__who">
                 <strong>{sideOf(order, role) === 'blogger' ? order.companyName : `@${order.handle}`}</strong>
                 <span>

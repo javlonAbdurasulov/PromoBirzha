@@ -11,7 +11,7 @@ import { ApiError } from '@/shared/api/problem';
 import type { DisputeDecision, Order } from '@/shared/api/types';
 import { formatWeekdayDayMonth } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, useToast } from '@/shared/ui';
+import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, useBackState, useToast } from '@/shared/ui';
 import { OrderChat } from '../orders/OrderChat';
 import '../orders/orders.css';
 import './moderation.css';
@@ -21,6 +21,7 @@ const COMMENT_MAX = 1000;
 
 /** Разбор спора модератором: условия, пост, переписка и решение с комментарием для обеих сторон. */
 export function DisputePage() {
+  const back = useBackState('Спор');
   const { orderId = '' } = useParams();
   const order = useQuery({
     queryKey: disputeKeys.one(orderId),
@@ -41,9 +42,7 @@ export function DisputePage() {
     const status = order.error instanceof ApiError ? order.error.status : 0;
     return (
       <div className="page order">
-        <Link className="order__back" to="/admin">
-          К модерации
-        </Link>
+        <BackLink to="/admin" label="Модерация" />
         {status === 404 ? (
           <EmptyState title="Заказ не найден" description="Проверьте ссылку или вернитесь к очереди споров." />
         ) : status === 403 ? (
@@ -61,9 +60,7 @@ export function DisputePage() {
   const data = order.data;
   return (
     <div className="page order">
-      <Link className="order__back" to="/admin">
-        К модерации
-      </Link>
+      <BackLink to="/admin" label="Модерация" />
       <header className="order__head">
         <h1 className="page__title">Спор: {data.companyName} — {data.bloggerName}</h1>
         <span className={`order-status order-status--${data.status === 'disputed' ? 'waiting' : 'closed'}`}>{STATUS_LABEL[data.status]}</span>
@@ -103,7 +100,7 @@ export function DisputePage() {
         <Card className="order__terms" aria-label="Условия">
           <Term label="Компания">{data.companyName}</Term>
           <Term label="Блогер">
-            <Link to={`/bloggers/${data.bloggerProfileId}`}>{data.bloggerName}</Link>
+            <Link to={`/bloggers/${data.bloggerProfileId}`} state={back}>{data.bloggerName}</Link>
           </Term>
           <Term label="Площадка">
             <a href={data.channelUrl} target="_blank" rel="noopener noreferrer">

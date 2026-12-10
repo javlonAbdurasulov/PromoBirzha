@@ -74,6 +74,36 @@ describe('кабинет блогера', () => {
     expect(screen.getByRole('button', { name: 'Аккаунт: @aziz_tech' })).toBeInTheDocument();
   });
 
+  it('цифрам больше месяца — просьба обновить; «Цифры прежние» сдвигает только дату', async () => {
+    const user = userEvent.setup();
+    const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+    mockOwnProfile(BLOGGER_ID, {
+      channels: [
+        {
+          id: '0190f7a4-3333-7000-8000-0000000000c1',
+          platform: 'telegram',
+          handle: 'aziz_tech',
+          url: 'https://t.me/aziz_tech',
+          adsAllowed: true,
+          stats: { subscribers: 15000, averageViews: null, statsPeriodDays: null, statsPostsCount: null, statsUpdatedAt: old, statsLevel: 'declared' },
+          ownership: { status: 'verified', code: 'PB-AAAAAA', requestedAt: null, rejectReason: null },
+          prices: [],
+        },
+      ],
+    });
+    await openCabinet();
+
+    const notice = await screen.findByText(/Цифрам больше 30 дней/);
+    const row = notice.closest('li') as HTMLElement;
+    expect(within(row).getByRole('button', { name: 'Обновить цифры' })).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Цифры прежние' }));
+
+    await waitFor(() => expect(screen.queryByText(/Цифрам больше 30 дней/)).not.toBeInTheDocument());
+    expect(within(row).getByText(/^Цифры на /)).toBeInTheDocument();
+    expect(within(row).getByText('15 тыс. подписчиков')).toBeInTheDocument();
+  });
+
   it('цены уходят в минимальных единицах, только по форматам площадки', async () => {
     const user = userEvent.setup();
     let sent: unknown = null;

@@ -189,6 +189,23 @@ public sealed class ProfileDomainTests
     }
 
     [Fact]
+    public void Confirming_numbers_moves_only_the_date_and_keeps_the_check_level()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now).Value;
+        channel.ConfirmStatsByScreenshots(Stats(), Now);
+        var later = Now.AddDays(40);
+
+        var confirmed = profile.ConfirmStatsActual(channel.Id, later);
+
+        Assert.True(confirmed.IsSuccess);
+        Assert.Equal(later, channel.StatsUpdatedAt);
+        Assert.Equal(48_000, channel.Subscribers);
+        Assert.Equal(StatsVerification.Screenshots, channel.StatsVerification);
+        Assert.Equal("channel.not_found", profile.ConfirmStatsActual(Guid.NewGuid(), later).Error.Code);
+    }
+
+    [Fact]
     public void Same_account_cannot_be_added_twice_to_one_profile()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);

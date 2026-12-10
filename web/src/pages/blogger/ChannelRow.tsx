@@ -1,10 +1,19 @@
 import { useMutation } from '@tanstack/react-query';
-import { Check, Clock3, Copy, ExternalLink, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, Clock3, Copy, ExternalLink, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { describeError } from '@/features/auth/serverErrors';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi } from '@/features/profile/profileApi';
-import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
+import {
+  priceAmount,
+  priceTerms,
+  STATS_STALE_DAYS,
+  statsAreStale,
+  statsDateText,
+  subscribersText,
+  viewsPeriodText,
+  viewsText,
+} from '@/features/profile/stats';
 import { VerificationBadge } from '@/entities';
 import type { Market, OwnChannel } from '@/shared/api/types';
 import { Button, FormAlert, useToast } from '@/shared/ui';
@@ -37,6 +46,7 @@ export function ChannelRow({ channel, market, onEdit, onRemove }: ChannelRowProp
             <span className="visually-hidden"> (откроется в новой вкладке)</span>
           </a>
           <span className="channel__meta">{subscribersText(channel.stats)}</span>
+          <span className="channel__meta">{statsDateText(channel.stats)}</span>
         </div>
 
         <div className="channel__reach">
@@ -61,6 +71,7 @@ export function ChannelRow({ channel, market, onEdit, onRemove }: ChannelRowProp
         </div>
       </div>
 
+      <StaleStats channel={channel} onEdit={onEdit} />
       <Ownership channel={channel} />
       <StatsProof channel={channel} />
 
@@ -95,6 +106,45 @@ export function ChannelRow({ channel, market, onEdit, onRemove }: ChannelRowProp
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * Цифрам больше месяца: заказчики видят «давно не обновлялось». Блогер либо меняет цифры,
+ * либо одной кнопкой подтверждает, что они прежние, — тогда сдвигается только дата.
+ */
+function StaleStats({ channel, onEdit }: { channel: OwnChannel; onEdit: () => void }) {
+  const toast = useToast();
+  const cache = useProfileCache();
+  const confirm = useMutation({
+    mutationFn: () => profileApi.confirmStatsActual(channel.id),
+    onSuccess: (updated) => {
+      cache.setChannel(updated);
+      toast.show('Готово: цифры отмечены на сегодня.', 'success');
+    },
+    onError: (error) => toast.show(describeError(error), 'error'),
+  });
+
+  if (!statsAreStale(channel.stats)) return null;
+
+  return (
+    <div className="stale-stats" role="status">
+      <p>
+        <CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span>
+          Цифрам больше {STATS_STALE_DAYS} дней — заказчики видят пометку «давно не обновлялось». Обновите подписчиков и просмотры
+          или подтвердите, что они прежние.
+        </span>
+      </p>
+      <div className="stale-stats__actions">
+        <Button variant="secondary" onClick={onEdit}>
+          Обновить цифры
+        </Button>
+        <Button variant="ghost" onClick={() => confirm.mutate()} loading={confirm.isPending} loadingLabel="Сохраняем">
+          Цифры прежние
+        </Button>
+      </div>
+    </div>
   );
 }
 

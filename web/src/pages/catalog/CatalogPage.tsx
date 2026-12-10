@@ -21,7 +21,7 @@ import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AdFormatCode } from '@/shared/api/types';
 import { plural } from '@/shared/lib/format';
-import { Button, EmptyState, ErrorState, FormAlert, Select, Skeleton } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, FormAlert, Select, Skeleton, useBackState } from '@/shared/ui';
 import { FiltersPanel } from './FiltersPanel';
 import './catalog.css';
 
@@ -195,6 +195,7 @@ interface ResultsProps {
 }
 
 function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onClear }: ResultsProps) {
+  const back = useBackState('Каталог');
   if (error instanceof ApiError && error.status === 400) {
     return (
       <FormAlert>
@@ -251,7 +252,7 @@ function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onCl
               blogger={blogger}
               headingLevel={3}
               action={
-                <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} aria-label={`Профиль: @${item.channel.handle}`}>
+                <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
                   <span className="btn__label">Профиль</span>
                 </Link>
               }

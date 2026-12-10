@@ -10,7 +10,7 @@ import type { CatalogApiQuery } from '@/features/catalog/catalogFilters';
 import { useSession } from '@/shared/auth';
 import { formatOnDate } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Card } from '@/shared/ui';
+import { Card, useBackState } from '@/shared/ui';
 import { demoWeek } from '../demoCatalog';
 import './home.css';
 
@@ -142,6 +142,7 @@ function Audiences() {
 
 /** Несколько блогеров из настоящего каталога; каталог пуст или не ответил — раздела нет. */
 function Featured() {
+  const back = useBackState('Главная');
   const page = useQuery({ queryKey: catalogKeys.search(FEATURED), queryFn: ({ signal }) => catalogApi.search(FEATURED, signal), staleTime: 60_000 });
   if (!page.data || page.data.items.length === 0) return null;
 
@@ -158,7 +159,7 @@ function Featured() {
                 blogger={toSummary(item)}
                 headingLevel={3}
                 action={
-                  <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} aria-label={`Профиль: @${item.channel.handle}`}>
+                  <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
                     <span className="btn__label">Профиль</span>
                   </Link>
                 }

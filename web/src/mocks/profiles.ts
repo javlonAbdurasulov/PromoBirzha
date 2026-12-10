@@ -93,7 +93,7 @@ function demoProfile(): OwnProfile {
           averageViews: 9800,
           statsPeriodDays: 30,
           statsPostsCount: 14,
-          statsUpdatedAt: new Date().toISOString(),
+          statsUpdatedAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString(), // старые цифры: видна пометка «давно не обновлялось»
           statsLevel: 'declared',
         },
         ownership: { status: 'pending', code: 'PB-X7B3ND', requestedAt: new Date().toISOString(), rejectReason: null },
@@ -437,6 +437,16 @@ export const profileHandlers = [
         online: { amount: (BigInt(p.price.amount) - BigInt(p.cash?.amount ?? '0')).toString(), currency: p.price.currency },
       })),
     };
+    replaceChannel(who.userId, channel);
+    return HttpResponse.json(channel);
+  }),
+
+  http.post('/api/blogger/channels/:channelId/stats-actual', ({ request, params }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const previous = findChannel(who.userId, str(params['channelId']));
+    if (!previous) return notFound();
+    const channel: OwnChannel = { ...previous, stats: { ...previous.stats, statsUpdatedAt: new Date().toISOString() } };
     replaceChannel(who.userId, channel);
     return HttpResponse.json(channel);
   }),

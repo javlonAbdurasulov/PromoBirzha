@@ -263,3 +263,6 @@
 .slots-calendar .field {
   max-width: 28rem;
 }
+.public-channel__stale {
+  color: var(--saffron-deep);
+}
