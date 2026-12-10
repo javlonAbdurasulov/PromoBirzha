@@ -1850,8 +1850,6 @@ export interface components {
             primaryChannelId?: null | string;
             /** @default false */
             primaryChannelChosen: boolean;
-            /** @default Asia/Tashkent */
-            timeZone: string;
         };
         OwnChannelResponse: {
             /** Format: uuid */

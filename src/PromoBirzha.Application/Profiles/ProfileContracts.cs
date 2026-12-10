@@ -124,9 +124,7 @@ public sealed record OwnBloggerProfileResponse(
     string? AvatarUrl = null,
     string? CoverUrl = null,
     Guid? PrimaryChannelId = null,
-    bool PrimaryChannelChosen = false,
-    // Устарело (ADR 0020): время у всех ташкентское. Поле оставлено, чтобы не ломать контракт; не читать.
-    string TimeZone = "Asia/Tashkent");
+    bool PrimaryChannelChosen = false);
 
 /// <summary>Какую площадку показывать как основной аккаунт блогера.</summary>
 public sealed record SetPrimaryChannelRequest(Guid ChannelId);
