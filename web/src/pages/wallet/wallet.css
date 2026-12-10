@@ -46,6 +46,43 @@
   opacity: 0.75;
 }
 
+.wallet__toggle {
+  margin-top: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.wallet__held {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.wallet__held li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.wallet__held a {
+  color: inherit;
+}
+.wallet__held strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wallet__held-empty {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+
 .wallet__section {
   display: grid;
   gap: var(--space-4);

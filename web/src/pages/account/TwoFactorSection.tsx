@@ -34,8 +34,8 @@ export function TwoFactorSection({ user }: { user: Me }) {
         <div>
           <h2 id="twofactor-title">Вход с кодом из приложения</h2>
           <p className="security__text">
-            Кроме пароля при входе нужен код из Google Authenticator, Microsoft Authenticator или 2FAS. Пароль без телефона
-            бесполезен.
+            Кроме пароля при входе понадобятся 6 цифр из приложения для кодов на вашем телефоне — Google Authenticator,
+            Microsoft Authenticator или 2FAS. Даже если пароль украдут, без телефона в аккаунт не войти.
           </p>
         </div>
         <span className={user.twoFactorEnabled && step.kind !== 'codes' ? 'status status--on' : 'status'}>
@@ -151,7 +151,24 @@ function ScanStep({
         </figcaption>
       </figure>
       <form className="security__form" onSubmit={onSubmit} noValidate>
-        <p className="security__text">Отсканируйте QR-код в приложении и введите 6 цифр, которые оно покажет.</p>
+        <ol className="twofactor-steps">
+          <li>
+            Установите на телефон бесплатное приложение для кодов: <strong>Google Authenticator</strong>, Microsoft Authenticator или
+            2FAS (App Store или Google Play).
+          </li>
+          <li>
+            В приложении нажмите «+» → «Сканировать QR-код» и наведите камеру на код слева. Сканируйте именно из приложения, а не
+            обычной камерой телефона.
+          </li>
+          <li>
+            В приложении появится строка «ПромоБиржа» с 6 цифрами — они меняются каждые 30 секунд. Введите цифры, которые видите
+            сейчас, и нажмите «Включить».
+          </li>
+        </ol>
+        <p className="security__text twofactor-steps__note">
+          Отсканировали камерой iPhone и открылись «Пароли»? Так тоже работает: в «Паролях» откройте запись ПромоБиржи — 6 цифр
+          будут в строке «Код проверки». Входить потом нужно с этими же цифрами.
+        </p>
         {formError && <FormAlert>{formError}</FormAlert>}
         <TextField
           className="code-input"

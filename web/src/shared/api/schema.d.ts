@@ -926,7 +926,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Блогер берёт заказ: день выхода исчезает из свободных. */
+        /** Блогер принимает заявку. Хватает денег у компании — они замораживаются и день занят; нет — заявка ждёт оплаты (Orders:PayHours). */
         post: operations["AcceptOrder"];
         delete?: never;
         options?: never;
@@ -943,7 +943,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Блогер отказывается — деньги сразу возвращаются компании. */
+        /** Блогер отказывается от заявки. Если деньги уже были заморожены (старые заказы), они возвращаются компании. */
         post: operations["DeclineOrder"];
         delete?: never;
         options?: never;
@@ -977,8 +977,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Компания отменяет до ответа блогера или если день выхода прошёл без поста. Деньги возвращаются. */
+        /** Компания отменяет заявку до ответа или оплаты, либо заказ, если день выхода прошёл без поста. Замороженное возвращается. */
         post: operations["CancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Компания оплачивает принятую заявку: деньги замораживаются, день выхода занят. */
+        post: operations["PayOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -994,7 +1011,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Компания подтверждает пост — деньги уходят блогеру за вычетом комиссии. */
+        /** Компания подтверждает пост — деньги уходят блогеру, с его баланса списывается сбор. */
         post: operations["ConfirmOrder"];
         delete?: never;
         options?: never;
@@ -1501,6 +1518,15 @@ export interface components {
             accessTokenExpiresIn: number | string;
             user: components["schemas"]["MeResponse"];
         };
+        BookedSlotsDto: {
+            /** Format: uuid */
+            channelId: string;
+            format: components["schemas"]["AdFormatCode"];
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            taken: number | string;
+        };
         CancelOrderRequest: {
             reason: null | string;
         };
@@ -1584,6 +1610,7 @@ export interface components {
             logoUrl?: null | string;
             legalName?: null | string;
             tin?: null | string;
+            phone?: null | string;
         };
         CreateOrderRequest: {
             /** Format: uuid */
@@ -1594,6 +1621,7 @@ export interface components {
             /** Format: date */
             publishOn: string;
             brief: string;
+            topic?: null | string;
         };
         CreatePayoutRequest: {
             /** Format: uuid */
@@ -1830,11 +1858,20 @@ export interface components {
             cashPart?: null | components["schemas"]["MoneyDto"];
             onlinePart?: null | components["schemas"]["MoneyDto"];
             platformFee?: null | components["schemas"]["MoneyDto"];
+            topic?: null | string;
+            companyPhone?: null | string;
+            /** Format: date-time */
+            payBy?: null | string;
+            /** @default false */
+            paymentDue: boolean;
+            /** @default false */
+            customerIsBlogger: boolean;
+            viewerSide?: null | components["schemas"]["OrderSideCode"];
         };
         /** @enum {unknown} */
-        OrderSideCode: "company" | "blogger" | "staff";
+        OrderSideCode: "company" | "blogger" | "staff" | null;
         /** @enum {unknown} */
-        OrderState: "awaitingBlogger" | "accepted" | "published" | "completed" | "declined" | "cancelled" | "expired" | "disputed" | "refunded";
+        OrderState: "awaitingBlogger" | "accepted" | "published" | "completed" | "declined" | "cancelled" | "expired" | "disputed" | "refunded" | "awaitingPayment";
         OwnBloggerProfileResponse: {
             /** Format: uuid */
             id: string;
@@ -1853,6 +1890,7 @@ export interface components {
             primaryChannelId?: null | string;
             /** @default false */
             primaryChannelChosen: boolean;
+            phone?: null | string;
         };
         OwnChannelResponse: {
             /** Format: uuid */
@@ -1944,6 +1982,8 @@ export interface components {
             keepDays: null | number | string;
             note: null | string;
             cash?: null | components["schemas"]["MoneyDto"];
+            /** Format: int32 */
+            dailyLimit?: null | number | string;
         };
         PriceResponse: {
             format: components["schemas"]["AdFormatCode"];
@@ -1955,6 +1995,11 @@ export interface components {
             note: null | string;
             cash?: null | components["schemas"]["MoneyDto"];
             online?: null | components["schemas"]["MoneyDto"];
+            /**
+             * Format: int32
+             * @default 1
+             */
+            dailyLimit: number | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -1980,6 +2025,7 @@ export interface components {
             coverUrl?: null | string;
             /** Format: uuid */
             primaryChannelId?: null | string;
+            booked?: null | components["schemas"]["BookedSlotsDto"][];
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -2069,6 +2115,7 @@ export interface components {
             about: null | string;
             /** Format: uint32 */
             version?: null | number | string;
+            phone?: null | string;
         };
         SaveChannelRequest: {
             platform: components["schemas"]["PlatformCode"];
@@ -2091,6 +2138,7 @@ export interface components {
             typicalBudget: null | components["schemas"]["MoneyDto"];
             /** Format: uint32 */
             version?: null | number | string;
+            phone?: null | string;
         };
         SaveCompanyRequisitesRequest: {
             legalName: null | string;
@@ -2250,6 +2298,8 @@ export interface components {
             minTopUp: components["schemas"]["MoneyDto"];
             minPayout: components["schemas"]["MoneyDto"];
             methods: components["schemas"]["PaymentMethod"][];
+            held?: null | components["schemas"]["MoneyDto"];
+            expected?: null | components["schemas"]["MoneyDto"];
         };
         WriteReviewRequest: {
             /** Format: int32 */
@@ -4856,6 +4906,46 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PayOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
                 };
             };
             /** @description Not Found */

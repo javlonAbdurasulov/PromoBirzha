@@ -39,6 +39,8 @@ export function priceTerms(platform: PlatformCode, price: PriceInfo): string {
   if (pin) parts.push(`закреп ${pin} ч`);
   if (keep !== null) parts.push(keepText(keep));
   if (price.note) parts.push(price.note);
+  const daily = toNumber(price.dailyLimit) ?? 1;
+  if (daily > 1) parts.push(`до ${daily} в день`);
   if (price.cash) parts.push(`из цены ${formatMoney(price.cash)} наличными`);
   return parts.join(', ');
 }

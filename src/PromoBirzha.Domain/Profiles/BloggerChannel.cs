@@ -234,14 +234,16 @@ public sealed class BloggerChannel : Entity
 public sealed class ChannelPrice : Entity
 {
     public const int MaxNoteLength = 200;
+    public const int MaxDailyLimit = 20;
 
     private ChannelPrice()
     {
     }
 
-    private ChannelPrice(Guid channelId, AdFormat format, Money price, long? cashMinor, int? pinHours, int? keepDays, string? note)
+    private ChannelPrice(Guid channelId, AdFormat format, Money price, long? cashMinor, int? pinHours, int? keepDays, string? note, int dailyLimit)
     {
         ChannelId = channelId;
+        DailyLimit = dailyLimit;
         Format = format;
         AmountMinor = price.MinorUnits;
         CashMinor = cashMinor;
@@ -258,6 +260,9 @@ public sealed class ChannelPrice : Entity
     public long AmountMinor { get; private set; }
 
     public string CurrencyCode { get; private set; } = string.Empty;
+
+    /// <summary>Сколько реклам этого формата блогер берёт в этом аккаунте за один день (слоты, ADR 0023).</summary>
+    public int DailyLimit { get; private set; } = 1;
 
     /// <summary>Сколько из полной цены блогер берёт наличными, вне платформы; null — всё через сайт.</summary>
     public long? CashMinor { get; private set; }
@@ -277,8 +282,15 @@ public sealed class ChannelPrice : Entity
     /// <summary>Часть цены, которая идёт через сайт и защищена эскроу.</summary>
     public long OnlineMinor => AmountMinor - (CashMinor ?? 0);
 
-    public static Result<ChannelPrice> Create(Guid channelId, AdFormat format, Money price, int? pinHours, int? keepDays, string? note, Money? cash = null)
+    public static Result<ChannelPrice> Create(
+        Guid channelId, AdFormat format, Money price, int? pinHours, int? keepDays, string? note, Money? cash = null, int dailyLimit = 1)
     {
+        if (dailyLimit is < 1 or > MaxDailyLimit)
+        {
+            return Result.Failure<ChannelPrice>(Error.Validation(
+                "price.daily_limit_invalid", $"Реклам в день — от 1 до {MaxDailyLimit}."));
+        }
+
         if (price.MinorUnits <= 0)
         {
             return Result.Failure<ChannelPrice>(ProfileErrors.PriceNotPositive);
@@ -310,6 +322,6 @@ public sealed class ChannelPrice : Entity
             return Result.Failure<ChannelPrice>(Error.Validation("price.note_too_long", $"Условия — не длиннее {MaxNoteLength} символов."));
         }
 
-        return Result.Success(new ChannelPrice(channelId, format, price, cashMinor, pinHours, keepDays, text));
+        return Result.Success(new ChannelPrice(channelId, format, price, cashMinor, pinHours, keepDays, text, dailyLimit));
     }
 }

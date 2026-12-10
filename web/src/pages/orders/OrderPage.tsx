@@ -3,9 +3,9 @@ import { ExternalLink, Megaphone } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
-import { formatMoment, onlinePart, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
+import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
-import { walletKeys } from '@/features/payments/paymentsApi';
+import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { keepText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
@@ -26,7 +26,7 @@ const HOURS = { one: 'час', few: 'часа', many: 'часов' };
 export function OrderPage() {
   const { orderId = '' } = useParams();
   const session = useSession();
-  const role = session.status === 'authenticated' ? session.user.role : 'company';
+  const accountRole = session.status === 'authenticated' ? session.user.role : 'company';
   const order = useQuery({ queryKey: orderKeys.one(orderId), queryFn: () => ordersApi.get(orderId) });
 
   if (order.isPending) {
@@ -54,6 +54,7 @@ export function OrderPage() {
   }
 
   const data = order.data;
+  const role = sideOf(data, accountRole);
   return (
     <div className="page order">
       <Link className="order__back" to="/orders">
@@ -71,6 +72,12 @@ export function OrderPage() {
           <NextStep order={data} role={role} />
           <Card className="order__section" aria-labelledby="brief-title">
             <h2 id="brief-title">Задача от заказчика</h2>
+            {data.topic && (
+              <p className="order__topic">
+                <span className="order__muted">Что рекламируют: </span>
+                <strong>{data.topic}</strong>
+              </p>
+            )}
             <p className="order__brief">{data.brief}</p>
             <AdMarking role={role} companyName={data.companyName} />
           </Card>
@@ -94,12 +101,21 @@ export function OrderPage() {
             {role === 'blogger' ? (
               <span className="order__party">
                 {data.companyLogoUrl && <img className="order__logo" src={data.companyLogoUrl} alt="" width={28} height={28} />}
-                {data.companyName}
+                {data.customerIsBlogger ? (
+                  <Link to={`/bloggers/${data.companyProfileId}`}>{data.companyName}</Link>
+                ) : (
+                  data.companyName
+                )}
               </span>
             ) : (
               <Link to={`/bloggers/${data.bloggerProfileId}`}>@{data.handle}</Link>
             )}
           </Term>
+          {role === 'blogger' && data.companyPhone && (
+            <Term label="Телефон заказчика">
+              <a href={`tel:${data.companyPhone}`}>{formatPhone(data.companyPhone)}</a>
+            </Term>
+          )}
           <Term label="Площадка">
             <a href={data.channelUrl} target="_blank" rel="noopener noreferrer">
               {role === 'blogger' ? `${PLATFORM_LABEL[data.platform]} @${data.handle}` : `Открыть в ${PLATFORM_LABEL[data.platform]}`}
@@ -158,8 +174,15 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
 
   switch (order.status) {
     case 'awaitingBlogger':
-      return role === 'blogger' ? (
-        <BloggerAnswer order={order} />
+      if (role === 'blogger') return <BloggerAnswer order={order} />;
+      return order.paymentDue ? (
+        <Step title="Заявка у блогера">
+          <p>
+            Блогер посмотрит тематику и задачу и ответит до {formatMoment(order.respondBy)}. Деньги пока не списаны: когда блогер
+            примет заявку, {formatMoney(onlinePart(order))} заморозятся на балансе до выхода поста.
+          </p>
+          <CancelButton order={order} label="Отменить заявку" />
+        </Step>
       ) : (
         <Step title="Ждём ответа блогера">
           <p>
@@ -167,6 +190,18 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
             вернутся на баланс.
           </p>
           <CancelButton order={order} label="Отменить заказ" />
+        </Step>
+      );
+    case 'awaitingPayment':
+      return role === 'company' ? (
+        <PayStep order={order} />
+      ) : (
+        <Step title="Ждём оплату заказчика">
+          <p>
+            Вы приняли заявку, но у заказчика не хватило денег на балансе. Он может оплатить до{' '}
+            {order.payBy ? formatMoment(order.payBy) : 'конца срока'}. День пока свободен: если раньше оплатят другую заявку на этот
+            день, она его займёт, а эта закроется.
+          </p>
         </Step>
       );
     case 'accepted':
@@ -299,26 +334,71 @@ function BloggerAnswer({ order }: { order: Order }) {
     mutationFn: () => ordersApi.accept(order.id),
     onSuccess: async (next) => {
       await updated(next);
-      toast.show('Заказ ваш. День выхода снят со свободных.', 'success');
+      toast.show(
+        next.status === 'awaitingPayment'
+          ? 'Заявка принята. Ждём оплату заказчика — день займётся, когда он оплатит.'
+          : 'Заказ ваш. Деньги заказчика заморожены, день выхода снят со свободных.',
+        'success',
+      );
     },
   });
 
   return (
-    <Step title="Новый заказ — ответьте">
+    <Step title="Новая заявка — ответьте">
       <p>
-        Заказчик уже заплатил через сайт: {formatMoney(onlinePart(order))} заморожены до выхода поста. Ответьте до {formatMoment(order.respondBy)}, иначе
-        заказ отменится.
+        Посмотрите тематику и задачу ниже, телефон заказчика — в условиях. Подходит — примите: {formatMoney(onlinePart(order))} заказчика заморозятся на платформе и придут к вам
+        после выхода поста. Не подходит тематика — откажитесь и коротко объясните почему. Ответьте до {formatMoment(order.respondBy)},
+        иначе заявка закроется.
       </p>
       {accept.isError && <FormAlert>{describeError(accept.error)}</FormAlert>}
       <div className="order__actions">
         <Button loading={accept.isPending} loadingLabel="Принимаем" onClick={() => accept.mutate()}>
-          Принять заказ
+          Принять заявку
         </Button>
         <Button variant="secondary" onClick={() => setDeclining(true)}>
           Отказаться
         </Button>
       </div>
       {declining && <DeclineDialog order={order} onClose={() => setDeclining(false)} />}
+    </Step>
+  );
+}
+
+/** Блогер принял, а денег не хватило: пополнить и оплатить до срока. */
+function PayStep({ order }: { order: Order }) {
+  const toast = useToast();
+  const updated = useOrderUpdate();
+  const wallet = useQuery({ queryKey: walletKeys.wallet, queryFn: paymentsApi.wallet });
+  const pay = useMutation({
+    mutationFn: () => ordersApi.pay(order.id),
+    onSuccess: async (next) => {
+      await updated(next);
+      toast.show('Оплачено. Деньги заморожены до выхода поста, день ваш.', 'success');
+    },
+  });
+  const amount = onlinePart(order);
+  const notEnough = wallet.data ? BigInt(wallet.data.available.amount) < BigInt(amount.amount) : false;
+
+  return (
+    <Step title="Блогер принял заявку — оплатите">
+      <p>
+        Оплатите {formatMoney(amount)} до {order.payBy ? formatMoment(order.payBy) : 'конца срока'}: деньги заморозятся до выхода
+        поста, а день выхода закрепится за вами. Пока заявка не оплачена, день может занять другой заказчик.
+      </p>
+      {notEnough && wallet.data && (
+        <FormAlert>
+          <span>
+            На балансе {formatMoney(wallet.data.available)} — не хватает. <Link to="/wallet">Пополнить баланс</Link>
+          </span>
+        </FormAlert>
+      )}
+      {pay.isError && <FormAlert>{describeError(pay.error)}</FormAlert>}
+      <div className="order__actions">
+        <Button loading={pay.isPending} loadingLabel="Оплачиваем" disabled={notEnough} onClick={() => pay.mutate()}>
+          Оплатить {formatMoney(amount)}
+        </Button>
+      </div>
+      <CancelButton order={order} label="Отменить заявку" />
     </Step>
   );
 }
@@ -332,7 +412,7 @@ function DeclineDialog({ order, onClose }: { order: Order; onClose: () => void }
     mutationFn: () => ordersApi.decline(order.id, reason.trim()),
     onSuccess: async (next) => {
       await updated(next);
-      toast.show('Вы отказались. Деньги вернулись заказчику.', 'success');
+      toast.show(next.paymentDue ? 'Вы отказались. Заказчик получит вашу причину.' : 'Вы отказались. Деньги вернулись заказчику.', 'success');
       onClose();
     },
   });
@@ -349,7 +429,7 @@ function DeclineDialog({ order, onClose }: { order: Order; onClose: () => void }
   return (
     <Modal
       open
-      title="Отказаться от заказа?"
+      title="Отказаться от заявки?"
       onClose={onClose}
       actions={
         <>
@@ -519,7 +599,7 @@ function CancelButton({ order, label }: { order: Order; label: string }) {
     mutationFn: () => ordersApi.cancel(order.id, null),
     onSuccess: async (next) => {
       await updated(next);
-      toast.show('Заказ отменён, деньги вернулись на баланс.', 'success');
+      toast.show(next.paymentDue ? 'Заявка отменена.' : 'Заказ отменён, деньги вернулись на баланс.', 'success');
       setOpen(false);
     },
   });
@@ -533,7 +613,7 @@ function CancelButton({ order, label }: { order: Order; label: string }) {
       </div>
       <Modal
         open={open}
-        title="Отменить заказ?"
+        title={order.paymentDue ? 'Отменить заявку?' : 'Отменить заказ?'}
         onClose={() => setOpen(false)}
         actions={
           <>
@@ -547,7 +627,7 @@ function CancelButton({ order, label }: { order: Order; label: string }) {
         }
       >
         {cancel.isError && <FormAlert>{describeError(cancel.error)}</FormAlert>}
-        <p>{formatMoney(onlinePart(order))} вернутся на ваш баланс сразу.</p>
+        <p>{order.paymentDue ? 'Деньги не списывались — блогер увидит, что заявка отменена.' : `${formatMoney(onlinePart(order))} вернутся на ваш баланс сразу.`}</p>
       </Modal>
     </>
   );

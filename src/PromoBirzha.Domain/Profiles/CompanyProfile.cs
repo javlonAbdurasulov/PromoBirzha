@@ -37,6 +37,9 @@ public sealed class CompanyProfile : Entity
 
     public string? About { get; private set; }
 
+    /// <summary>Телефон для связи в формате +998XXXXXXXXX. Без него компания не отправит заявку блогеру (ADR 0022).</summary>
+    public string? Phone { get; private set; }
+
     /// <summary>Обычный бюджет на одну рекламу — помогает блогерам понять заказчика. Необязателен.</summary>
     public long? TypicalBudgetMinor { get; private set; }
 
@@ -84,6 +87,7 @@ public sealed class CompanyProfile : Entity
         Website = null;
         City = null;
         About = null;
+        Phone = null;
         TypicalBudgetMinor = null;
         TypicalBudgetCurrency = null;
         LegalName = null;
@@ -92,9 +96,10 @@ public sealed class CompanyProfile : Entity
         UpdatedAt = now;
     }
 
-    public void Update(string name, string industry, string? website, string? city, string? about, Money? typicalBudget, DateTimeOffset now)
+    public void Update(string name, string industry, string? website, string? city, string? about, Money? typicalBudget, DateTimeOffset now, string? phone = null)
     {
         Name = name;
+        Phone = phone;
         Industry = industry;
         Website = website;
         City = city;

@@ -134,6 +134,30 @@ public sealed class ProfileDomainTests
     }
 
     [Fact]
+    public void Each_format_sets_how_many_ads_a_day_it_takes()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Instagram, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
+        var price = Money.Create(100_000_00, Currency.UZS);
+
+        Assert.True(profile.ReplacePrices(
+            channel.Id,
+            [new PriceDraft(AdFormat.Post, price, null, null, null), new PriceDraft(AdFormat.Story, price, null, null, null, null, 3)],
+            Currency.UZS,
+            _ => true,
+            Now).IsSuccess);
+        Assert.Equal(1, channel.Prices.Single(p => p.Format == AdFormat.Post).DailyLimit);
+        Assert.Equal(3, channel.Prices.Single(p => p.Format == AdFormat.Story).DailyLimit);
+
+        foreach (var limit in new[] { 0, ChannelPrice.MaxDailyLimit + 1 })
+        {
+            Assert.Equal(
+                "price.daily_limit_invalid",
+                profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Post, price, null, null, null, null, limit)], Currency.UZS, _ => true, Now).Error.Code);
+        }
+    }
+
+    [Fact]
     public void Zero_days_means_the_post_is_never_deleted()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);

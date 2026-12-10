@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageCircle } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
-import { needsMyAction, isOpen, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
+import { needsMyAction, isOpen, sideOf, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { ApiError } from '@/shared/api/problem';
@@ -43,8 +43,8 @@ export function OrdersPage() {
     );
   }
 
-  const mine = orders.data.filter((o) => needsMyAction(o, role));
-  const waiting = orders.data.filter((o) => isOpen(o.status) && !needsMyAction(o, role));
+  const mine = orders.data.filter((o) => needsMyAction(o, sideOf(o, role)));
+  const waiting = orders.data.filter((o) => isOpen(o.status) && !needsMyAction(o, sideOf(o, role)));
   const closed = orders.data.filter((o) => !isOpen(o.status));
 
   return (
@@ -89,10 +89,10 @@ function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; r
           <li key={order.id}>
             <Link className="order-row" to={`/orders/${order.id}`}>
               <span className="order-row__who">
-                <strong>{role === 'blogger' ? order.companyName : `@${order.handle}`}</strong>
+                <strong>{sideOf(order, role) === 'blogger' ? order.companyName : `@${order.handle}`}</strong>
                 <span>
                   {formatLabel(order.platform, order.format)}, {PLATFORM_LABEL[order.platform]}
-                  {role === 'blogger' && <> @{order.handle}</>}
+                  {sideOf(order, role) === 'blogger' && <> @{order.handle}</>}
                 </span>
               </span>
               <span className="order-row__date">{formatWeekdayDayMonth(order.publishOn)}</span>

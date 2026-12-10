@@ -49,7 +49,7 @@ public static class OrderTrustEndpoints
 
         orders.MapPost("/dispute", async (Guid orderId, OpenDisputeRequest request, HttpContext http, IOrderService service, CancellationToken ct) =>
                 (await service.OpenDisputeAsync(http.User.GetUserId(), orderId, request, ct)).ToOk())
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("OpenDispute")
             .WithSummary("Компания не согласна с постом: деньги замораживаются до решения модератора, автоплатёж останавливается.")
             .Produces<OrderResponse>()

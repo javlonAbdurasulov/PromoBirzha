@@ -768,6 +768,11 @@ internal sealed partial class AuthService(
             picture.Detach();
         }
 
+        // Телефон компании в её прошлых заявках стираем: это личные данные, а не условия сделки.
+        await db.Orders
+            .Where(o => o.CompanyUserId == userId && o.CompanyPhone != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.CompanyPhone, (string?)null), cancellationToken);
+
         // В отзывах, которые человек оставил, вместо имени — «Аккаунт удалён». Оценка и текст остаются у того, о ком отзыв.
         await db.Reviews
             .Where(r => r.AuthorUserId == userId)
@@ -813,7 +818,7 @@ internal sealed partial class AuthService(
     {
         var openOrders = await db.Orders.AnyAsync(
             o => (o.CompanyUserId == userId || o.BloggerUserId == userId)
-                && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.Accepted
+                && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.AwaitingPayment || o.Status == OrderStatus.Accepted
                     || o.Status == OrderStatus.Published || o.Status == OrderStatus.Disputed),
             cancellationToken);
         if (openOrders)

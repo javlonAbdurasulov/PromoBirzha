@@ -2,19 +2,22 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
+import { isMoneyHeld, onlinePart, sideOf } from '@/features/orders/orderText';
+import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
+import { formatLabel } from '@/features/profile/labels';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
 import { availableMethods, METHOD_HINT, METHOD_TITLE, methodOf, TOP_UP_STATE } from '@/features/payments/methods';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { ReceiptLink } from '@/features/payments/ReceiptLink';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
-import type { Operation, OperationKind, PaymentMethod, TopUp, Wallet } from '@/shared/api/types';
+import type { AccountRole, Operation, OperationKind, PaymentMethod, TopUp, Wallet } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, ErrorState, FormAlert, Skeleton, TextField } from '@/shared/ui';
 import { PayoutSection } from './PayoutSection';
 import './wallet.css';
-import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
+import { formatWeekdayDayMonth, PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const KIND_LABEL: Record<OperationKind, string> = {
   topUp: 'Пополнение',
@@ -49,8 +52,8 @@ export function WalletPage() {
       {wallet.data && (
         <>
           <Summary wallet={wallet.data} role={role} />
-          {role === 'company' && <TopUpForm wallet={wallet.data} />}
-          {role === 'company' && <TopUps />}
+          {(role === 'company' || role === 'blogger') && <TopUpForm wallet={wallet.data} />}
+          {(role === 'company' || role === 'blogger') && <TopUps />}
           {role === 'blogger' && <PayoutSection wallet={wallet.data} />}
         </>
       )}
@@ -60,11 +63,12 @@ export function WalletPage() {
   );
 }
 
-function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
-  const inOrdersHint =
-    role === 'company'
-      ? 'Заморожено в открытых заказах. Вернётся, если блогер откажется или не ответит.'
-      : 'Придёт после выхода постов по принятым заказам — оплата через сайт за вычетом сбора. Наличные сюда не входят.';
+function Summary({ wallet, role }: { wallet: Wallet; role: AccountRole | null }) {
+  const [open, setOpen] = useState<'company' | 'blogger' | null>(null);
+  // Блогер может быть и исполнителем, и заказчиком (ADR 0023): «ожидается» и «заморожено» показываем раздельно.
+  const held = wallet.held ?? (role === 'company' ? wallet.inOrders : { ...wallet.inOrders, amount: '0' });
+  const expected = wallet.expected ?? (role === 'blogger' ? wallet.inOrders : { ...wallet.inOrders, amount: '0' });
+  const toggle = (side: 'company' | 'blogger') => setOpen(open === side ? null : side);
 
   return (
     <section className="wallet__summary" aria-label="Баланс">
@@ -73,11 +77,30 @@ function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
         <strong className="wallet__amount">{formatMoney(wallet.available)}</strong>
       </div>
       <dl className="wallet__facts">
-        <div>
-          <dt>{role === 'company' ? 'В заказах' : 'Ожидается'}</dt>
-          <dd>{formatMoney(wallet.inOrders)}</dd>
-          <p>{inOrdersHint}</p>
-        </div>
+        {role === 'blogger' && (
+          <div>
+            <dt>Ожидается</dt>
+            <dd>{formatMoney(expected)}</dd>
+            <p>Придёт после выхода постов по принятым заказам — оплата через сайт за вычетом сбора. Наличные сюда не входят.</p>
+            {expected.amount !== '0' && (
+              <button type="button" className="wallet__toggle" aria-expanded={open === 'blogger'} onClick={() => toggle('blogger')}>
+                {open === 'blogger' ? 'Скрыть' : 'По каким заказам'}
+              </button>
+            )}
+          </div>
+        )}
+        {(role === 'company' || held.amount !== '0') && (
+          <div>
+            <dt>{role === 'company' ? 'В заказах' : 'Заморожено в ваших заказах'}</dt>
+            <dd>{formatMoney(held)}</dd>
+            <p>Заморожено в заказах, которые блогеры приняли. Уйдёт блогеру после выхода поста или вернётся, если заказ сорвётся.</p>
+            {held.amount !== '0' && (
+              <button type="button" className="wallet__toggle" aria-expanded={open === 'company'} onClick={() => toggle('company')}>
+                {open === 'company' ? 'Скрыть' : 'По каким заказам'}
+              </button>
+            )}
+          </div>
+        )}
         {role === 'blogger' && (
           <div>
             <dt>Выплаты в работе</dt>
@@ -93,7 +116,35 @@ function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
           </div>
         )}
       </dl>
+      {open && role && <HeldOrders side={open} role={role} />}
     </section>
+  );
+}
+
+/** Из чего складывается «В заказах» / «Ожидается»: кому и сколько заморожено, сколько придёт и когда. */
+function HeldOrders({ side, role }: { side: 'company' | 'blogger'; role: AccountRole }) {
+  const orders = useQuery({ queryKey: orderKeys.list, queryFn: ordersApi.list });
+  if (orders.isPending) return <Skeleton height={48} />;
+  if (orders.isError) return <p className="wallet__held-empty">Не удалось загрузить заказы.</p>;
+
+  const held = orders.data.filter(
+    (order) =>
+      sideOf(order, role) === side && isMoneyHeld(order) && (side === 'company' || order.status === 'accepted' || order.status === 'published'),
+  );
+  if (held.length === 0) return <p className="wallet__held-empty">Открытых оплаченных заказов нет.</p>;
+
+  return (
+    <ul className="wallet__held" aria-label={side === 'company' ? 'Заморожено в заказах' : 'Ожидается по заказам'}>
+      {held.map((order) => (
+        <li key={order.id}>
+          <Link to={`/orders/${order.id}`}>
+            {side === 'company' ? `@${order.handle}` : order.companyName} · {formatLabel(order.platform, order.format)},{' '}
+            {formatWeekdayDayMonth(order.publishOn)}
+          </Link>
+          <strong>{formatMoney(side === 'company' ? onlinePart(order) : order.bloggerPayout)}</strong>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -279,7 +330,15 @@ function OperationRow({ operation, topUp }: { operation: Operation; topUp: TopUp
   return (
     <li className="operation">
       <div>
-        <span className="operation__kind">{KIND_LABEL[operation.kind]}</span>
+        <span className="operation__kind">
+          {KIND_LABEL[operation.kind]}
+          {operation.orderId && (
+            <>
+              {' · '}
+              <Link to={`/orders/${operation.orderId}`}>заказ</Link>
+            </>
+          )}
+        </span>
         <span className="operation__when">{moment.format(new Date(operation.createdAt))}</span>
         {receipt && (
           <span className="operation__receipt">
@@ -292,7 +351,6 @@ function OperationRow({ operation, topUp }: { operation: Operation; topUp: TopUp
           {incoming ? '+' : '−'}
           {formatMoney({ ...operation.amount, amount: operation.amount.amount.replace('-', '') })}
         </strong>
-        <span className="operation__when">остаток {formatMoney(operation.balanceAfter)}</span>
       </div>
     </li>
   );

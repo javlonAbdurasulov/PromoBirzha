@@ -20,10 +20,10 @@ public static class OrderErrors
         Error.Conflict("order.too_early", "Ссылку на пост можно прислать начиная с дня выхода.");
 
     public static readonly Error DayNotFree =
-        Error.Conflict("order.day_not_free", "Этот день у блогера уже занят или не отмечен свободным.");
+        Error.Conflict("order.day_not_free", "В этот день у блогера нет свободных мест для этого формата. Выберите другой день.");
 
     public static readonly Error CompanyProfileRequired =
-        Error.Conflict("order.company_profile_required", "Сначала заполните профиль компании: блогер увидит его в заказе.");
+        Error.Conflict("order.company_profile_required", "Сначала заполните профиль: блогер увидит его в заявке.");
 
     public static readonly Error DisputeWindowClosed =
         Error.Conflict("order.dispute_window_closed", "Время на проверку поста вышло — оплата уже ушла блогеру.");
@@ -36,6 +36,18 @@ public static class OrderErrors
 
     public static readonly Error CashPartTooLarge =
         Error.Conflict("order.cash_part_too_large", "Через сайт по этой цене остаётся меньше сбора платформы. Блогеру нужно обновить цену.");
+
+    public static readonly Error PaymentTimeOver =
+        Error.Conflict("order.payment_time_over", "Время на оплату вышло — заявка закрыта. Отправьте блогеру новую.");
+
+    public static readonly Error TooManyUnpaid =
+        Error.Conflict("order.too_many_unpaid", "На этот день уже 3 принятые заявки ждут оплаты. Дождитесь оплаты или откажите этой.");
+
+    public static readonly Error CompanyPhoneRequired =
+        Error.Conflict("order.company_phone_required", "Укажите телефон для связи в своём профиле: блогер увидит его в заявке.");
+
+    public static readonly Error OwnChannel =
+        Error.Conflict("order.own_channel", "Это ваш собственный аккаунт — заказать рекламу у себя нельзя.");
 
     public static readonly Error FormatNotSold =
         Error.Conflict("order.format_not_sold", "Блогер не продаёт этот формат на этой площадке.");

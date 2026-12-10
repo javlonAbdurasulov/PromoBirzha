@@ -430,3 +430,6 @@
   border: 1px solid var(--color-line);
   background: var(--color-surface);
 }
+.order__topic {
+  margin: 0 0 var(--space-2);
+}

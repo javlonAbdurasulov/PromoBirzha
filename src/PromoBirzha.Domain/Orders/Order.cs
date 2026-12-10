@@ -7,10 +7,13 @@ namespace PromoBirzha.Domain.Orders;
 /// <summary>Статусы заказа. Хранятся строкой — не переименовывать.</summary>
 public enum OrderStatus
 {
-    /// <summary>Оплачен, деньги в эскроу, ждём ответа блогера.</summary>
+    /// <summary>
+    /// Заявка у блогера: ждём ответа. С ADR 0022 деньги на этом шаге не замораживаются (<see cref="Order.PaymentDue"/>);
+    /// у заказов до ADR 0022 они уже в эскроу.
+    /// </summary>
     AwaitingBlogger = 1,
 
-    /// <summary>Блогер согласился, день занят.</summary>
+    /// <summary>Блогер согласился, деньги в эскроу, день занят.</summary>
     Accepted = 2,
 
     /// <summary>Блогер прислал ссылку на пост, ждём подтверждения компании.</summary>
@@ -33,10 +36,17 @@ public enum OrderStatus
 
     /// <summary>Спор решён в пользу компании — деньги вернулись ей.</summary>
     Refunded = 9,
+
+    /// <summary>
+    /// Блогер принял заявку, но на балансе компании не хватило денег: у неё есть время пополнить и оплатить (ADR 0022).
+    /// День ещё не занят — первая оплаченная заявка на этот день его забирает.
+    /// </summary>
+    AwaitingPayment = 10,
 }
 
 /// <summary>
-/// Заказ на одно размещение. Цена и условия копируются из прайса в момент заказа: если блогер потом
+/// Заказ на одно размещение. Начинается заявкой без денег: блогер видит тематику, задачу и телефон заказчика
+/// и решает, браться ли; деньги замораживаются, когда он принял (ADR 0022). Цена и условия копируются из прайса в момент заказа: если блогер потом
 /// поменяет цены, заказ остаётся на тех условиях, за которые заплатили.
 /// Переходы — только методами ниже; деньги двигает сервис в той же транзакции базы.
 /// Если блогер берёт часть цены наличными (ADR 0021), через платформу и эскроу идёт только <see cref="OnlineMinor"/>;
@@ -48,6 +58,11 @@ public sealed class Order : Entity
     public const int BriefMaxLength = 2000;
     public const int ReasonMaxLength = 300;
     public const int UrlMaxLength = 300;
+    public const int TopicMinLength = 3;
+    public const int TopicMaxLength = 120;
+
+    /// <summary>Сколько принятых, но не оплаченных заявок может быть у блогера на один день.</summary>
+    public const int MaxUnpaidPerDay = 3;
 
     private Order()
     {
@@ -74,6 +89,10 @@ public sealed class Order : Entity
         PlatformFeeMinor = draft.PlatformFeeMinor;
         PublishOn = draft.PublishOn;
         Brief = draft.Brief;
+        Topic = draft.Topic;
+        CompanyPhone = draft.CompanyPhone;
+        CustomerIsBlogger = draft.CustomerIsBlogger;
+        PaymentDue = true;
         Status = OrderStatus.AwaitingBlogger;
         CreatedAt = now;
         UpdatedAt = now;
@@ -127,6 +146,27 @@ public sealed class Order : Entity
 
     public string Brief { get; private set; } = string.Empty;
 
+    /// <summary>Что рекламирует компания, коротко: блогер решает по ней, подходит ли ему заявка.</summary>
+    public string? Topic { get; private set; }
+
+    /// <summary>Телефон заказчика на момент заявки: виден блогеру.</summary>
+    public string? CompanyPhone { get; private set; }
+
+    /// <summary>
+    /// Заказчик — блогер, который рекламирует свой канал (ADR 0023). Тогда <see cref="CompanyProfileId"/> — id его профиля
+    /// блогера, а <see cref="CompanyName"/> — его @основной аккаунт.
+    /// </summary>
+    public bool CustomerIsBlogger { get; private set; }
+
+    /// <summary>
+    /// Деньги ещё не заморожены: заявка ждёт ответа или оплаты. Тогда при отказе, отмене и просрочке возвращать нечего.
+    /// У заказов до ADR 0022 — false: они оплачивались сразу.
+    /// </summary>
+    public bool PaymentDue { get; private set; }
+
+    /// <summary>До этого момента компания должна оплатить принятую заявку, иначе она закроется.</summary>
+    public DateTimeOffset? PayBy { get; private set; }
+
     public OrderStatus Status { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -172,7 +212,10 @@ public sealed class Order : Entity
     /// <summary>Сколько в итоге останется на балансе блогера: часть через сайт минус сбор (и комиссия старых заказов).</summary>
     public long BloggerPayoutMinor => OnlineMinor - CommissionMinor - PlatformFeeMinor;
 
-    public bool IsOpen => Status is OrderStatus.AwaitingBlogger or OrderStatus.Accepted or OrderStatus.Published or OrderStatus.Disputed;
+    public bool IsOpen => Status is OrderStatus.AwaitingBlogger or OrderStatus.AwaitingPayment or OrderStatus.Accepted or OrderStatus.Published or OrderStatus.Disputed;
+
+    /// <summary>Деньги сейчас в эскроу этого заказа.</summary>
+    public bool MoneyHeld => !PaymentDue && Status is OrderStatus.AwaitingBlogger or OrderStatus.Accepted or OrderStatus.Published or OrderStatus.Disputed;
 
     public static Order Place(OrderDraft draft, DateTimeOffset now, DateTimeOffset respondBy)
     {
@@ -189,22 +232,85 @@ public sealed class Order : Entity
         return new Order(draft, now, respondBy);
     }
 
+    /// <summary>Блогер принял, деньги компании заморожены (сервис сделал проводку в той же транзакции): день занят.</summary>
     public Result Accept(DateTimeOffset now)
+    {
+        var can = CanAccept(now);
+        if (can.IsFailure)
+        {
+            return can;
+        }
+
+        Status = OrderStatus.Accepted;
+        PaymentDue = false;
+        AcceptedAt = now;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>Блогер принял, но у компании не хватило денег: ждём оплаты до <paramref name="payBy"/>.</summary>
+    public Result AcceptAwaitingPayment(DateTimeOffset now, DateTimeOffset payBy)
+    {
+        var can = CanAccept(now);
+        if (can.IsFailure)
+        {
+            return can;
+        }
+
+        if (!PaymentDue)
+        {
+            return Result.Failure(OrderErrors.WrongStatus);
+        }
+
+        Status = OrderStatus.AwaitingPayment;
+        AcceptedAt = now;
+        PayBy = payBy;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>Компания оплатила принятую заявку (проводка — в сервисе): день занят.</summary>
+    public Result Pay(DateTimeOffset now)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            return Result.Failure(OrderErrors.WrongStatus);
+        }
+
+        if (PayBy is { } deadline && now >= deadline)
+        {
+            return Result.Failure(OrderErrors.PaymentTimeOver);
+        }
+
+        Status = OrderStatus.Accepted;
+        PaymentDue = false;
+        PayBy = null;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>День заняла другая оплаченная заявка: эта закрывается без денег.</summary>
+    public Result CloseDayTaken(DateTimeOffset now)
+    {
+        if (Status is not (OrderStatus.AwaitingBlogger or OrderStatus.AwaitingPayment) || !PaymentDue)
+        {
+            return Result.Failure(OrderErrors.WrongStatus);
+        }
+
+        Close(OrderStatus.Declined, DayTakenReason, now);
+        return Result.Success();
+    }
+
+    public const string DayTakenReason = "Этот день у блогера занял другой заказ. Выберите другой день.";
+
+    private Result CanAccept(DateTimeOffset now)
     {
         if (Status != OrderStatus.AwaitingBlogger)
         {
             return Result.Failure(OrderErrors.WrongStatus);
         }
 
-        if (now >= RespondBy)
-        {
-            return Result.Failure(OrderErrors.ResponseTimeOver);
-        }
-
-        Status = OrderStatus.Accepted;
-        AcceptedAt = now;
-        UpdatedAt = now;
-        return Result.Success();
+        return now >= RespondBy ? Result.Failure(OrderErrors.ResponseTimeOver) : Result.Success();
     }
 
     public Result Decline(string reason, DateTimeOffset now)
@@ -219,13 +325,13 @@ public sealed class Order : Entity
     }
 
     /// <summary>
-    /// Компания отменяет, пока блогер не ответил, или если блогер согласился, но день выхода прошёл без поста.
-    /// После выхода поста отменить нельзя — только подтвердить (споры — следующая фаза).
+    /// Компания отменяет, пока блогер не ответил или пока принятая заявка не оплачена, или если блогер согласился,
+    /// но день выхода прошёл без поста. После выхода поста отменить нельзя — только подтвердить или оспорить.
     /// </summary>
     public Result Cancel(string? reason, DateOnly bloggerToday, DateTimeOffset now)
     {
         var missedDate = Status == OrderStatus.Accepted && bloggerToday > PublishOn;
-        if (Status != OrderStatus.AwaitingBlogger && !missedDate)
+        if (Status is not (OrderStatus.AwaitingBlogger or OrderStatus.AwaitingPayment) && !missedDate)
         {
             return Result.Failure(Status == OrderStatus.Accepted ? OrderErrors.CancelAfterAccept : OrderErrors.WrongStatus);
         }
@@ -234,9 +340,12 @@ public sealed class Order : Entity
         return Result.Success();
     }
 
+    /// <summary>Блогер не ответил вовремя или компания не оплатила принятую заявку вовремя.</summary>
     public Result Expire(DateTimeOffset now)
     {
-        if (Status != OrderStatus.AwaitingBlogger || now < RespondBy)
+        var silent = Status == OrderStatus.AwaitingBlogger && now >= RespondBy;
+        var unpaid = Status == OrderStatus.AwaitingPayment && PayBy is { } deadline && now >= deadline;
+        if (!silent && !unpaid)
         {
             return Result.Failure(OrderErrors.WrongStatus);
         }
@@ -353,4 +462,7 @@ public sealed record OrderDraft(
     int? KeepDays,
     long PlatformFeeMinor,
     DateOnly PublishOn,
-    string Brief);
+    string Brief,
+    string? Topic = null,
+    string? CompanyPhone = null,
+    bool CustomerIsBlogger = false);

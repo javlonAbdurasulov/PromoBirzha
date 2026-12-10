@@ -26,6 +26,7 @@ internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOpti
         var website = ProfileValidation.Website(errors, "website", request.Website, CompanyProfile.WebsiteMaxLength);
         var city = ProfileValidation.Text(errors, "city", request.City, CompanyProfile.CityMaxLength, required: false);
         var about = ProfileValidation.Text(errors, "about", request.About, CompanyProfile.AboutMaxLength, required: false);
+        var phone = ProfileValidation.UzPhone(errors, "phone", request.Phone);
 
         Money? budget = null;
         if (request.TypicalBudget is not null)
@@ -62,7 +63,7 @@ internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOpti
             db.Entry(profile).Property(p => p.Version).OriginalValue = version;
         }
 
-        profile.Update(name!, industry!, website, city, about, budget, now);
+        profile.Update(name!, industry!, website, city, about, budget, now, phone);
 
         try
         {

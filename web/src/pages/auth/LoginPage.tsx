@@ -158,10 +158,17 @@ function CodeStep({ challengeToken, email, onRestart }: { challengeToken: string
       lead={
         recovery
           ? 'Введите один из кодов восстановления, которые вы сохранили при подключении защиты. Каждый код работает один раз.'
-          : `Откройте приложение-аутентификатор и введите 6 цифр для ${email}.`
+          : `Для ${email} включена защита кодом. Введите 6 цифр из приложения для кодов на телефоне.`
       }
     >
       {formError && <FormAlert>{formError}</FormAlert>}
+      {!recovery && (
+        <ol className="auth__steps">
+          <li>Откройте на телефоне приложение, где при подключении сохранили ПромоБиржу: Google Authenticator, Microsoft Authenticator, 2FAS или «Пароли» на iPhone.</li>
+          <li>Найдите строку «ПромоБиржа» — под ней 6 цифр. Они меняются каждые 30 секунд.</li>
+          <li>Введите цифры, которые видите сейчас. Не успели — дождитесь новых.</li>
+        </ol>
+      )}
       <form className="auth__form" onSubmit={onSubmit} noValidate>
         <TextField
           key={recovery ? 'recovery' : 'totp'}

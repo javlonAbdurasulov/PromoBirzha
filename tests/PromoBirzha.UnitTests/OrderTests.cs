@@ -51,6 +51,56 @@ public sealed class OrderTests
     }
 
     [Fact]
+    public void A_request_holds_no_money_until_the_blogger_accepts()
+    {
+        var order = NewOrder();
+
+        Assert.True(order.PaymentDue);
+        Assert.False(order.MoneyHeld);
+        Assert.True(order.Accept(Now.AddHours(1)).IsSuccess);
+        Assert.False(order.PaymentDue);
+        Assert.True(order.MoneyHeld);
+    }
+
+    [Fact]
+    public void Accepted_without_money_waits_for_payment_until_the_deadline()
+    {
+        var order = NewOrder();
+        var payBy = Now.AddHours(25);
+
+        Assert.True(order.AcceptAwaitingPayment(Now.AddHours(1), payBy).IsSuccess);
+        Assert.Equal(OrderStatus.AwaitingPayment, order.Status);
+        Assert.True(order.IsOpen);
+        Assert.False(order.MoneyHeld);
+        Assert.Equal(OrderErrors.WrongStatus, order.Expire(Now.AddHours(2)).Error);
+        Assert.Equal(OrderErrors.PaymentTimeOver, order.Pay(payBy).Error);
+
+        Assert.True(order.Pay(Now.AddHours(2)).IsSuccess);
+        Assert.Equal(OrderStatus.Accepted, order.Status);
+        Assert.Null(order.PayBy);
+        Assert.True(order.MoneyHeld);
+    }
+
+    [Fact]
+    public void Unpaid_request_expires_or_closes_when_the_day_is_taken()
+    {
+        var late = NewOrder();
+        Assert.True(late.AcceptAwaitingPayment(Now.AddHours(1), Now.AddHours(25)).IsSuccess);
+        Assert.True(late.Expire(Now.AddHours(25)).IsSuccess);
+        Assert.Equal(OrderStatus.Expired, late.Status);
+
+        var rival = NewOrder();
+        Assert.True(rival.CloseDayTaken(Now.AddHours(1)).IsSuccess);
+        Assert.Equal(OrderStatus.Declined, rival.Status);
+        Assert.Equal(Order.DayTakenReason, rival.CloseReason);
+
+        // Оплаченный заказ «день занят» не закрывает.
+        var paid = NewOrder();
+        Assert.True(paid.Accept(Now.AddHours(1)).IsSuccess);
+        Assert.Equal(OrderErrors.WrongStatus, paid.CloseDayTaken(Now.AddHours(2)).Error);
+    }
+
+    [Fact]
     public void Happy_path_accept_publish_complete()
     {
         var order = NewOrder();

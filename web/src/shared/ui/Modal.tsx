@@ -8,13 +8,15 @@ export interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
+  /** Широкая модалка — для большого календаря и таблиц. */
+  wide?: boolean;
 }
 
 /**
  * Модалка на нативном <dialog>: браузер сам держит фокус внутри, закрывает по Esc
  * и делает остальную страницу недоступной для клавиатуры и экранного читателя.
  */
-export function Modal({ open, title, onClose, children, actions }: ModalProps) {
+export function Modal({ open, title, onClose, children, actions, wide = false }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -35,7 +37,7 @@ export function Modal({ open, title, onClose, children, actions }: ModalProps) {
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={wide ? 'modal modal--wide' : 'modal'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

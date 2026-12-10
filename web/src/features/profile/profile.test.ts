@@ -61,6 +61,7 @@ describe('условия цены', () => {
     pinHours,
     keepDays,
     note: null,
+    dailyLimit: 1,
   });
 
   it('0 часов — без закрепа, 0 дней — не удалять никогда', () => {

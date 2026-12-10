@@ -21,6 +21,7 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(p => p.Niche).HasMaxLength(BloggerProfile.NicheMaxLength).IsRequired();
         builder.Property(p => p.City).HasMaxLength(BloggerProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(BloggerProfile.AboutMaxLength);
+        builder.Property(p => p.Phone).HasMaxLength(13);
 
         // xmin: PostgreSQL меняет его при каждом обновлении строки — оптимистическая блокировка без своего столбца.
         builder.Property(p => p.Version).IsRowVersion();
@@ -104,6 +105,9 @@ internal sealed class ChannelPriceConfiguration : IEntityTypeConfiguration<Chann
         builder.Property(p => p.Format).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(p => p.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(p => p.Note).HasMaxLength(ChannelPrice.MaxNoteLength);
+
+        // Цены до ADR 0023 получают одно место в день — как было, когда заказ занимал весь день.
+        builder.Property(p => p.DailyLimit).HasDefaultValue(1);
         builder.HasIndex(p => new { p.ChannelId, p.Format }).IsUnique();
 
         builder.Ignore(p => p.Price);
@@ -143,6 +147,7 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         builder.Property(p => p.TypicalBudgetCurrency).HasMaxLength(3);
         builder.Property(p => p.LegalName).HasMaxLength(CompanyProfile.LegalNameMaxLength);
         builder.Property(p => p.Tin).HasMaxLength(CompanyProfile.TinLength);
+        builder.Property(p => p.Phone).HasMaxLength(13);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.LogoFileId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(p => p.Version).IsRowVersion();
 

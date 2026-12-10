@@ -37,6 +37,7 @@ internal sealed class BloggerProfileService(
         var niche = ProfileValidation.Text(errors, "niche", request.Niche, BloggerProfile.NicheMaxLength, required: true, minLength: 2);
         var city = ProfileValidation.Text(errors, "city", request.City, BloggerProfile.CityMaxLength, required: false);
         var about = ProfileValidation.Text(errors, "about", request.About, BloggerProfile.AboutMaxLength, required: false);
+        var phone = ProfileValidation.UzPhone(errors, "phone", request.Phone);
         if (errors.HasErrors)
         {
             return Result.Failure<OwnBloggerProfileResponse>(errors.ToError());
@@ -54,7 +55,7 @@ internal sealed class BloggerProfileService(
             ExpectVersion(profile, request.Version);
         }
 
-        profile.UpdateDetails(displayName!, niche!, city, about, now);
+        profile.UpdateDetails(displayName!, niche!, city, about, now, phone);
         return await SaveAndMapAsync(profile, cancellationToken);
     }
 
@@ -202,7 +203,7 @@ internal sealed class BloggerProfileService(
                 continue;
             }
 
-            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note, cash));
+            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note, cash, item.DailyLimit));
         }
 
         if (errors.HasErrors)
@@ -262,7 +263,19 @@ internal sealed class BloggerProfileService(
 
         var trust = await Reviews.TrustQueries.ForBloggerAsync(db, profile.Id, cancellationToken);
         var latest = await Reviews.TrustQueries.LatestForBloggerAsync(db, profile.Id, 3, cancellationToken);
-        return Result.Success(profile.ToPublic(Market, ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow()), trust, latest));
+        var today = ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow());
+
+        // Занятые места по площадке, формату и дню — компания видит «свободно 2 из 3» (ADR 0023).
+        var booked = await Orders.OrderSlots.TakingSlot(db.Orders.AsNoTracking())
+            .Where(o => o.BloggerProfileId == profile.Id && o.PublishOn >= today)
+            .GroupBy(o => new { o.ChannelId, o.Format, o.PublishOn })
+            .Select(g => new { g.Key.ChannelId, g.Key.Format, g.Key.PublishOn, Taken = g.Count() })
+            .ToListAsync(cancellationToken);
+        var slots = booked
+            .Select(b => new BookedSlotsDto(b.ChannelId, b.Format.ToCode(), b.PublishOn, b.Taken))
+            .OrderBy(b => b.Day)
+            .ToList();
+        return Result.Success(profile.ToPublic(Market, today, trust, latest, slots));
     }
 
     public MarketResponse GetMarket() => new(

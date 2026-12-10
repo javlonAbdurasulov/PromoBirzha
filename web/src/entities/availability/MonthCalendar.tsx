@@ -20,6 +20,12 @@ export interface MonthCalendarProps {
   selected?: ReadonlySet<string>;
   onSelectedChange?: (update: (current: Set<string>) => Set<string>) => void;
   label: string;
+  /** Места по дням (ADR 0023): под датой — «2 из 3», день без мест показан занятым. */
+  slots?: ReadonlyMap<string, { free: number; total: number }>;
+  /** Щелчок по дню со свободным местом (только в режиме просмотра). */
+  onPick?: (day: string) => void;
+  /** Крупные клетки — для большого календаря во весь экран. */
+  large?: boolean;
 }
 
 function shiftDays(day: string, count: number): string {
@@ -54,7 +60,18 @@ function daysOfMonth(first: string): string[] {
  * В режиме выбора: щелчок выбирает день, протягивание мышью — несколько подряд, Shift+щелчок — диапазон,
  * стрелки ходят по дням, пробел и Enter выбирают.
  */
-export function MonthCalendar({ today, lastDay, free, months = 2, selected, onSelectedChange, label }: MonthCalendarProps) {
+export function MonthCalendar({
+  today,
+  lastDay,
+  free,
+  months = 2,
+  selected,
+  onSelectedChange,
+  label,
+  slots,
+  onPick,
+  large = false,
+}: MonthCalendarProps) {
   const selectable = Boolean(onSelectedChange);
   const [offset, setOffset] = useState(0);
   const maxOffset = Math.max(0, monthsBetween(today, lastDay) - (months - 1));
@@ -160,7 +177,7 @@ export function MonthCalendar({ today, lastDay, free, months = 2, selected, onSe
   return (
     <div
       ref={rootRef}
-      className={`mcal${selectable ? ' mcal--selectable' : ''}`}
+      className={`mcal${selectable ? ' mcal--selectable' : ''}${large ? ' mcal--large' : ''}${onPick ? ' mcal--pickable' : ''}`}
       role="group"
       aria-label={label}
       onPointerMove={selectable ? onPointerMove : undefined}
@@ -199,7 +216,8 @@ export function MonthCalendar({ today, lastDay, free, months = 2, selected, onSe
               ))}
               {daysOfMonth(first).map((day, index) => {
                 const date = parseDateOnly(day);
-                const isFree = free.has(day);
+                const daySlots = slots?.get(day);
+                const isFree = slots ? (daySlots?.free ?? 0) > 0 : free.has(day);
                 const available = inRange(day);
                 const isSelected = selected?.has(day) ?? false;
                 const className = [
@@ -211,7 +229,25 @@ export function MonthCalendar({ today, lastDay, free, months = 2, selected, onSe
                 ]
                   .filter(Boolean)
                   .join(' ');
-                const status = !available ? 'недоступно' : isFree ? 'свободно' : 'занято';
+                const status = !available
+                  ? 'недоступно'
+                  : daySlots
+                    ? daySlots.free > 0
+                      ? `свободно ${daySlots.free} из ${daySlots.total}`
+                      : 'мест нет'
+                    : isFree
+                      ? 'свободно'
+                      : 'занято';
+                const content = (
+                  <>
+                    {date.getDate()}
+                    {daySlots && available && (
+                      <small className="mcal__slots" aria-hidden="true">
+                        {daySlots.free} из {daySlots.total}
+                      </small>
+                    )}
+                  </>
+                );
                 const name = `${dayTitle.format(date)}, ${status}`;
                 const style = index === 0 ? { gridColumnStart: ((date.getDay() + 6) % 7) + 1 } : undefined;
 
@@ -230,11 +266,15 @@ export function MonthCalendar({ today, lastDay, free, months = 2, selected, onSe
                     onClick={(event) => onClick(event.shiftKey, day)}
                     onFocus={() => setFocusDay(day)}
                   >
-                    {date.getDate()}
+                    {content}
+                  </button>
+                ) : onPick && isFree && available ? (
+                  <button key={day} type="button" className={className} style={style} aria-label={name} onClick={() => onPick(day)}>
+                    {content}
                   </button>
                 ) : (
                   <span key={day} className={className} style={style} role="img" aria-label={name}>
-                    {date.getDate()}
+                    {content}
                   </span>
                 );
               })}

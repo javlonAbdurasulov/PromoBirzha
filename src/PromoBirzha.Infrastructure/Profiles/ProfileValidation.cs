@@ -52,6 +52,32 @@ internal static class ProfileValidation
         return uri.ToString();
     }
 
+    /// <summary>
+    /// Телефон Узбекистана: «+998 90 123 45 67», «998901234567» или «90 123 45 67» → «+998901234567». Пусто — null.
+    /// </summary>
+    public static string? UzPhone(FieldErrors errors, string field, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var digits = new string(value.Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length == 9)
+        {
+            digits = "998" + digits;
+        }
+
+        var allowed = value.All(c => char.IsAsciiDigit(c) || c is '+' or ' ' or '-' or '(' or ')');
+        if (!allowed || digits.Length != 12 || !digits.StartsWith("998", StringComparison.Ordinal))
+        {
+            errors.Add(field, "Телефон в Узбекистане: +998 и 9 цифр, например +998 90 123 45 67.");
+            return null;
+        }
+
+        return "+" + digits;
+    }
+
     public static DateOnly Today(string timeZoneId, DateTimeOffset now)
     {
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var found) ? found : TimeZoneInfo.Utc;

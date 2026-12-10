@@ -15,12 +15,15 @@ interface Row {
   sums: string;
   pinHours: string;
   keepDays: string;
+  /** Сколько таких реклам блогер берёт в этом аккаунте за день (ADR 0023). */
+  daily: string;
   /** Блогер берёт часть цены наличными у компании (ADR 0021). */
   withCash: boolean;
   cashSums: string;
 }
 
 const MARKET_CURRENCY = 'UZS';
+const MAX_DAILY = 20;
 
 /** Через сайт останется: «1 000 000» − «400 000» = «600 000». Только для подсказки при вводе; итог считает сервер. */
 function onlineHint(row: Row): string | null {
@@ -42,6 +45,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
   const [formError, setFormError] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<Set<AdFormatCode>>(new Set());
   const [cashErrors, setCashErrors] = useState<Partial<Record<AdFormatCode, string>>>({});
+  const [dailyErrors, setDailyErrors] = useState<Set<AdFormatCode>>(new Set());
   const [rows, setRows] = useState<Row[]>(() =>
     formats.map((format) => {
       const price = channel.prices.find((p) => p.format === format);
@@ -51,6 +55,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         sums: price ? groupDigits(minorToSums(price.price.amount)) : '',
         pinHours: price ? String(toNumber(price.pinHours) ?? '') : '',
         keepDays: price ? String(toNumber(price.keepDays) ?? '') : '',
+        daily: String(toNumber(price?.dailyLimit) ?? 1),
         withCash: Boolean(price?.cash),
         cashSums: price?.cash ? groupDigits(minorToSums(price.cash.amount)) : '',
       };
@@ -66,12 +71,18 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
 
     const wrong = new Set<AdFormatCode>();
     const wrongCash: Partial<Record<AdFormatCode, string>> = {};
+    const wrongDaily = new Set<AdFormatCode>();
     const enabled = rows.filter((r) => r.enabled);
     const prices: PriceItem[] = [];
     for (const row of enabled) {
       const amount = sumsToMinor(row.sums);
       if (amount === null) {
         wrong.add(row.format);
+        continue;
+      }
+      const daily = Number(row.daily);
+      if (!Number.isInteger(daily) || daily < 1 || daily > MAX_DAILY) {
+        wrongDaily.add(row.format);
         continue;
       }
       const cash = row.withCash ? sumsToMinor(row.cashSums) : null;
@@ -86,13 +97,19 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         keepDays: row.keepDays === '' ? null : Number(row.keepDays),
         note: null,
         cash: cash === null ? null : { amount: cash, currency: MARKET_CURRENCY },
+        dailyLimit: daily,
       });
     }
 
     setInvalid(wrong);
     setCashErrors(wrongCash);
+    setDailyErrors(wrongDaily);
     if (wrong.size > 0) {
       setFormError('Укажите цену целым числом сумов, больше нуля.');
+      return;
+    }
+    if (wrongDaily.size > 0) {
+      setFormError(`Реклам в день — целое число от 1 до ${MAX_DAILY}.`);
       return;
     }
     if (Object.keys(wrongCash).length > 0) {
@@ -138,6 +155,14 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
                   value={row.sums}
                   error={invalid.has(row.format) ? 'Целое число сумов' : undefined}
                   onChange={(event) => update(row.format, { sums: groupDigits(event.target.value) })}
+                />
+                <TextField
+                  label="Реклам в день"
+                  hint="Сколько таких реклам вы берёте в этом аккаунте за один день"
+                  inputMode="numeric"
+                  value={row.daily}
+                  error={dailyErrors.has(row.format) ? `От 1 до ${MAX_DAILY}` : undefined}
+                  onChange={(event) => update(row.format, { daily: event.target.value.replace(/\D/g, '').slice(0, 2) })}
                 />
                 {row.format !== 'story' && (
                   <TextField

@@ -55,6 +55,9 @@ describe('безопасность аккаунта', () => {
     await user.click(screen.getByRole('button', { name: 'Продолжить' }));
 
     expect(await screen.findByTitle('QR-код для приложения-аутентификатора')).toBeInTheDocument();
+    // Пошаговая инструкция: какое приложение, как сканировать и где взять 6 цифр.
+    expect(screen.getByText(/«\+» → «Сканировать QR-код»/)).toBeInTheDocument();
+    expect(screen.getByText(/строке «Код проверки»/)).toBeInTheDocument();
     expect(screen.getByText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Код из приложения'), MOCK_TOTP);

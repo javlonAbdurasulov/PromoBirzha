@@ -177,6 +177,7 @@ internal static class AccountExport
                 platformFee = Sums(o.PlatformFeeMinor),
                 currency = o.Currency,
                 o.PublishOn,
+                o.Topic,
                 o.Brief,
                 o.Status,
                 o.PublicationUrl,

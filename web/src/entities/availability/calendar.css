@@ -77,6 +77,37 @@
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
+.mcal__slots {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.9;
+}
+/* Большой календарь со слотами: клетки выше, цифра мест под датой */
+.mcal--large .mcal__months {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+.mcal--large .mcal__day {
+  aspect-ratio: auto;
+  min-height: 60px;
+  align-content: center;
+  gap: 4px;
+  font-size: var(--text-md);
+}
+.mcal--large .mcal__slots {
+  font-size: var(--text-xs);
+}
+.mcal--pickable button.mcal__day.is-free {
+  cursor: pointer;
+}
+.mcal--pickable button.mcal__day.is-free:hover {
+  background: var(--ishkor-deep);
+}
+.mcal--pickable button.mcal__day:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
 .mcal__day.is-free {
   border-color: var(--ishkor);
   background: var(--ishkor);

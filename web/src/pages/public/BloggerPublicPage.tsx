@@ -5,14 +5,16 @@ import { Link, useParams } from 'react-router';
 import { MonthCalendar, VerificationBadge } from '@/entities';
 import { addDays, expandRanges } from '@/features/profile/calendar';
 import { mainChannelOf } from '@/features/profile/mainChannel';
-import { PLATFORM_LABEL } from '@/features/profile/labels';
+import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
+import { freeDays, slotsFor, type DaySlots } from '@/features/profile/slots';
 import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
-import type { DateRange, PriceInfo, PublicChannel } from '@/shared/api/types';
+import { toNumber } from '@/shared/api/required';
+import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
-import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
 import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
@@ -23,9 +25,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function BloggerPublicPage() {
   const { profileId = '' } = useParams();
   const session = useSession();
-  const [ordering, setOrdering] = useState<{ channel: PublicChannel; price: PriceInfo } | null>(null);
+  const [ordering, setOrdering] = useState<{ channel: PublicChannel; price: PriceInfo; day?: string } | null>(null);
   const role = session.status === 'authenticated' ? session.user.role : null;
   const valid = UUID.test(profileId);
+  // Блогер тоже может заказать рекламу своего канала у другого блогера — но не у себя (ADR 0023).
+  const own = useQuery({ queryKey: profileKeys.blogger, queryFn: profileApi.ownBlogger, enabled: role === 'blogger' });
   const profile = useQuery({
     queryKey: profileKeys.publicBlogger(profileId),
     queryFn: () => profileApi.publicBlogger(profileId),
@@ -67,6 +71,8 @@ export function BloggerPublicPage() {
   // Компания выбирает аккаунт, а не человека: крупно — основной @аккаунт, имя и фамилия — под ним.
   const main = mainChannelOf(data);
   const channels = main ? [main, ...data.channels.filter((channel) => channel.id !== main.id)] : data.channels;
+  const canOrder = role === 'company' || (role === 'blogger' && own.isSuccess && own.data?.id !== data.id);
+  const order = canOrder ? (channel: PublicChannel, price: PriceInfo, day?: string) => setOrdering({ channel, price, ...(day && { day }) }) : undefined;
 
   return (
     <article className="page public">
@@ -107,7 +113,7 @@ export function BloggerPublicPage() {
         {session.status === 'anonymous' && (
           <p className="public__muted">
             Чтобы заказать размещение, <Link to={`/login?returnTo=${encodeURIComponent(`/bloggers/${profileId}`)}`}>войдите</Link> или{' '}
-            <Link to="/register">зарегистрируйтесь</Link> как компания.
+            <Link to="/register">зарегистрируйтесь</Link> — как компания или как блогер, который рекламирует свой канал.
           </p>
         )}
         {channels.length === 0 ? (
@@ -119,7 +125,7 @@ export function BloggerPublicPage() {
                 key={channel.id}
                 channel={channel}
                 main={channel.id === main?.id && channels.length > 1}
-                onOrder={role === 'company' ? (price) => setOrdering({ channel, price }) : undefined}
+                onOrder={order ? (price) => order(channel, price) : undefined}
               />
             ))}
           </ul>
@@ -128,13 +134,19 @@ export function BloggerPublicPage() {
 
       <section className="public__section" aria-labelledby="public-dates">
         <h2 id="public-dates">Свободные даты</h2>
-        <FreeDates ranges={upcoming} today={today} />
+        <FreeDates profile={data} channels={channels} hasFree={upcoming.length > 0} today={today} onOrder={order} />
       </section>
 
       <ReviewsSection profile={data} />
 
       {ordering && (
-        <OrderDialog profile={data} channel={ordering.channel} price={ordering.price} onClose={() => setOrdering(null)} />
+        <OrderDialog
+          profile={data}
+          channel={ordering.channel}
+          price={ordering.price}
+          {...(ordering.day && { initialDay: ordering.day })}
+          onClose={() => setOrdering(null)}
+        />
       )}
     </article>
   );
@@ -203,17 +215,111 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
   );
 }
 
-/** Свободные даты календарём: залитые дни — свободные. Компания выбирает день уже в заказе. */
-function FreeDates({ ranges, today }: { ranges: DateRange[]; today: string }) {
-  if (ranges.length === 0) {
+/**
+ * Свободные даты календарём: залитые дни — рабочие. «Места по дням» разворачивает большой календарь, где под каждой датой
+ * видно, сколько реклам выбранного формата блогер ещё может взять; щелчок по дню открывает заявку (ADR 0023).
+ */
+function FreeDates({
+  profile,
+  channels,
+  hasFree,
+  today,
+  onOrder,
+}: {
+  profile: PublicBloggerProfile;
+  channels: PublicChannel[];
+  hasFree: boolean;
+  today: string;
+  onOrder: ((channel: PublicChannel, price: PriceInfo, day?: string) => void) | undefined;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!hasFree) {
     return <p className="public__muted">Свободных дат пока нет.</p>;
   }
-  const free = expandRanges(ranges);
-  const nearest = ranges[0]?.from;
+  const free = expandRanges(profile.availability);
+  const nearest = [...free].filter((day) => day > today).sort()[0];
+  const sellable = channels.some((channel) => channel.prices.length > 0);
   return (
     <>
       {nearest && <p>Ближайший свободный день — {formatWeekdayDayMonth(nearest)}.</p>}
       <MonthCalendar today={today} lastDay={addDays(today, 365)} free={free} label="Свободные даты блогера" />
+      {sellable && (
+        <div>
+          <Button variant="secondary" onClick={() => setExpanded(true)}>
+            Развернуть: места по дням
+          </Button>
+        </div>
+      )}
+      {expanded && (
+        <SlotsCalendar
+          profile={profile}
+          channels={channels}
+          today={today}
+          onClose={() => setExpanded(false)}
+          onOrder={
+            onOrder
+              ? (channel, price, day) => {
+                  setExpanded(false);
+                  onOrder(channel, price, day);
+                }
+              : undefined
+          }
+        />
+      )}
     </>
+  );
+}
+
+function SlotsCalendar({
+  profile,
+  channels,
+  today,
+  onClose,
+  onOrder,
+}: {
+  profile: PublicBloggerProfile;
+  channels: PublicChannel[];
+  today: string;
+  onClose: () => void;
+  onOrder: ((channel: PublicChannel, price: PriceInfo, day: string) => void) | undefined;
+}) {
+  const options = channels.flatMap((channel) =>
+    channel.prices.map((price) => ({ key: `${channel.id}:${price.format}`, channel, price })),
+  );
+  const [key, setKey] = useState(options[0]?.key ?? '');
+  const chosen = options.find((option) => option.key === key) ?? options[0];
+  const slots = chosen ? slotsFor(profile, chosen.channel.id, chosen.price, today) : new Map<string, DaySlots>();
+  const free = new Set(freeDays(slots));
+
+  return (
+    <Modal open wide title="Свободные места по дням" onClose={onClose}>
+      <div className="slots-calendar">
+        <Select
+          label="Площадка и формат"
+          value={chosen?.key ?? ''}
+          options={options.map((option) => ({
+            value: option.key,
+            label: `@${option.channel.handle} · ${formatLabel(option.channel.platform, option.price.format)} — до ${toNumber(option.price.dailyLimit) ?? 1} в день`,
+          }))}
+          onChange={(event) => setKey(event.target.value)}
+        />
+        <p className="public__muted">
+          Под датой — сколько реклам этого формата блогер ещё может взять в этот день из своего лимита.
+          {onOrder ? ' Щёлкните по дню со свободными местами, чтобы отправить заявку.' : ''}
+        </p>
+        {chosen && (
+          <MonthCalendar
+            today={today}
+            lastDay={addDays(today, 365)}
+            free={free}
+            slots={slots}
+            large
+            months={2}
+            label={`Места по дням: @${chosen.channel.handle}, ${formatLabel(chosen.channel.platform, chosen.price.format)}`}
+            {...(onOrder && { onPick: (day: string) => onOrder(chosen.channel, chosen.price, day) })}
+          />
+        )}
+      </div>
+    </Modal>
   );
 }

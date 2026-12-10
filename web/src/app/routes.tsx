@@ -82,7 +82,7 @@ export const routes: RouteObject[] = [
               },
             ],
           },
-          { element: <RequireRole roles={['company']} />, children: [{ path: 'wallet/top-ups/:topUpId', element: page(topUp, 'TopUpPage') }] },
+          { element: <RequireRole roles={['company', 'blogger']} />, children: [{ path: 'wallet/top-ups/:topUpId', element: page(topUp, 'TopUpPage') }] },
           {
             element: <RequireRole roles={['blogger', 'company']} />,
             children: [
