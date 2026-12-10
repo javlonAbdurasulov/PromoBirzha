@@ -150,6 +150,12 @@ public sealed class BloggerChannel : Entity
         }
     }
 
+    /// <summary>
+    /// Блогер подтвердил, что цифры прежние: меняется только дата «на какое число», уровень проверки остаётся —
+    /// он относится к самим цифрам, а они не изменились.
+    /// </summary>
+    internal void ConfirmStatsActual(DateTimeOffset now) => StatsUpdatedAt = now;
+
     internal Result RequestOwnershipCheck(DateTimeOffset now)
     {
         if (OwnershipStatus == OwnershipStatus.Verified)

@@ -9,7 +9,7 @@ import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
 import type { Market, OwnBloggerProfile } from '@/shared/api/types';
 import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
-import { Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui';
+import { Button, Card, EmptyState, ErrorState, Skeleton, useBackState, useToast } from '@/shared/ui';
 import { CalendarSection } from './CalendarSection';
 import { ChannelsSection } from './ChannelsSection';
 import { MediaSection } from './MediaSection';
@@ -67,6 +67,7 @@ function NeedsProfile() {
 
 /** Профиль блогера: анкета и фото. Порядок разделов — как заполняют: анкета → площадки → даты. */
 export function BloggerCabinetPage() {
+  const back = useBackState('Кабинет');
   return (
     <BloggerFrame>
       {(data) => (
@@ -81,7 +82,7 @@ export function BloggerCabinetPage() {
               </p>
             </div>
             {data && (
-              <Link className="btn btn--secondary" to={`/bloggers/${data.id}`}>
+              <Link className="btn btn--secondary" to={`/bloggers/${data.id}`} state={back}>
                 <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span className="btn__label">Как видят заказчики</span>
               </Link>

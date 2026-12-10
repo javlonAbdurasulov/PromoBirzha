@@ -1,5 +1,6 @@
 import { toNumber } from '@/shared/api/required';
 import type { ChannelStats, PriceInfo, PlatformCode } from '@/shared/api/types';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 import { formatCompact, plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { formatLabel } from './labels';
@@ -12,6 +13,22 @@ const DAYS = { one: 'день', few: 'дня', many: 'дней' };
 export function subscribersText(stats: ChannelStats): string {
   const count = toNumber(stats.subscribers) ?? 0;
   return `${formatCompact(count)} ${pluralWord(count, SUBSCRIBERS)}`;
+}
+
+const statsDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
+
+/** Через сколько дней цифры считаются старыми: заказчик видит пометку, блогер — просьбу обновить. */
+export const STATS_STALE_DAYS = 30;
+
+/** «Цифры на 10 декабря 2026 г.» — на какое число блогер указал подписчиков и просмотры. */
+export function statsDateText(stats: ChannelStats): string {
+  return `Цифры на ${statsDay.format(new Date(stats.statsUpdatedAt))}`;
+}
+
+/** Цифрам больше {@link STATS_STALE_DAYS} дней. */
+export function statsAreStale(stats: ChannelStats, now: Date = new Date()): boolean {
+  const updated = new Date(stats.statsUpdatedAt).getTime();
+  return Number.isFinite(updated) && now.getTime() - updated > STATS_STALE_DAYS * 24 * 60 * 60 * 1000;
 }
 
 /** «≈ 12 тыс. просмотров» — коротко; период — отдельной строкой ниже. */

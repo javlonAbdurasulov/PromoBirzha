@@ -8,13 +8,13 @@ import { mainChannelOf } from '@/features/profile/mainChannel';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { freeDays, slotsFor, type DaySlots } from '@/features/profile/slots';
-import { priceAmount, priceTerms, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
+import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
-import { Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
+import { BackLink, Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
 import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
@@ -40,6 +40,7 @@ export function BloggerPublicPage() {
   if (!valid || (profile.error instanceof ApiError && profile.error.status === 404)) {
     return (
       <div className="page public">
+        <BackLink to="/catalog" label="Каталог" />
         <EmptyState title="Блогер не найден" description="Профиль удалён или ссылка набрана с ошибкой." />
       </div>
     );
@@ -57,6 +58,7 @@ export function BloggerPublicPage() {
   if (profile.isError) {
     return (
       <div className="page public">
+        <BackLink to="/catalog" label="Каталог" />
         <ErrorState
           error={profile.error instanceof ApiError ? profile.error : new ApiError('unexpected', 'Не удалось загрузить профиль.')}
           onRetry={() => void profile.refetch()}
@@ -76,6 +78,7 @@ export function BloggerPublicPage() {
 
   return (
     <article className="page public">
+      <BackLink to="/catalog" label="Каталог" />
       {data.coverUrl && (
         <div className="public__cover">
           <img src={data.coverUrl} alt="" />
@@ -177,6 +180,10 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
           <span className="visually-hidden"> (откроется в новой вкладке)</span>
         </a>
         <span className="public__muted">{subscribersText(channel.stats)}</span>
+        <span className="public__muted">
+          {statsDateText(channel.stats)}
+          {statsAreStale(channel.stats) && <span className="public-channel__stale"> · давно не обновлялось</span>}
+        </span>
         {!channel.ownershipVerified && <span className="public__muted">Владение аккаунтом ещё не подтверждено</span>}
       </div>
 

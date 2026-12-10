@@ -196,6 +196,19 @@ public sealed class BloggerProfile : Entity
         return Result.Success();
     }
 
+    public Result ConfirmStatsActual(Guid channelId, DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        channel.ConfirmStatsActual(now);
+        Touch(now);
+        return Result.Success();
+    }
+
     public Result RequestOwnershipCheck(Guid channelId, DateTimeOffset now)
     {
         var channel = FindChannel(channelId);

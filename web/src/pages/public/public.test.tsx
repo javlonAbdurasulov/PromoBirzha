@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { DEMO_BLOGGER_ID } from '@/mocks/profiles';
 import { renderApp } from '@/test/renderApp';
 
@@ -22,10 +23,32 @@ describe('публичный профиль блогера', () => {
     expect(within(instagram).getByText('Владение аккаунтом ещё не подтверждено')).toBeInTheDocument();
     expect(within(instagram).getByText('со слов блогера')).toBeInTheDocument();
 
+    // У каждой площадки — на какое число цифры; старые помечены.
+    expect(within(telegram).getByText(/^Цифры на /)).toBeInTheDocument();
+    expect(within(telegram).queryByText(/давно не обновлялось/)).not.toBeInTheDocument();
+    expect(within(instagram).getByText(/давно не обновлялось/)).toBeInTheDocument();
+
     // Свободные даты — календарём: залитые дни подписаны «свободно».
     const calendar = screen.getByRole('group', { name: 'Свободные даты блогера' });
     expect(within(calendar).getAllByRole('img', { name: /, свободно$/ }).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Ближайший свободный день —/)).toBeInTheDocument();
+  });
+
+  it('«← Каталог»: открыли по ссылке — ведёт в каталог', async () => {
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    expect(await screen.findByRole('link', { name: 'Каталог' })).toHaveAttribute('href', '/catalog');
+  });
+
+  it('пришли из каталога с фильтрами — возвращает туда же', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalog?platform=telegram&sort=viewsDesc');
+    const open = await screen.findByRole('link', { name: 'Профиль: @dilnoza_eats' });
+    await user.click(open);
+
+    await user.click(await screen.findByRole('link', { name: 'Каталог' }));
+
+    expect(router.state.location.pathname).toBe('/catalog');
+    expect(router.state.location.search).toBe('?platform=telegram&sort=viewsDesc');
   });
 
   it('несуществующий профиль', async () => {

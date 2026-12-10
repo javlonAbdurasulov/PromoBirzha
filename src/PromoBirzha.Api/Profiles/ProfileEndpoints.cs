@@ -95,6 +95,13 @@ public static class ProfileEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        blogger.MapPost("/channels/{channelId:guid}/stats-actual", async (Guid channelId, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
+                (await service.ConfirmStatsActualAsync(http.User.GetUserId(), channelId, ct)).ToOk())
+            .WithName("ConfirmChannelStatsActual")
+            .WithSummary("Цифры охватов прежние: обновить только дату, на которую они указаны. Уровень проверки не меняется.")
+            .Produces<OwnChannelResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         blogger.MapPost("/channels/{channelId:guid}/ownership-check", async (Guid channelId, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
                 (await service.RequestOwnershipCheckAsync(http.User.GetUserId(), channelId, ct)).ToOk())
             .WithName("RequestOwnershipCheck")

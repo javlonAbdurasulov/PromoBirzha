@@ -158,6 +158,32 @@
   white-space: nowrap;
 }
 
+/* Цифры давно не обновлялись */
+.stale-stats {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--saffron-deep) 8%, transparent);
+  font-size: var(--text-sm);
+}
+.stale-stats p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+}
+.stale-stats svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--saffron-deep);
+}
+.stale-stats__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* Подтверждение владения */
 .ownership {
   display: flex;

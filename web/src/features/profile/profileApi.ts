@@ -66,6 +66,10 @@ export const profileApi = {
   replacePrices: async (channelId: string, prices: PriceItem[]): Promise<OwnChannel> =>
     required((await api.PUT('/api/blogger/channels/{channelId}/prices', { ...path(channelId), body: { prices } })).data),
 
+  /** Цифры прежние — сдвинуть только дату «цифры на …». */
+  confirmStatsActual: async (channelId: string): Promise<OwnChannel> =>
+    required((await api.POST('/api/blogger/channels/{channelId}/stats-actual', path(channelId))).data),
+
   requestOwnershipCheck: async (channelId: string): Promise<OwnChannel> =>
     required((await api.POST('/api/blogger/channels/{channelId}/ownership-check', path(channelId))).data),
 

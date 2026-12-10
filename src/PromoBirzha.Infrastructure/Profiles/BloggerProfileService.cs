@@ -217,6 +217,20 @@ internal sealed class BloggerProfileService(
             : await SaveChannelAsync(profile, channelId, cancellationToken);
     }
 
+    public async Task<Result<OwnChannelResponse>> ConfirmStatsActualAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnChannelResponse>(ProfileErrors.ChannelNotFound);
+        }
+
+        var confirmed = profile.ConfirmStatsActual(channelId, time.GetUtcNow());
+        return confirmed.IsFailure
+            ? Result.Failure<OwnChannelResponse>(confirmed.Error)
+            : await SaveChannelAsync(profile, channelId, cancellationToken);
+    }
+
     public async Task<Result<OwnChannelResponse>> RequestOwnershipCheckAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
     {
         var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);

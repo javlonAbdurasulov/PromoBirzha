@@ -9,7 +9,7 @@ import { ReceiptLink } from '@/features/payments/ReceiptLink';
 import { ApiError } from '@/shared/api/problem';
 import type { TopUp } from '@/shared/api/types';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, Spinner } from '@/shared/ui';
+import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, Spinner } from '@/shared/ui';
 import './wallet.css';
 
 /** Пока ждём подтверждения от Payme или Click, спрашиваем сервер раз в несколько секунд. */
@@ -48,6 +48,7 @@ export function TopUpPage() {
   if (topUp.isError) {
     return (
       <div className="page page--narrow">
+        <BackLink to="/wallet" label="Баланс" />
         {topUp.error instanceof ApiError && topUp.error.status === 404 ? (
           <EmptyState title="Пополнение не найдено" description="Ссылка устарела или пополнение создано в другом аккаунте." />
         ) : (
@@ -65,6 +66,7 @@ export function TopUpPage() {
 
   return (
     <div className="page page--narrow top-up">
+      <BackLink to="/wallet" label="Баланс" />
       <h1 className="page__title">Пополнение баланса</h1>
       <Card className="wallet__section">
         <p className="top-up__amount">{formatMoney(data.amount)}</p>

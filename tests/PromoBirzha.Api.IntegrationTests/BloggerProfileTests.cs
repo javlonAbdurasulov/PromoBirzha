@@ -62,6 +62,25 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Blogger_confirms_numbers_are_still_actual_and_only_the_date_moves()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var alice = await BloggerWithProfileAsync(client, "Алиса");
+        var added = await AddChannelAsync(client, alice, "instagram", "@alice.food");
+        var channelId = added.GetProperty("id").GetString();
+        var before = added.GetProperty("stats").GetProperty("statsUpdatedAt").GetDateTime();
+
+        var response = await client.SendAsync(HttpMethod.Post, $"/api/blogger/channels/{channelId}/stats-actual", alice);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stats = (await JsonAsync(response)).GetProperty("stats");
+        Assert.True(stats.GetProperty("statsUpdatedAt").GetDateTime() >= before);
+        Assert.Equal(added.GetProperty("stats").GetProperty("subscribers").GetRawText(), stats.GetProperty("subscribers").GetRawText());
+        Assert.Equal("declared", stats.GetProperty("statsLevel").GetString());
+    }
+
+    [Fact]
     public async Task Blogger_cannot_change_another_bloggers_channel_prices_or_dates()
     {
         await using var api = postgres.CreateApi();
@@ -75,6 +94,7 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
             await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{aliceChannel}", bob, new { platform = "instagram", handle = "bob", subscribers = 1 }),
             await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{aliceChannel}/prices", bob, new { prices = new[] { Price("post", "100") } }),
             await client.SendAsync(HttpMethod.Post, $"/api/blogger/channels/{aliceChannel}/ownership-check", bob),
+            await client.SendAsync(HttpMethod.Post, $"/api/blogger/channels/{aliceChannel}/stats-actual", bob),
             await client.SendAsync(HttpMethod.Delete, $"/api/blogger/channels/{aliceChannel}", bob),
         };
 

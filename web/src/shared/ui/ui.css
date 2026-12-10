@@ -516,3 +516,22 @@ select.field__control {
   line-height: 1.5;
   resize: vertical;
 }
+
+/* «← Каталог» над заголовком вложенной страницы: высокая зона нажатия для пальца, сам текст — тихий. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: start;
+  align-self: start;
+  min-height: 44px;
+  /* Кнопка прижата к заголовку: зазор страницы между ними был бы лишним. */
+  margin-bottom: calc(-1 * var(--space-3));
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+  text-decoration: none;
+}
+.back-link:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}

@@ -20,6 +20,9 @@ public interface IBloggerProfileService
 
     Task<Result<OwnChannelResponse>> ReplacePricesAsync(Guid userId, Guid channelId, ReplacePricesRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Цифры охватов прежние — обновить только дату, на которую они указаны.</summary>
+    Task<Result<OwnChannelResponse>> ConfirmStatsActualAsync(Guid userId, Guid channelId, CancellationToken cancellationToken);
+
     Task<Result<OwnChannelResponse>> RequestOwnershipCheckAsync(Guid userId, Guid channelId, CancellationToken cancellationToken);
 
     Task<Result<OwnBloggerProfileResponse>> ReplaceAvailabilityAsync(Guid userId, ReplaceAvailabilityRequest request, CancellationToken cancellationToken);
