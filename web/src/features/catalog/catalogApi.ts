@@ -34,7 +34,8 @@ export function toSummary(item: CatalogItem): BloggerSummary {
   const terms = priceTerms(item.channel.platform, item.price).split(', ').slice(1).join(', ');
   return {
     id: item.profileId,
-    name: item.displayName,
+    // В каталоге блогер — аккаунт, который продаётся на выбранной площадке; имя и фамилия — в профиле.
+    name: `@${item.channel.handle}`,
     niche: item.niche,
     city: item.city,
     subscribers: toNumber(item.channel.subscribers) ?? 0,

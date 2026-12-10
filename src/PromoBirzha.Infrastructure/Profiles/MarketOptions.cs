@@ -18,7 +18,10 @@ public sealed class MarketOptions
     [Required]
     public string Currency { get; set; } = "UZS";
 
-    /// <summary>Часовой пояс по умолчанию для нового профиля.</summary>
+    /// <summary>
+    /// Время платформы: от него считаются «сегодня» в календарях, день выхода поста и сроки. Свой часовой пояс
+    /// у пользователей не настраивается — все живут по Ташкенту (ADR 0020).
+    /// </summary>
     [Required]
     public string DefaultTimeZone { get; set; } = "Asia/Tashkent";
 

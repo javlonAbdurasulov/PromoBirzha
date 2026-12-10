@@ -60,6 +60,9 @@ export const profileApi = {
     await api.DELETE('/api/blogger/channels/{channelId}', path(channelId));
   },
 
+  setPrimaryChannel: async (channelId: string): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/profile/primary-channel', { body: { channelId } })).data),
+
   replacePrices: async (channelId: string, prices: PriceItem[]): Promise<OwnChannel> =>
     required((await api.PUT('/api/blogger/channels/{channelId}/prices', { ...path(channelId), body: { prices } })).data),
 

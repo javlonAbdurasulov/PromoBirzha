@@ -596,6 +596,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blogger/profile/primary-channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Основной аккаунт: под ним блогер виден в шапке, переписке и отзывах. Не выбран — подтверждённый с наибольшей аудиторией. */
+        put: operations["SetPrimaryChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/blogger/channels/{channelId}/prices": {
         parameters: {
             query?: never;
@@ -1822,7 +1839,6 @@ export interface components {
             niche: string;
             city: null | string;
             about: null | string;
-            timeZone: string;
             hasVerifiedChannel: boolean;
             channels: components["schemas"]["OwnChannelResponse"][];
             availability: components["schemas"]["DateRangeDto"][];
@@ -1830,6 +1846,10 @@ export interface components {
             version: number | string;
             avatarUrl?: null | string;
             coverUrl?: null | string;
+            /** Format: uuid */
+            primaryChannelId?: null | string;
+            /** @default false */
+            primaryChannelChosen: boolean;
         };
         OwnChannelResponse: {
             /** Format: uuid */
@@ -1952,6 +1972,8 @@ export interface components {
             latestReviews: components["schemas"]["ReviewResponse"][];
             avatarUrl?: null | string;
             coverUrl?: null | string;
+            /** Format: uuid */
+            primaryChannelId?: null | string;
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -2039,7 +2061,6 @@ export interface components {
             niche: string;
             city: null | string;
             about: null | string;
-            timeZone: string;
             /** Format: uint32 */
             version?: null | number | string;
         };
@@ -2089,6 +2110,10 @@ export interface components {
         SetMediaRequest: {
             /** Format: uuid */
             fileId: null | string;
+        };
+        SetPrimaryChannelRequest: {
+            /** Format: uuid */
+            channelId: string;
         };
         StaffPayoutResponse: {
             /** Format: uuid */
@@ -3807,6 +3832,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetPrimaryChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPrimaryChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
             };
             /** @description Not Found */
             404: {

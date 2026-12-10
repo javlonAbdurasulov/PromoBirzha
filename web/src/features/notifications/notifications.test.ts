@@ -4,18 +4,20 @@ import type { AppNotification } from '@/shared/api/types';
 import { markReadInCache, prependNotification, type NotificationsData } from './notificationLive';
 import { notificationKeys } from './notificationsApi';
 
-const NOW = new Date(2026, 11, 6, 15, 0);
+// 15:00 по Ташкенту (UTC+5). Время пишем в UTC: результат не должен зависеть от часового пояса браузера.
+const NOW = new Date('2026-12-06T10:00:00Z');
 
 describe('когда пришло уведомление', () => {
   it.each([
-    [new Date(2026, 11, 6, 14, 59, 40), 'только что'],
-    [new Date(2026, 11, 6, 14, 48), '12 мин назад'],
-    [new Date(2026, 11, 6, 9, 5), 'сегодня в 09:05'],
-    [new Date(2026, 11, 5, 18, 30), 'вчера в 18:30'],
-    [new Date(2026, 11, 1, 8, 0), '1 декабря в 08:00'],
-    [new Date(2025, 10, 3, 8, 0), '3 ноября 2025 г. в 08:00'],
-  ])('%s → %s', (date, text) => {
-    expect(formatWhen(date.toISOString(), NOW)).toBe(text);
+    ['2026-12-06T09:59:40Z', 'только что'],
+    ['2026-12-06T09:48:00Z', '12 мин назад'],
+    ['2026-12-06T04:05:00Z', 'сегодня в 09:05'],
+    ['2026-12-05T19:30:00Z', 'сегодня в 00:30'],
+    ['2026-12-05T13:30:00Z', 'вчера в 18:30'],
+    ['2026-12-01T03:00:00Z', '1 декабря в 08:00'],
+    ['2025-11-03T03:00:00Z', '3 ноября 2025 г. в 08:00'],
+  ])('%s → %s', (iso, text) => {
+    expect(formatWhen(iso, NOW)).toBe(text);
   });
 });
 

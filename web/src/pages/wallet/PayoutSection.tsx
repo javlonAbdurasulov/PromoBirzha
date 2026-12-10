@@ -10,6 +10,7 @@ import { ApiError } from '@/shared/api/problem';
 import type { Payout, PayoutState, Wallet } from '@/shared/api/types';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, FormAlert, TextField, useToast } from '@/shared/ui';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const STATE_LABEL: Record<PayoutState, string> = {
   requested: 'Ждёт перевода',
@@ -154,7 +155,7 @@ export function PayoutSection({ wallet }: { wallet: Wallet }) {
   );
 }
 
-const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: PLATFORM_TIME_ZONE });
 
 function PayoutList({ payouts }: { payouts: Payout[] }) {
   return (

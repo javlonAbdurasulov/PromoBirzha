@@ -32,14 +32,3 @@ export const HANDLE_HINT: Record<PlatformCode, string> = {
 };
 
 export const STATS_PERIODS = [7, 14, 30, 60, 90] as const;
-
-/** Часовые поля, которые встречаются у блогеров рынка. Полный список IANA в выпадающем списке не нужен. */
-export const TIME_ZONES = [
-  { value: 'Asia/Tashkent', label: 'Ташкент (UTC+5)' },
-  { value: 'Asia/Samarkand', label: 'Самарканд (UTC+5)' },
-  { value: 'Asia/Almaty', label: 'Алматы (UTC+5)' },
-  { value: 'Asia/Bishkek', label: 'Бишкек (UTC+6)' },
-  { value: 'Europe/Moscow', label: 'Москва (UTC+3)' },
-  { value: 'Asia/Dubai', label: 'Дубай (UTC+4)' },
-  { value: 'Europe/Istanbul', label: 'Стамбул (UTC+3)' },
-] as const;

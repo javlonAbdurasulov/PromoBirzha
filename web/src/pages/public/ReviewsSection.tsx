@@ -6,10 +6,11 @@ import { toNumber } from '@/shared/api/required';
 import type { PublicBloggerProfile, Review } from '@/shared/api/types';
 import { formatRating, plural } from '@/shared/lib/format';
 import { Button, FormAlert } from '@/shared/ui';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const REVIEWS = { one: 'отзыв', few: 'отзыва', many: 'отзывов' };
 const DEALS = { one: 'выполненная сделка', few: 'выполненные сделки', many: 'выполненных сделок' };
-const reviewDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+const reviewDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
 
 /** Короткая строка доверия: «4,8 из 5 — 31 отзыв, 40 выполненных сделок» или «новый на платформе». */
 export function TrustLine({ profile }: { profile: PublicBloggerProfile }) {
@@ -46,7 +47,10 @@ export function ReviewsSection({ profile }: { profile: PublicBloggerProfile }) {
     return (
       <section className="public__section" aria-labelledby="public-reviews">
         <h2 id="public-reviews">Отзывы</h2>
-        <p className="public__muted">Отзывов пока нет. Их оставляют компании после оплаченного размещения.</p>
+        <p className="public__muted">
+          Отзывов пока нет{trust.deals > 0 ? `, ${plural(trust.deals, DEALS)}` : ''}. Их оставляют компании после
+          оплаченного размещения.
+        </p>
       </section>
     );
   }
@@ -61,6 +65,7 @@ export function ReviewsSection({ profile }: { profile: PublicBloggerProfile }) {
       <h2 id="public-reviews">
         Отзывы компаний <span className="public__count">{trust.reviews}</span>
       </h2>
+      <ReviewsSummary rating={trust.rating} reviews={trust.reviews} deals={trust.deals} />
       <p className="public__muted">Только по оплаченным заказам через ПромоБиржу.</p>
       {all.isError && <FormAlert>Не удалось загрузить отзывы. Попробуйте ещё раз.</FormAlert>}
       <ul className="reviews">
@@ -81,6 +86,27 @@ export function ReviewsSection({ profile }: { profile: PublicBloggerProfile }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** Итог над списком: та же оценка, что в шапке профиля, — чтобы не листать вверх. */
+function ReviewsSummary({ rating, reviews, deals }: { rating: number | null; reviews: number; deals: number }) {
+  if (rating === null) return null;
+  const filled = Math.round(rating);
+  return (
+    <div className="reviews-summary">
+      <span className="reviews-summary__score">{formatRating(rating)}</span>
+      <div className="reviews-summary__details">
+        <span className="review__stars" role="img" aria-label={`Средняя оценка ${formatRating(rating)} из 5`}>
+          {[1, 2, 3, 4, 5].map((value) => (
+            <Star key={value} size={18} strokeWidth={1.75} aria-hidden="true" className={value <= filled ? 'review__star--on' : ''} />
+          ))}
+        </span>
+        <span className="reviews-summary__counts">
+          {plural(reviews, REVIEWS)}, {plural(deals, DEALS)}
+        </span>
+      </div>
+    </div>
   );
 }
 

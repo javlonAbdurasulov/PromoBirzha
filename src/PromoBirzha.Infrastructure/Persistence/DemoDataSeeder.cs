@@ -82,7 +82,6 @@ public sealed partial class DemoDataSeeder(
                 niche,
                 random.Next(10) == 0 ? null : Cities[random.Next(Cities.Length)],
                 $"Демо-профиль для разработки. Тематика: {niche.ToLowerInvariant()}.",
-                market.Value.DefaultTimeZone,
                 now);
 
             AddChannels(profile, Latin[i], random, currency, now);

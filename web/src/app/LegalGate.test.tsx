@@ -28,13 +28,13 @@ describe('новая редакция документов', () => {
     expect(await screen.findByRole('heading', { name: 'Уведомления' })).toBeInTheDocument();
   });
 
-  it('раздел «Безопасность» открыт и без согласия — чтобы можно было удалить аккаунт', async () => {
+  it('«Мои данные» открыты и без согласия — чтобы можно было удалить аккаунт', async () => {
     mockNewTermsEdition('2027-02-01');
     mockSignedIn('blogger@example.com');
     await startSession();
-    renderApp('/account/security');
+    renderApp('/account/data');
 
-    expect(await screen.findByRole('heading', { name: 'Безопасность' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Мои данные' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Удалить аккаунт' })).toBeInTheDocument();
   });
 });

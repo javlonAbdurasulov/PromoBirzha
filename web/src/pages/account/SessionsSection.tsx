@@ -8,10 +8,11 @@ import { ApiError } from '@/shared/api/problem';
 import type { SessionInfo } from '@/shared/api/types';
 import { signedOutEverywhere } from '@/shared/auth';
 import { Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/shared/ui';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const SESSIONS_KEY = ['auth', 'sessions'] as const;
 
-const lastSeen = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const lastSeen = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 export function SessionsSection() {
   const queryClient = useQueryClient();
@@ -59,7 +60,7 @@ export function SessionsSection() {
         />
       )}
       {sessions.data && (
-        <ul className="devices">
+        <ul className="devices" aria-label="Устройства">
           {sessions.data.map((item) => (
             <DeviceRow
               key={item.id}

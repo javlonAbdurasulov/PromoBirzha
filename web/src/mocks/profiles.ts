@@ -57,9 +57,9 @@ function demoProfile(): OwnProfile {
     niche: 'Еда и рестораны',
     city: 'Ташкент',
     about: 'Пишу про кафе и уличную еду Ташкента. Аудитория — 20–35 лет, в основном Ташкент и Самарканд.',
-    timeZone: 'Asia/Tashkent',
     hasVerifiedChannel: true,
     version: 7,
+    primaryChannelChosen: false,
     availability: [
       { from: inDays(2), to: inDays(4) },
       { from: inDays(9), to: inDays(9) },
@@ -166,11 +166,11 @@ export function mockOwnProfile(userId: string, patch: Partial<OwnProfile> = {}):
     niche: 'IT и гаджеты',
     city: null,
     about: null,
-    timeZone: 'Asia/Tashkent',
     hasVerifiedChannel: false,
     version: 1,
     availability: [],
     channels: [],
+    primaryChannelChosen: false,
     ...patch,
   };
   own.set(userId, profile);
@@ -352,8 +352,18 @@ export const profileHandlers = [
       niche: str(body['niche']).trim(),
       city: (body['city'] as string | null) ?? null,
       about: (body['about'] as string | null) ?? null,
-      timeZone: str(body['timeZone']) || 'Asia/Tashkent',
     });
+    own.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.put('/api/blogger/profile/primary-channel', async ({ request }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    const channelId = str((await json(request))['channelId']);
+    if (!profile || !findChannel(who.userId, channelId)) return notFound();
+    const saved = bump({ ...profile, primaryChannelId: channelId, primaryChannelChosen: true });
     own.set(who.userId, saved);
     return HttpResponse.json(saved);
   }),
@@ -384,7 +394,15 @@ export const profileHandlers = [
     if ('error' in who) return who.error;
     const profile = own.get(who.userId);
     if (!profile || !findChannel(who.userId, str(params['channelId']))) return notFound();
-    own.set(who.userId, bump({ ...profile, channels: profile.channels.filter((c) => c.id !== params['channelId']) }));
+    own.set(
+      who.userId,
+      bump({
+        ...profile,
+        channels: profile.channels.filter((c) => c.id !== params['channelId']),
+        primaryChannelId: profile.primaryChannelId === params['channelId'] ? null : (profile.primaryChannelId ?? null),
+        primaryChannelChosen: profile.primaryChannelId === params['channelId'] ? false : (profile.primaryChannelChosen ?? false),
+      }),
+    );
     return new HttpResponse(null, { status: 204 });
   }),
 

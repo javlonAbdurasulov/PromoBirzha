@@ -251,7 +251,7 @@ function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onCl
               blogger={blogger}
               headingLevel={3}
               action={
-                <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} aria-label={`Профиль: ${item.displayName}`}>
+                <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} aria-label={`Профиль: @${item.channel.handle}`}>
                   <span className="btn__label">Профиль</span>
                 </Link>
               }

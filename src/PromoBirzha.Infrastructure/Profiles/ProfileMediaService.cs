@@ -71,7 +71,7 @@ internal sealed class ProfileMediaService(AppDbContext db, IOptions<MarketOption
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return Result.Success(await profile.ToOwnAsync(db, market.Value, ProfileValidation.Today(profile.TimeZone, now), cancellationToken));
+        return Result.Success(await profile.ToOwnAsync(db, market.Value, ProfileValidation.Today(market.Value.DefaultTimeZone, now), cancellationToken));
     }
 
     /// <summary>Прикрепить новый файл к профилю и открепить прежний.</summary>

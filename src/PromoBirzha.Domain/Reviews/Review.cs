@@ -23,7 +23,8 @@ public sealed class Review : Entity
         Side = side;
         AuthorUserId = side == OrderSide.Company ? order.CompanyUserId : order.BloggerUserId;
         TargetProfileId = side == OrderSide.Company ? order.BloggerProfileId : order.CompanyProfileId;
-        AuthorName = side == OrderSide.Company ? order.CompanyName : order.BloggerName;
+        // Блогер подписывается аккаунтом, на котором вышла реклама: имя и фамилия видны только в его профиле.
+        AuthorName = side == OrderSide.Company ? order.CompanyName : "@" + order.Handle;
         Rating = rating;
         Text = text;
         CreatedAt = now;

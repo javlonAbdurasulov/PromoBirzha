@@ -74,13 +74,14 @@ internal static class ProfileMapping
         profile.Niche,
         profile.City,
         profile.About,
-        profile.TimeZone,
         profile.HasVerifiedChannel,
         profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id))).ToList(),
         profile.Availability.Where(a => a.To >= today).OrderBy(a => a.From).Select(a => new DateRangeDto(a.From, a.To)).ToList(),
         profile.Version,
         MediaUrl(profile.AvatarFileId),
-        MediaUrl(profile.CoverFileId));
+        MediaUrl(profile.CoverFileId),
+        profile.MainChannel?.Id,
+        profile.PrimaryChannelId is not null);
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
     public static PublicBloggerProfileResponse ToPublic(
@@ -115,7 +116,8 @@ internal static class ProfileMapping
         trust,
         latestReviews,
         MediaUrl(profile.AvatarFileId),
-        MediaUrl(profile.CoverFileId));
+        MediaUrl(profile.CoverFileId),
+        profile.MainChannel?.Id);
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,

@@ -200,7 +200,7 @@ internal sealed class OrderChatService(
         var from = side switch
         {
             OrderSide.Company => order.CompanyName,
-            OrderSide.Blogger => order.BloggerName,
+            OrderSide.Blogger => "@" + order.Handle,
             _ => "Модератор",
         };
         var preview = Preview(text);

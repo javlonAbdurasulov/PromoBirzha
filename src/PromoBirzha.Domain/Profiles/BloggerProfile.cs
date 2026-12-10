@@ -44,9 +44,6 @@ public sealed class BloggerProfile : Entity
 
     public string? About { get; private set; }
 
-    /// <summary>Часовой пояс IANA, например <c>Asia/Tashkent</c>. От него считается «сегодня» для календаря.</summary>
-    public string TimeZone { get; private set; } = "Asia/Tashkent";
-
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -61,6 +58,33 @@ public sealed class BloggerProfile : Entity
     public Guid? CoverFileId { get; private set; }
 
     public IReadOnlyList<BloggerChannel> Channels => _channels;
+
+    /// <summary>Основной аккаунт, который блогер выбрал сам; null — не выбирал.</summary>
+    public Guid? PrimaryChannelId { get; private set; }
+
+    /// <summary>
+    /// Под каким аккаунтом блогера показывать в шапке, переписке и отзывах: выбранный, иначе подтверждённый
+    /// с наибольшей аудиторией, иначе самый старый. Без площадок — null (тогда показываем имя).
+    /// </summary>
+    public BloggerChannel? MainChannel =>
+        (PrimaryChannelId is { } id ? FindChannel(id) : null)
+        ?? _channels
+            .OrderByDescending(c => c.IsOwnershipVerified)
+            .ThenByDescending(c => c.Subscribers)
+            .ThenBy(c => c.CreatedAt)
+            .FirstOrDefault();
+
+    public Result SetPrimaryChannel(Guid channelId, DateTimeOffset now)
+    {
+        if (FindChannel(channelId) is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        PrimaryChannelId = channelId;
+        Touch(now);
+        return Result.Success();
+    }
 
     public IReadOnlyList<AvailabilityInterval> Availability => _availability;
 
@@ -82,13 +106,12 @@ public sealed class BloggerProfile : Entity
         UpdatedAt = now;
     }
 
-    public void UpdateDetails(string displayName, string niche, string? city, string? about, string timeZone, DateTimeOffset now)
+    public void UpdateDetails(string displayName, string niche, string? city, string? about, DateTimeOffset now)
     {
         DisplayName = displayName;
         Niche = niche;
         City = city;
         About = about;
-        TimeZone = timeZone;
         Touch(now);
     }
 
@@ -104,6 +127,7 @@ public sealed class BloggerProfile : Entity
         About = null;
         AvatarFileId = null;
         CoverFileId = null;
+        PrimaryChannelId = null;
         _availability.Clear();
         foreach (var channel in _channels)
         {
@@ -158,6 +182,11 @@ public sealed class BloggerProfile : Entity
         }
 
         _channels.Remove(channel);
+        if (PrimaryChannelId == channelId)
+        {
+            PrimaryChannelId = null;
+        }
+
         Touch(now);
         return Result.Success();
     }

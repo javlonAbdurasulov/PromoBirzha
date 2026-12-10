@@ -33,7 +33,6 @@ internal static class CatalogTestKit
             niche = "Еда и рестораны",
             city,
             about = (string?)null,
-            timeZone = "Asia/Tashkent",
         });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var profileId = (await JsonAsync(saved)).GetProperty("id").GetString()!;

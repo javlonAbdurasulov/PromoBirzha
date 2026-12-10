@@ -15,10 +15,11 @@ import type { OwnChannel } from '@/shared/api/types';
 import { plural } from '@/shared/lib/format';
 import { Button, FormAlert, Select, TextArea, TextField, useToast } from '@/shared/ui';
 import { useProfileCache } from './useProfileCache';
+import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 const FILES = { one: 'файл', few: 'файла', many: 'файлов' };
 const NOTE_MAX = 500;
-const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: PLATFORM_TIME_ZONE });
 
 const count = z.string().trim().regex(/^\d{1,10}$/, { error: 'Только цифры, без пробелов.' });
 

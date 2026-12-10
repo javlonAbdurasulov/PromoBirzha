@@ -97,10 +97,10 @@ internal sealed partial class OrderService(
             }
 
             var now = time.GetUtcNow();
-            var bloggerToday = ProfileValidation.Today(profile.TimeZone, now);
+            var bloggerToday = ProfileValidation.Today(Market.DefaultTimeZone, now);
             if (request.PublishOn <= bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
             {
-                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по времени блогера) и не дальше чем через год."));
+                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по Ташкенту) и не дальше чем через год."));
             }
 
             if (!profile.IsFreeOn(request.PublishOn))
@@ -108,7 +108,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(OrderErrors.DayNotFree);
             }
 
-            var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, profile.TimeZone));
+            var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, Market.DefaultTimeZone));
             var order = Order.Place(
                 new OrderDraft(
                     request.RequestId,
@@ -233,13 +233,13 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.CompanyUserId,
             NotificationCategory.Orders,
-            $"{order.BloggerName} принял заказ",
-            $"{order.BloggerName} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. Когда пост выйдет, попросим вас его проверить.",
+            $"@{order.Handle} принял заказ",
+            $"@{order.Handle} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. Когда пост выйдет, попросим вас его проверить.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.BloggerName} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)} в @{order.Handle}.
+            @{order.Handle} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
             Когда пост выйдет, блогер пришлёт ссылку, а мы попросим вас подтвердить: {notifier.Link($"orders/{order.Id}")}
             """,
             order.Id,
@@ -278,13 +278,13 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.CompanyUserId,
             NotificationCategory.Orders,
-            $"{order.BloggerName} отказался от заказа",
+            $"@{order.Handle} отказался от заказа",
             $"Причина: {order.CloseReason} Деньги вернулись на баланс.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.BloggerName} не сможет выполнить заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
+            @{order.Handle} не сможет выполнить заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
 
             {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс — можно выбрать другого блогера: {notifier.Link("catalog")}
             """,
@@ -312,7 +312,7 @@ internal sealed partial class OrderService(
             }
 
             var now = time.GetUtcNow();
-            var cancelled = order.Cancel(reason, await BloggerTodayAsync(order, now, cancellationToken), now);
+            var cancelled = order.Cancel(reason, PlatformToday(now), now);
             if (cancelled.IsFailure)
             {
                 return Result.Failure<Order>(cancelled.Error);
@@ -359,7 +359,7 @@ internal sealed partial class OrderService(
             var now = time.GetUtcNow();
             var published = order.MarkPublished(
                 url,
-                await BloggerTodayAsync(order, now, cancellationToken),
+                PlatformToday(now),
                 TimeSpan.FromHours(orders.Value.ConfirmHours),
                 now);
             if (published.IsFailure)
@@ -372,13 +372,13 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.CompanyUserId,
             NotificationCategory.Orders,
-            $"{order.BloggerName}: пост вышел, проверьте",
+            $"@{order.Handle}: пост вышел, проверьте",
             $"Проверьте пост и подтвердите до {Local(order.AutoCompleteAt!.Value, order)} — иначе оплата уйдёт автоматически.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.BloggerName} опубликовал рекламу: {order.PublicationUrl}
+            @{order.Handle} опубликовал рекламу: {order.PublicationUrl}
 
             Проверьте пост и подтвердите заказ: {notifier.Link($"orders/{order.Id}")}
             Если не подтвердите до {Local(order.AutoCompleteAt!.Value, order)}, оплата уйдёт блогеру автоматически.
@@ -677,13 +677,13 @@ internal sealed partial class OrderService(
         await notifier.StageAsync(
             order.CompanyUserId,
             NotificationCategory.Orders,
-            $"{order.BloggerName} не ответил на заказ",
+            $"@{order.Handle} не ответил на заказ",
             $"{MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на баланс — можно выбрать другого блогера.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.BloggerName} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
+            @{order.Handle} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
             {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
             """,
             order.Id,
@@ -774,13 +774,10 @@ internal sealed partial class OrderService(
         });
     }
 
-    private async Task<DateOnly> BloggerTodayAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        var timeZone = await db.BloggerProfiles.Where(p => p.Id == order.BloggerProfileId).Select(p => p.TimeZone).FirstOrDefaultAsync(cancellationToken);
-        return ProfileValidation.Today(timeZone ?? Market.DefaultTimeZone, now);
-    }
+    /// <summary>«Сегодня» по Ташкенту: время у всех одно, свой часовой пояс никто не настраивает (ADR 0020).</summary>
+    private DateOnly PlatformToday(DateTimeOffset now) => ProfileValidation.Today(Market.DefaultTimeZone, now);
 
-    /// <summary>Начало дня в часовом поясе блогера, в UTC: PostgreSQL хранит timestamptz только с нулевым смещением.</summary>
+    /// <summary>Начало дня по времени платформы, в UTC: PostgreSQL хранит timestamptz только с нулевым смещением.</summary>
     private static DateTimeOffset StartOfDay(DateOnly day, string timeZoneId)
     {
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var found) ? found : TimeZoneInfo.Utc;

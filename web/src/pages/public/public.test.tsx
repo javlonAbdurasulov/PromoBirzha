@@ -6,7 +6,11 @@ describe('публичный профиль блогера', () => {
   it('открывается без входа: площадка в строку, охват с пояснением, цены, даты', async () => {
     renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
 
-    expect(await screen.findByRole('heading', { name: 'Дилноза Каримова' })).toBeInTheDocument();
+    // Крупно — основной @аккаунт, имя — под ним; основная площадка — первой в списке.
+    expect(await screen.findByRole('heading', { level: 1, name: '@dilnoza_eats' })).toBeInTheDocument();
+    expect(screen.getByText('Дилноза Каримова')).toBeInTheDocument();
+    const rows = within(screen.getByRole('region', { name: 'Площадки и цены' })).getAllByRole('listitem');
+    expect(within(rows[0] as HTMLElement).getByText('основной')).toBeInTheDocument();
     expect(screen.getByText(/Модератор подтвердил/)).toBeInTheDocument();
 
     const telegram = screen.getByRole('link', { name: /@dilnoza_eats/ }).closest('li') as HTMLElement;
@@ -18,7 +22,10 @@ describe('публичный профиль блогера', () => {
     expect(within(instagram).getByText('Владение аккаунтом ещё не подтверждено')).toBeInTheDocument();
     expect(within(instagram).getByText('со слов блогера')).toBeInTheDocument();
 
-    expect(screen.getByText(/^Ближайшие:/)).toBeInTheDocument();
+    // Свободные даты — календарём: залитые дни подписаны «свободно».
+    const calendar = screen.getByRole('group', { name: 'Свободные даты блогера' });
+    expect(within(calendar).getAllByRole('img', { name: /, свободно$/ }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/^Ближайший свободный день —/)).toBeInTheDocument();
   });
 
   it('несуществующий профиль', async () => {

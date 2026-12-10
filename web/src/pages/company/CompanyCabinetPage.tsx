@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
 import { MediaUploader } from '@/features/files/MediaUploader';
@@ -11,7 +12,7 @@ import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
 import { ApiError } from '@/shared/api/problem';
 import type { CompanyProfile } from '@/shared/api/types';
 import { initials } from '@/shared/lib/format';
-import { Button, Card, ErrorState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
+import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 import '../blogger/cabinet.css';
 
 const schema = z.object({
@@ -40,7 +41,7 @@ const toForm = (profile: CompanyProfile | null): Form => ({
   typicalBudget: profile?.typicalBudget ? groupDigits(minorToSums(profile.typicalBudget.amount)) : '',
 });
 
-/** Кабинет компании: карточка, которую блогер видит в предложении сделки. */
+/** Профиль компании: карточка, которую блогер видит в предложении сделки, и логотип. */
 export function CompanyCabinetPage() {
   const profile = useQuery({ queryKey: profileKeys.company, queryFn: profileApi.ownCompany });
 
@@ -51,17 +52,45 @@ export function CompanyCabinetPage() {
         <p className="page__lead">Блогер увидит эту карточку, когда вы предложите ему сделку. Чем понятнее, тем охотнее соглашаются.</p>
       </div>
       {profile.isPending && <Skeleton height={320} />}
-      {profile.isError && (
-        <ErrorState
-          error={profile.error instanceof ApiError ? profile.error : new ApiError('unexpected', 'Не удалось загрузить профиль.')}
-          onRetry={() => void profile.refetch()}
-        />
-      )}
+      {profile.isError && <LoadError error={profile.error} onRetry={() => void profile.refetch()} />}
       {profile.isSuccess && <CompanyForm profile={profile.data} />}
-      {profile.isSuccess && profile.data && <RequisitesSection profile={profile.data} />}
       {profile.isSuccess && profile.data && <LogoSection profile={profile.data} />}
       <TwoFactorNudge />
     </div>
+  );
+}
+
+/** Реквизиты для чеков и документов: отдельный раздел — блогеры их не видят, для заказа они не нужны. */
+export function CompanyRequisitesPage() {
+  const profile = useQuery({ queryKey: profileKeys.company, queryFn: profileApi.ownCompany });
+
+  return (
+    <div className="page cabinet">
+      <div>
+        <h1 className="page__title">Реквизиты</h1>
+        <p className="page__lead">Юридическое название и ИНН попадут в чеки и закрывающие документы. Блогеры их не видят.</p>
+      </div>
+      {profile.isPending && <Skeleton height={200} />}
+      {profile.isError && <LoadError error={profile.error} onRetry={() => void profile.refetch()} />}
+      {profile.isSuccess && !profile.data && (
+        <EmptyState
+          title="Сначала заполните профиль компании"
+          description="Название и сфера — минимум, чтобы указать реквизиты."
+          action={
+            <Link className="btn btn--primary" to="/company">
+              <span className="btn__label">Заполнить профиль</span>
+            </Link>
+          }
+        />
+      )}
+      {profile.isSuccess && profile.data && <RequisitesSection profile={profile.data} />}
+    </div>
+  );
+}
+
+function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <ErrorState error={error instanceof ApiError ? error : new ApiError('unexpected', 'Не удалось загрузить профиль.')} onRetry={onRetry} />
   );
 }
 
@@ -227,7 +256,7 @@ function RequisitesSection({ profile }: { profile: CompanyProfile }) {
 
   return (
     <Card className="cabinet__section" aria-labelledby="requisites-title">
-      <h2 id="requisites-title">Реквизиты для документов</h2>
+      <h2 id="requisites-title">Для чеков и документов</h2>
       <p className="cabinet__text">
         Нужны для актов и счетов-фактур. Блогеры их не видят. Электронный чек за пополнение приходит и без реквизитов.
       </p>

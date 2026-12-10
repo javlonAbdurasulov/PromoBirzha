@@ -21,7 +21,6 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(p => p.Niche).HasMaxLength(BloggerProfile.NicheMaxLength).IsRequired();
         builder.Property(p => p.City).HasMaxLength(BloggerProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(BloggerProfile.AboutMaxLength);
-        builder.Property(p => p.TimeZone).HasMaxLength(64).IsRequired();
 
         // xmin: PostgreSQL меняет его при каждом обновлении строки — оптимистическая блокировка без своего столбца.
         builder.Property(p => p.Version).IsRowVersion();
@@ -33,6 +32,10 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Navigation(p => p.Availability).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(p => p.HasVerifiedChannel);
+        builder.Ignore(p => p.MainChannel);
+
+        // Основной аккаунт без внешнего ключа: удаление площадки сбрасывает его в домене (RemoveChannel).
+        builder.Property(p => p.PrimaryChannelId);
 
         // Фото и обложка — проверенные файлы; удалили файл — профиль остаётся без фото, а не падает.
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.AvatarFileId).OnDelete(DeleteBehavior.SetNull);

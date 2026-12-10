@@ -87,6 +87,7 @@ public sealed class TrustDomainTests
         var aboutCompany = Review.Write(order, OrderSide.Blogger, 4, "   ", closedAt.AddDays(1));
         Assert.Null(aboutCompany.Value.Text);
         Assert.Equal(order.CompanyProfileId, aboutCompany.Value.TargetProfileId);
+        Assert.Equal("@" + order.Handle, aboutCompany.Value.AuthorName);
 
         Assert.Equal(ReviewErrors.WindowClosed, Review.Write(order, OrderSide.Company, 5, null, closedAt.AddDays(Review.WindowDays + 1)).Error);
         Assert.Equal("review.rating_invalid", Review.Write(order, OrderSide.Company, 6, null, closedAt).Error.Code);

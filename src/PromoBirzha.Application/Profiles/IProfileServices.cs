@@ -15,6 +15,9 @@ public interface IBloggerProfileService
 
     Task<Result> RemoveChannelAsync(Guid userId, Guid channelId, CancellationToken cancellationToken);
 
+    /// <summary>Выбрать основной аккаунт: под ним блогер виден в шапке, переписке и отзывах.</summary>
+    Task<Result<OwnBloggerProfileResponse>> SetPrimaryChannelAsync(Guid userId, SetPrimaryChannelRequest request, CancellationToken cancellationToken);
+
     Task<Result<OwnChannelResponse>> ReplacePricesAsync(Guid userId, Guid channelId, ReplacePricesRequest request, CancellationToken cancellationToken);
 
     Task<Result<OwnChannelResponse>> RequestOwnershipCheckAsync(Guid userId, Guid channelId, CancellationToken cancellationToken);

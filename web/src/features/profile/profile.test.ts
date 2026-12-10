@@ -1,5 +1,7 @@
-import { addDays, compressDays, expandRanges, formatRange, monthDays, todayIn } from './calendar';
+import { addDays, compressDays, expandRanges, formatRange, monthDays } from './calendar';
+import { todayInTashkent } from '@/shared/lib/date';
 import { groupDigits, minorToSums, sumsToMinor } from './money';
+import { priceTerms } from './stats';
 
 describe('деньги в сумах', () => {
   it('сумы → минимальные единицы строкой, без потери точности', () => {
@@ -22,10 +24,9 @@ describe('деньги в сумах', () => {
 });
 
 describe('календарь', () => {
-  it('сегодня — в часовом поясе блогера', () => {
+  it('сегодня — по Ташкенту, а не по часам браузера', () => {
     const lateEvening = new Date('2026-12-05T20:30:00Z');
-    expect(todayIn('Asia/Tashkent', lateEvening)).toBe('2026-12-06');
-    expect(todayIn('Europe/Moscow', lateEvening)).toBe('2026-12-05');
+    expect(todayInTashkent(lateEvening)).toBe('2026-12-06');
   });
 
   it('периоды ↔ дни, соседние дни склеиваются', () => {
@@ -50,5 +51,21 @@ describe('календарь', () => {
   it('подписи периодов', () => {
     expect(formatRange({ from: '2026-12-09', to: '2026-12-12' })).toBe('9–12 декабря');
     expect(formatRange({ from: '2026-12-31', to: '2027-01-02' })).toBe('31 декабря – 2 января');
+  });
+});
+
+describe('условия цены', () => {
+  const price = (pinHours: number | null, keepDays: number | null) => ({
+    format: 'post' as const,
+    price: { amount: '120000000', currency: 'UZS' },
+    pinHours,
+    keepDays,
+    note: null,
+  });
+
+  it('0 часов — без закрепа, 0 дней — не удалять никогда', () => {
+    expect(priceTerms('telegram', price(24, 7))).toBe('Пост в канале, закреп 24 ч, не удалять 7 дней');
+    expect(priceTerms('telegram', price(0, 0))).toBe('Пост в канале, не удалять никогда');
+    expect(priceTerms('telegram', price(null, null))).toBe('Пост в канале');
   });
 });

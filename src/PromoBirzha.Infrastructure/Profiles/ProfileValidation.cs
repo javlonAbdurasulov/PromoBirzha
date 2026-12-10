@@ -26,19 +26,6 @@ internal static class ProfileValidation
         return text;
     }
 
-    /// <summary>Часовой пояс IANA (Asia/Tashkent). На Windows .NET тоже понимает такие имена.</summary>
-    public static string? TimeZone(FieldErrors errors, string field, string? value)
-    {
-        var id = value?.Trim();
-        if (string.IsNullOrEmpty(id) || !TimeZoneInfo.TryFindSystemTimeZoneById(id, out _) || !id.Contains('/', StringComparison.Ordinal))
-        {
-            errors.Add(field, "Укажите часовой пояс в формате Asia/Tashkent.");
-            return null;
-        }
-
-        return id;
-    }
-
     /// <summary>Сайт: только http(s) и только адрес, без javascript: и прочего, что может оказаться ссылкой на странице.</summary>
     public static string? Website(FieldErrors errors, string field, string? value, int maxLength)
     {

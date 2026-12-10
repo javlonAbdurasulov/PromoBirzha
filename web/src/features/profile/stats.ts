@@ -28,15 +28,23 @@ export function viewsPeriodText(stats: ChannelStats): string | null {
   return `в среднем на публикацию за ${plural(days, DAYS)}, по ${plural(posts, POSTS)}`;
 }
 
-/** «Пост в канале, закреп 24 ч, не удалять 7 дней» — цена всегда с форматом и условиями. */
+/**
+ * «Пост в канале, закреп 24 ч, не удалять 7 дней» — цена всегда с форматом и условиями.
+ * 0 часов — без закрепа (не пишем), 0 дней — «не удалять никогда».
+ */
 export function priceTerms(platform: PlatformCode, price: PriceInfo): string {
   const parts = [formatLabel(platform, price.format)];
   const pin = toNumber(price.pinHours);
   const keep = toNumber(price.keepDays);
   if (pin) parts.push(`закреп ${pin} ч`);
-  if (keep) parts.push(`не удалять ${plural(keep, DAYS)}`);
+  if (keep !== null) parts.push(keepText(keep));
   if (price.note) parts.push(price.note);
   return parts.join(', ');
 }
 
 export const priceAmount = (price: PriceInfo) => formatMoney(price.price);
+
+/** «не удалять 7 дней» или, при 0, «не удалять никогда». */
+export function keepText(days: number): string {
+  return days === 0 ? 'не удалять никогда' : `не удалять ${plural(days, DAYS)}`;
+}
