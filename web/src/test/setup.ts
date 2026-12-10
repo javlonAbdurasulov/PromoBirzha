@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { resetAuthMocks } from '@/mocks/auth';
 import { resetNotificationMocks } from '@/mocks/notifications';
 import { resetPaymentMocks } from '@/mocks/payments';
@@ -10,6 +10,10 @@ import { resetLifecycleForTests } from '@/shared/auth/lifecycle';
 import { resetSessionForTests } from '@/shared/auth/session';
 import { configureOrderHub } from '@/shared/realtime/orderHub';
 import { fakeHubFactory, resetFakeHub } from './fakeHub';
+
+// findBy*/waitFor ждут до 5 секунд, а не 1: на загруженной машине (много потоков vitest, jsdom в каждом)
+// первая загрузка экрана иногда дольше секунды, и тест падал, хотя экран бы появился. Быстрые тесты не замедляются.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom не умеет прокручивать: каталог прокручивает список к началу при смене страницы.
 Element.prototype.scrollIntoView = () => undefined;

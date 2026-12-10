@@ -33,5 +33,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // С ожиданием до 5 с (src/test/setup.ts) тесту целиком нужен запас больше стандартных 5 с.
+    testTimeout: 20_000,
   },
 });
