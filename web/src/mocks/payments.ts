@@ -143,6 +143,7 @@ function view(entry: Entry, userId: string): Order {
   const reviewed = side !== null && hasReview(entry.body.id, side);
   return {
     ...entry.body,
+    viewerSide: side ?? 'staff',
     unreadMessages: side === null ? 0 : unread,
     reviewedByMe: reviewed,
     canReview: side !== null && entry.body.status === 'completed' && !reviewed,
@@ -159,8 +160,16 @@ const tick = () => new Date(Math.max(Date.now(), clock + 1)).toISOString();
 const wrongStatus = () => problem(409, 'order.wrong_status', 'Заказ уже в другом статусе. Обновите страницу.');
 
 function close(entry: (typeof orders)[number], status: S['OrderState'], reason: string | null) {
+  const held = !entry.body.paymentDue;
   entry.body = { ...entry.body, status, closeReason: reason, closedAt: now() };
-  move(entry.companyUserId, onlineOf(entry.body), 'orderRefund', entry.body.id);
+  if (held) move(entry.companyUserId, onlineOf(entry.body), 'orderRefund', entry.body.id);
+}
+
+/** Как на сервере: в истории нет заморозок с возвратом, а заморозка показывается, когда заказ выполнен. */
+function visible(operation: S['OperationResponse']): boolean {
+  if (operation.kind === 'orderRefund') return false;
+  if (operation.kind !== 'orderPayment') return true;
+  return orders.some((o) => o.body.id === operation.orderId && o.body.status === 'completed');
 }
 
 export const paymentHandlers = [
@@ -169,10 +178,10 @@ export const paymentHandlers = [
     if (!who) return unauthorized();
     const me = who.user.me.id;
     const held = orders
-      .filter((o) => o.companyUserId === me && ['awaitingBlogger', 'accepted', 'published', 'disputed'].includes(o.body.status))
+      .filter((o) => o.companyUserId === me && !o.body.paymentDue && ['awaitingBlogger', 'accepted', 'published', 'disputed'].includes(o.body.status))
       .reduce((sum, o) => sum + onlineOf(o.body), 0n);
     const expected = orders
-      .filter((o) => o.bloggerUserId === me && ['accepted', 'published', 'disputed'].includes(o.body.status))
+      .filter((o) => o.bloggerUserId === me && ['accepted', 'published'].includes(o.body.status))
       .reduce((sum, o) => sum + BigInt(o.body.bloggerPayout.amount), 0n);
     const inProgress = payouts
       .filter((p) => p.owner === me && p.body.status === 'requested')
@@ -185,6 +194,8 @@ export const paymentHandlers = [
       minTopUp: money(MIN_TOP_UP),
       minPayout: money(MIN_PAYOUT),
       methods,
+      held: money(held),
+      expected: money(expected),
     };
     return HttpResponse.json(body);
   }),
@@ -193,7 +204,7 @@ export const paymentHandlers = [
     const who = caller(request);
     if (!who) return unauthorized();
     const page = Number(new URL(request.url).searchParams.get('page') ?? 1);
-    const all = operations.get(who.user.me.id) ?? [];
+    const all = (operations.get(who.user.me.id) ?? []).filter(visible);
     const body: S['OperationsPageResponse'] = { items: all.slice((page - 1) * 20, page * 20), total: all.length, page, pageSize: 20 };
     return HttpResponse.json(body);
   }),
@@ -201,7 +212,7 @@ export const paymentHandlers = [
   http.post('/api/wallet/top-ups', async ({ request }) => {
     const who = caller(request);
     if (!who) return unauthorized();
-    if (who.user.me.role !== 'company') return new HttpResponse(null, { status: 403 });
+    if (who.user.me.role !== 'company' && who.user.me.role !== 'blogger') return new HttpResponse(null, { status: 403 });
     const request_ = await json(request);
     const amount = parseAmount(request_, MIN_TOP_UP);
     if (amount instanceof Response) return amount;
@@ -321,31 +332,32 @@ export const paymentHandlers = [
   http.post('/api/orders', async ({ request }) => {
     const who = caller(request);
     if (!who) return unauthorized();
-    if (who.user.me.role !== 'company') return new HttpResponse(null, { status: 403 });
+    if (who.user.me.role !== 'company' && who.user.me.role !== 'blogger') return new HttpResponse(null, { status: 403 });
     const body = await json(request);
     const requestId = str(body['requestId']);
     const repeat = orders.find((o) => o.companyUserId === who.user.me.id && o.requestId === requestId);
     if (repeat) return HttpResponse.json(repeat.body, { status: 201 });
 
     const owner = findChannelOwner(str(body['channelId']));
+    if (owner && owner.userId === who.user.me.id) return problem(409, 'order.own_channel', 'Это ваш собственный аккаунт — заказать рекламу у себя нельзя.');
     if (!owner) return problem(404, 'channel.not_found', 'Площадка не найдена.');
     const format = body['format'] as S['AdFormatCode'];
     const price = owner.channel.prices.find((p) => p.format === format);
     if (!price) return problem(409, 'order.format_not_sold', 'Блогер не продаёт этот формат на этой площадке.');
+    const topic = str(body['topic']).trim();
+    if (topic.length < 3) return validation('topic', 'Коротко напишите, что рекламируете: от 3 до 120 символов.');
     const brief = str(body['brief']).trim();
     if (brief.length < 10) return validation('brief', 'Опишите задачу блогеру: от 10 символов.');
 
+    // Заявка без денег (ADR 0022): замораживаем, когда блогер примет.
     const cash = price.cash ? BigInt(price.cash.amount) : 0n;
-    const amount = BigInt(price.price.amount) - cash;
-    if (balance(who.user.me.id) < amount) {
-      return problem(409, 'payments.insufficient_funds', 'На балансе не хватает денег. Пополните баланс и повторите.');
-    }
 
     const order: Order = {
       id: newId(),
       status: 'awaitingBlogger',
       companyProfileId: '0190f7a4-6666-7000-8000-000000000001',
-      companyName: 'Kofe Lab',
+      companyName: who.user.me.role === 'blogger' ? '@aziz_tech' : 'Kofe Lab',
+      customerIsBlogger: who.user.me.role === 'blogger',
       bloggerProfileId: owner.profile.id,
       bloggerName: owner.profile.displayName,
       platform: owner.channel.platform,
@@ -356,6 +368,10 @@ export const paymentHandlers = [
       pinHours: price.pinHours,
       keepDays: price.keepDays,
       publishOn: str(body['publishOn']),
+      topic,
+      companyPhone: '+998901234567',
+      paymentDue: true,
+      payBy: null,
       brief,
       publicationUrl: null,
       closeReason: null,
@@ -372,7 +388,6 @@ export const paymentHandlers = [
       reviewedByMe: false,
     };
     orders.push({ body: order, companyUserId: who.user.me.id, bloggerUserId: owner.userId, requestId });
-    move(who.user.me.id, -amount, 'orderPayment', order.id);
     return HttpResponse.json(order, { status: 201 });
   }),
 
@@ -380,8 +395,36 @@ export const paymentHandlers = [
     const found = withOrder(request, str(params['orderId']), 'blogger');
     if ('error' in found) return found.error;
     if (found.order.body.status !== 'awaitingBlogger') return wrongStatus();
-    found.order.body = { ...found.order.body, status: 'accepted', acceptedAt: now() };
-    return HttpResponse.json(view(found.order, found.who.user.me.id));
+    const entry = found.order;
+    const amount = onlineOf(entry.body);
+    if (!entry.body.paymentDue) {
+      entry.body = { ...entry.body, status: 'accepted', acceptedAt: now() };
+    } else if (balance(entry.companyUserId) >= amount) {
+      move(entry.companyUserId, -amount, 'orderPayment', entry.body.id);
+      entry.body = { ...entry.body, status: 'accepted', acceptedAt: now(), paymentDue: false };
+    } else {
+      entry.body = {
+        ...entry.body,
+        status: 'awaitingPayment',
+        acceptedAt: now(),
+        payBy: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+      };
+    }
+    return HttpResponse.json(view(entry, found.who.user.me.id));
+  }),
+
+  http.post('/api/orders/:orderId/pay', ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'company');
+    if ('error' in found) return found.error;
+    const entry = found.order;
+    if (entry.body.status !== 'awaitingPayment') return wrongStatus();
+    const amount = onlineOf(entry.body);
+    if (balance(entry.companyUserId) < amount) {
+      return problem(409, 'payments.insufficient_funds', 'На балансе не хватает денег. Пополните баланс и повторите.');
+    }
+    move(entry.companyUserId, -amount, 'orderPayment', entry.body.id);
+    entry.body = { ...entry.body, status: 'accepted', paymentDue: false, payBy: null };
+    return HttpResponse.json(view(entry, found.who.user.me.id));
   }),
 
   http.post('/api/orders/:orderId/decline', async ({ request, params }) => {
@@ -617,6 +660,11 @@ export function mockOrder(overrides: Partial<Order> = {}): Order {
     keepDays: 7,
     publishOn: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
     brief: 'Расскажите о сезонном меню, ссылка на сайт в конце поста.',
+    topic: 'Кофейня, сезонное меню',
+    companyPhone: '+998901234567',
+    customerIsBlogger: false,
+    paymentDue: (overrides.status ?? 'awaitingBlogger') === 'awaitingBlogger' || overrides.status === 'awaitingPayment',
+    payBy: overrides.status === 'awaitingPayment' ? new Date(Date.now() + 24 * 3_600_000).toISOString() : null,
     publicationUrl: null,
     closeReason: null,
     createdAt: now(),

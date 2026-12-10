@@ -56,6 +56,7 @@ function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): It
         pinHours: format === 'story' ? null : i % 2 === 0 ? 24 : 0,
         keepDays: format === 'story' ? null : 7,
         note: null,
+        dailyLimit: 1,
       },
       nextFreeDate: i % 5 === 3 ? null : inDays(1 + (i % 6)),
       // Часть блогеров — новые на платформе: без сделок и отзывов.

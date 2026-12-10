@@ -62,6 +62,8 @@ public enum PayoutState
 /// <summary>
 /// Баланс. <c>available</c> — можно потратить или вывести. <c>inOrders</c> — у компании: заморожено в открытых заказах;
 /// у блогера: придёт после выхода постов по принятым заказам (уже за вычетом сбора; наличная часть сюда не входит).
+/// <c>held</c> — заморожено в заказах, где вы заказчик; <c>expected</c> — придёт по заказам, где вы исполнитель;
+/// <c>inOrders</c> = их сумма (блогер может быть и тем и другим, ADR 0023).
 /// <c>platformFee</c> — фиксированный сбор платформы за одно размещение, списывается с баланса блогера (ADR 0021).
 /// <c>payoutsInProgress</c> — у блогера: заказанные, но ещё не отправленные выплаты.
 /// </summary>
@@ -72,7 +74,9 @@ public sealed record WalletResponse(
     MoneyDto PlatformFee,
     MoneyDto MinTopUp,
     MoneyDto MinPayout,
-    IReadOnlyList<PaymentMethod> Methods);
+    IReadOnlyList<PaymentMethod> Methods,
+    MoneyDto? Held = null,
+    MoneyDto? Expected = null);
 
 /// <summary>Движение по балансу. <c>amount</c> со знаком: плюс — пришло, минус — ушло.</summary>
 /// <param name="TopUpId">Для пополнения и его возврата — id пополнения: по нему фронт находит чек.</param>

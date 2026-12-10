@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockSignedIn } from '@/mocks/auth';
-import { lastTopUpId, MOCK_BLOGGER_ID, mockBalance, mockPaymentMethods, mockSettleTopUp } from '@/mocks/payments';
+import { lastTopUpId, MOCK_BLOGGER_ID, MOCK_COMPANY_ID, mockBalance, mockOrder, mockPaymentMethods, mockSettleTopUp } from '@/mocks/payments';
 import { startSession } from '@/shared/auth';
 import { renderApp } from '@/test/renderApp';
 
@@ -20,6 +20,20 @@ async function historySection(): Promise<HTMLElement> {
 }
 
 describe('баланс', () => {
+  it('«В заказах» раскрывается списком: какому блогеру и сколько заморожено', async () => {
+    const user = userEvent.setup();
+    mockBalance(MOCK_COMPANY_ID, 1_000_000);
+    mockOrder({ status: 'accepted' });
+    mockOrder({ status: 'awaitingBlogger' });
+    await openWallet('company@example.com');
+
+    await user.click(screen.getByRole('button', { name: 'По каким заказам' }));
+    const held = await screen.findByRole('list', { name: 'Заморожено в заказах' });
+    expect(within(held).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(held).getByRole('link', { name: /@dilnoza_eats/ })).toBeInTheDocument();
+    expect(within(held).getByText(/1\s200\s000\sсум/)).toBeInTheDocument();
+  });
+
   it('компания пополняет баланс через тестовую оплату', async () => {
     const user = userEvent.setup();
     await openWallet('company@example.com');
@@ -115,7 +129,11 @@ describe('баланс', () => {
 
     expect(screen.getByText('Сбор платформы')).toBeInTheDocument();
     expect(screen.getByText(/12\s000\sсум за размещение/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Сумма, сум'), '1000000');
+    // Блогер тоже может пополнить баланс — чтобы заказывать рекламу у других (ADR 0023).
+    expect(screen.getByRole('heading', { name: 'Пополнить баланс' })).toBeInTheDocument();
+    const payout = screen.getByRole('heading', { name: 'Вывести на счёт' }).closest<HTMLElement>('.wallet__section');
+    if (!payout) throw new Error('Нет раздела вывода');
+    await user.type(within(payout).getByLabelText('Сумма, сум'), '1000000');
     await user.type(screen.getByLabelText('МФО банка'), '123');
     await user.type(screen.getByLabelText('Расчётный счёт'), '8600123456789012');
     await user.click(screen.getByRole('button', { name: 'Заказать выплату' }));
@@ -124,8 +142,8 @@ describe('баланс', () => {
     expect(screen.getByText('МФО — 5 цифр.')).toBeInTheDocument();
     expect(screen.getByText('Расчётный счёт — 20 цифр.')).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText('Сумма, сум'));
-    await user.type(screen.getByLabelText('Сумма, сум'), '600000');
+    await user.clear(within(payout).getByLabelText('Сумма, сум'));
+    await user.type(within(payout).getByLabelText('Сумма, сум'), '600000');
     await user.type(screen.getByLabelText('Получатель'), 'Каримова Дилноза');
     await user.type(screen.getByLabelText('Банк'), 'Kapitalbank');
     await user.clear(screen.getByLabelText('МФО банка'));

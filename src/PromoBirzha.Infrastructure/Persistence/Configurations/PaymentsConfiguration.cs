@@ -119,6 +119,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Format).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(o => o.Currency).HasMaxLength(3).IsRequired();
         builder.Property(o => o.Brief).HasMaxLength(Order.BriefMaxLength).IsRequired();
+        builder.Property(o => o.Topic).HasMaxLength(Order.TopicMaxLength);
+        builder.Property(o => o.CompanyPhone).HasMaxLength(13);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(o => o.PublicationUrl).HasMaxLength(Order.UrlMaxLength);
         builder.Property(o => o.CloseReason).HasMaxLength(Order.ReasonMaxLength);
@@ -142,6 +144,10 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(o => o.CommissionMinor);
         builder.Ignore(o => o.BloggerPayoutMinor);
         builder.Ignore(o => o.IsOpen);
+        builder.Ignore(o => o.MoneyHeld);
+
+        // Обход сроков оплаты принятых заявок.
+        builder.HasIndex(o => new { o.Status, o.PayBy });
     }
 }
 

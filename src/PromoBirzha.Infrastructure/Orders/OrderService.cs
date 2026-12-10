@@ -37,6 +37,9 @@ internal sealed partial class OrderService(
 {
     private const int SweepBatch = 100;
 
+    /// <summary>Закрытые «день занят» заявки текущей операции: после сохранения им тоже уходит событие в реальном времени.</summary>
+    private readonly List<Order> rivalsClosed = [];
+
     private MarketOptions Market => market.Value;
 
     public async Task<Result<OrderResponse>> CreateAsync(Guid companyUserId, CreateOrderRequest request, CancellationToken cancellationToken)
@@ -58,6 +61,12 @@ internal sealed partial class OrderService(
             errors.Add("brief", $"Опишите задачу блогеру: от {Order.BriefMinLength} до {Order.BriefMaxLength} символов.");
         }
 
+        var topic = request.Topic?.Trim() ?? string.Empty;
+        if (topic.Length is < Order.TopicMinLength or > Order.TopicMaxLength)
+        {
+            errors.Add("topic", $"Коротко напишите, что рекламируете: от {Order.TopicMinLength} до {Order.TopicMaxLength} символов.");
+        }
+
         if (errors.HasErrors)
         {
             return Result.Failure<OrderResponse>(errors.ToError());
@@ -73,10 +82,16 @@ internal sealed partial class OrderService(
                 return Result.Success(existing);
             }
 
-            var company = await db.CompanyProfiles.FirstOrDefaultAsync(c => c.UserId == companyUserId, cancellationToken);
-            if (company is null)
+            // Заказчик — компания или блогер, который рекламирует свой канал у других (ADR 0023).
+            var customer = await CustomerAsync(companyUserId, cancellationToken);
+            if (customer is null)
             {
                 return Result.Failure<Order>(OrderErrors.CompanyProfileRequired);
+            }
+
+            if (string.IsNullOrEmpty(customer.Phone))
+            {
+                return Result.Failure<Order>(OrderErrors.CompanyPhoneRequired);
             }
 
             var profile = await db.BloggerProfiles
@@ -87,6 +102,11 @@ internal sealed partial class OrderService(
             if (profile is null || channel is null)
             {
                 return Result.Failure<Order>(ProfileErrors.ChannelNotFound);
+            }
+
+            if (profile.UserId == companyUserId)
+            {
+                return Result.Failure<Order>(OrderErrors.OwnChannel);
             }
 
             var format = request.Format.ToDomain();
@@ -110,9 +130,10 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по Ташкенту) и не дальше чем через год."));
             }
 
-            if (!profile.IsFreeOn(request.PublishOn))
+            var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, cancellationToken);
+            if (slot.IsFailure)
             {
-                return Result.Failure<Order>(OrderErrors.DayNotFree);
+                return Result.Failure<Order>(slot.Error);
             }
 
             var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, Market.DefaultTimeZone));
@@ -120,8 +141,8 @@ internal sealed partial class OrderService(
                 new OrderDraft(
                     request.RequestId,
                     companyUserId,
-                    company.Id,
-                    company.Name,
+                    customer.ProfileId,
+                    customer.Name,
                     profile.UserId,
                     profile.Id,
                     profile.DisplayName,
@@ -135,41 +156,29 @@ internal sealed partial class OrderService(
                     price.KeepDays,
                     fee,
                     request.PublishOn,
-                    brief),
+                    brief,
+                    topic,
+                    customer.Phone,
+                    customer.IsBlogger),
                 now,
                 respondBy);
 
-            var wallet = await book.WalletAsync(companyUserId, order.Currency, cancellationToken);
-            var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
-            var hold = Ledger.Post(
-                TransactionType.OrderHold,
-                now,
-                order.Id,
-                referenceId: null,
-                new Leg(wallet, -order.OnlineMinor),
-                new Leg(escrow, order.OnlineMinor));
-            if (hold.IsFailure)
-            {
-                return Result.Failure<Order>(hold.Error);
-            }
-
+            // Заявка без денег (ADR 0022): деньги замораживаются, когда блогер примет её.
             db.Orders.Add(order);
-            book.Record(hold.Value);
             await notifier.StageAsync(
                 order.BloggerUserId,
                 NotificationCategory.Orders,
-                $"Новый заказ от {order.CompanyName}",
-                $"{FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Ответьте до {Local(order.RespondBy, order)}.",
+                $"Новая заявка от {order.CompanyName}",
+                $"{order.Topic}: {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Ответьте до {Local(order.RespondBy, order)}.",
                 $"orders/{order.Id}",
                 $"""
                 Здравствуйте!
 
-                {order.CompanyName} заказывает {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}.
+                {order.CompanyName} хочет {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}. Что рекламируют: {order.Topic}.
                 Цена — {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}.
-                Через сайт {MoneyText.Format(order.OnlineMinor, order.Currency)} уже заморожены на платформе и придут на ваш баланс
-                после выхода поста; сбор платформы ({MoneyText.Format(order.PlatformFeeMinor, order.Currency)}) спишется с баланса.
 
-                Ответьте до {Local(order.RespondBy, order)}, иначе заказ отменится: {notifier.Link($"orders/{order.Id}")}
+                Посмотрите задачу и решите, подходит ли она вам. Если примете, деньги заказчика заморозятся на платформе
+                и придут на ваш баланс после выхода поста. Ответьте до {Local(order.RespondBy, order)}: {notifier.Link($"orders/{order.Id}")}
                 """,
                 order.Id,
                 cancellationToken);
@@ -212,6 +221,10 @@ internal sealed partial class OrderService(
             : Result.Success(await RespondAsync(order, userId, cancellationToken));
     }
 
+    /// <summary>
+    /// Блогер принимает заявку (ADR 0022). Хватает денег у компании — они замораживаются, день занимается, другие заявки
+    /// на этот день закрываются. Не хватает — заявка ждёт оплаты до <c>PayBy</c>; таких на день не больше трёх.
+    /// </summary>
     public async Task<Result<OrderResponse>> AcceptAsync(Guid bloggerUserId, Guid orderId, CancellationToken cancellationToken)
     {
         var result = await TransitionAsync(async () =>
@@ -223,40 +236,266 @@ internal sealed partial class OrderService(
             }
 
             var now = time.GetUtcNow();
-            var accepted = order.Accept(now);
-            if (accepted.IsFailure)
+            if (order.Status != OrderStatus.AwaitingBlogger)
             {
-                return Result.Failure<Order>(accepted.Error);
+                return Result.Failure<Order>(OrderErrors.WrongStatus);
             }
 
-            var profile = await db.BloggerProfiles.Include(p => p.Availability)
-                .FirstAsync(p => p.Id == order.BloggerProfileId, cancellationToken);
-            var reserved = profile.ReserveDay(order.PublishOn, now);
-            if (reserved.IsFailure)
+            if (now >= order.RespondBy)
             {
-                return Result.Failure<Order>(reserved.Error);
+                return Result.Failure<Order>(OrderErrors.ResponseTimeOver);
             }
 
-            return Result.Success(order);
+            var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
+            var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, cancellationToken);
+            if (slot.IsFailure)
+            {
+                return Result.Failure<Order>(slot.Error);
+            }
+
+            // Заказ до ADR 0022: деньги уже в эскроу.
+            if (!order.PaymentDue)
+            {
+                return await TakeDayAsync(order, profile, slot.Value, now, () => order.Accept(now), cancellationToken);
+            }
+
+            var hold = await HoldAsync(order, now, cancellationToken);
+            if (hold.IsSuccess)
+            {
+                return await TakeDayAsync(order, profile, slot.Value, now, () => order.Accept(now), cancellationToken);
+            }
+
+            if (hold.Error != PaymentErrors.InsufficientFunds)
+            {
+                return Result.Failure<Order>(hold.Error);
+            }
+
+            var unpaid = await db.Orders.CountAsync(
+                o => o.ChannelId == order.ChannelId && o.Format == order.Format && o.PublishOn == order.PublishOn
+                    && o.Status == OrderStatus.AwaitingPayment,
+                cancellationToken);
+            if (unpaid >= Order.MaxUnpaidPerDay)
+            {
+                return Result.Failure<Order>(OrderErrors.TooManyUnpaid);
+            }
+
+            var payBy = Min(now.AddHours(orders.Value.PayHours), StartOfDay(order.PublishOn, Market.DefaultTimeZone));
+            var waiting = order.AcceptAwaitingPayment(now, payBy);
+            return waiting.IsFailure ? Result.Failure<Order>(waiting.Error) : Result.Success(order);
         },
-        order => notifier.StageAsync(
-            order.CompanyUserId,
-            NotificationCategory.Orders,
-            $"@{order.Handle} принял заказ",
-            $"@{order.Handle} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. Когда пост выйдет, попросим вас его проверить.",
-            $"orders/{order.Id}",
-            $"""
-            Здравствуйте!
+        order => order.Status == OrderStatus.AwaitingPayment
+            ? notifier.StageAsync(
+                order.CompanyUserId,
+                NotificationCategory.Orders,
+                $"@{order.Handle} принял заявку — оплатите",
+                $"На балансе не хватает {MoneyText.Format(order.OnlineMinor, order.Currency)}. Пополните и оплатите до {Local(order.PayBy!.Value, order)}, пока день не занял другой заказ.",
+                $"orders/{order.Id}",
+                $"""
+                Здравствуйте!
 
-            @{order.Handle} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
-            Когда пост выйдет, блогер пришлёт ссылку, а мы попросим вас подтвердить: {notifier.Link($"orders/{order.Id}")}
-            """,
-            order.Id,
-            cancellationToken),
+                @{order.Handle} готов выйти с рекламой {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+                Чтобы закрепить день, оплатите {MoneyText.Format(order.OnlineMinor, order.Currency)} до {Local(order.PayBy!.Value, order)}:
+                на балансе сейчас не хватает денег. Пополнить и оплатить: {notifier.Link($"orders/{order.Id}")}
+
+                Пока заявка не оплачена, день может занять другой заказчик.
+                """,
+                order.Id,
+                cancellationToken)
+            : StageAcceptedAsync(order, cancellationToken),
         cancellationToken);
 
         return await AfterAsync(result, bloggerUserId, cancellationToken);
     }
+
+    /// <summary>Компания оплачивает принятую заявку: деньги замораживаются, день занимается.</summary>
+    public async Task<Result<OrderResponse>> PayAsync(Guid companyUserId, Guid orderId, CancellationToken cancellationToken)
+    {
+        var result = await TransitionAsync(
+            async () =>
+            {
+                var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.CompanyUserId == companyUserId, cancellationToken);
+                if (order is null)
+                {
+                    return Result.Failure<Order>(OrderErrors.NotFound);
+                }
+
+                var now = time.GetUtcNow();
+                if (order.Status != OrderStatus.AwaitingPayment)
+                {
+                    return Result.Failure<Order>(OrderErrors.WrongStatus);
+                }
+
+                if (order.PayBy is { } deadline && now >= deadline)
+                {
+                    return Result.Failure<Order>(OrderErrors.PaymentTimeOver);
+                }
+
+                var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
+                var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, cancellationToken);
+                if (slot.IsFailure)
+                {
+                    return Result.Failure<Order>(slot.Error);
+                }
+
+                var hold = await HoldAsync(order, now, cancellationToken);
+                if (hold.IsFailure)
+                {
+                    return Result.Failure<Order>(hold.Error);
+                }
+
+                return await TakeDayAsync(order, profile, slot.Value, now, () => order.Pay(now), cancellationToken);
+            },
+            order => notifier.StageAsync(
+                order.BloggerUserId,
+                NotificationCategory.Orders,
+                $"{order.CompanyName} оплатила заказ",
+                $"Деньги заморожены, день {order.PublishOn:dd.MM.yyyy} ваш. В этот день опубликуйте пост и пришлите ссылку.",
+                $"orders/{order.Id}",
+                $"""
+                Здравствуйте!
+
+                {order.CompanyName} оплатила заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+                Деньги заморожены на платформе и придут на ваш баланс после выхода поста: {notifier.Link($"orders/{order.Id}")}
+                """,
+                order.Id,
+                cancellationToken),
+            cancellationToken);
+
+        return await AfterAsync(result, companyUserId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Свободные места в дне для площадки и формата: день отмечен свободным, а оплаченных заказов меньше, чем «реклам в день»
+    /// у цены (ADR 0023). Возвращает, сколько мест свободно до этого заказа.
+    /// </summary>
+    private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, CancellationToken cancellationToken)
+    {
+        if (!profile.IsFreeOn(day))
+        {
+            return Result.Failure<int>(OrderErrors.DayNotFree);
+        }
+
+        var limit = profile.FindChannel(channelId)?.Prices.FirstOrDefault(p => p.Format == format)?.DailyLimit ?? 1;
+        var taken = await db.Orders.TakingSlot()
+            .CountAsync(o => o.ChannelId == channelId && o.Format == format && o.PublishOn == day, cancellationToken);
+        return taken >= limit ? Result.Failure<int>(OrderErrors.DayNotFree) : Result.Success(limit - taken);
+    }
+
+    private Task<BloggerProfile> LoadBloggerAsync(Guid profileId, CancellationToken cancellationToken) =>
+        db.BloggerProfiles
+            .Include(p => p.Availability)
+            .Include(p => p.Channels).ThenInclude(c => c.Prices)
+            .AsSplitQuery()
+            .FirstAsync(p => p.Id == profileId, cancellationToken);
+
+    /// <summary>Кто заказывает: компания по своему профилю или блогер — тогда он виден как @основной аккаунт (ADR 0023).</summary>
+    private async Task<Customer?> CustomerAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var company = await db.CompanyProfiles.FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+        if (company is not null)
+        {
+            return new Customer(company.Id, company.Name, company.Phone, IsBlogger: false);
+        }
+
+        var blogger = await db.BloggerProfiles.Include(p => p.Channels)
+            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        if (blogger is null)
+        {
+            return null;
+        }
+
+        var name = blogger.MainChannel is { } main ? $"@{main.Handle}" : blogger.DisplayName;
+        return new Customer(blogger.Id, name, blogger.Phone, IsBlogger: true);
+    }
+
+    private sealed record Customer(Guid ProfileId, string Name, string? Phone, bool IsBlogger);
+
+    /// <summary>Кошелёк компании → эскроу заказа на часть через сайт. «Не хватает денег» — Result, ничего не списано.</summary>
+    private async Task<Result> HoldAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var wallet = await book.WalletAsync(order.CompanyUserId, order.Currency, cancellationToken);
+        var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
+        var hold = Ledger.Post(
+            TransactionType.OrderHold,
+            now,
+            order.Id,
+            referenceId: null,
+            new Leg(wallet, -order.OnlineMinor),
+            new Leg(escrow, order.OnlineMinor));
+        if (hold.IsFailure)
+        {
+            return Result.Failure(hold.Error);
+        }
+
+        book.Record(hold.Value);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Деньги в эскроу — заказ переходит в «принят» и занимает место в дне (ADR 0023). Если это было последнее место
+    /// для площадки и формата, остальные неоплаченные заявки на этот день закрываются, их заказчикам уходит уведомление.
+    /// </summary>
+    private async Task<Result<Order>> TakeDayAsync(
+        Order order, BloggerProfile profile, int freeBefore, DateTimeOffset now, Func<Result> transition, CancellationToken cancellationToken)
+    {
+        var moved = transition();
+        if (moved.IsFailure)
+        {
+            return Result.Failure<Order>(moved.Error);
+        }
+
+        profile.NoteBooking(now);
+        if (freeBefore > 1)
+        {
+            return Result.Success(order);
+        }
+
+        var rivals = await db.Orders
+            .Where(o => o.Id != order.Id && o.ChannelId == order.ChannelId && o.Format == order.Format && o.PublishOn == order.PublishOn
+                && o.PaymentDue && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.AwaitingPayment))
+            .ToListAsync(cancellationToken);
+        foreach (var rival in rivals)
+        {
+            if (rival.CloseDayTaken(now).IsFailure)
+            {
+                continue;
+            }
+
+            await notifier.StageAsync(
+                rival.CompanyUserId,
+                NotificationCategory.Orders,
+                $"@{rival.Handle}: день {rival.PublishOn:dd.MM.yyyy} занят",
+                "Этот день у блогера занял другой заказ. Деньги с вас не списывались — выберите другой день.",
+                $"orders/{rival.Id}",
+                $"""
+                Здравствуйте!
+
+                Заявка к @{rival.Handle} на {rival.PublishOn:dd.MM.yyyy} закрыта: этот день занял другой заказ.
+                Деньги с вас не списывались. Выберите другой свободный день: {notifier.Link($"bloggers/{rival.BloggerProfileId}")}
+                """,
+                rival.Id,
+                cancellationToken);
+            rivalsClosed.Add(rival);
+        }
+
+        return Result.Success(order);
+    }
+
+    private Task StageAcceptedAsync(Order order, CancellationToken cancellationToken) => notifier.StageAsync(
+        order.CompanyUserId,
+        NotificationCategory.Orders,
+        $"@{order.Handle} принял заказ",
+        $"@{order.Handle} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. {MoneyText.Format(order.OnlineMinor, order.Currency)} заморожены до выхода поста.",
+        $"orders/{order.Id}",
+        $"""
+        Здравствуйте!
+
+        @{order.Handle} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+        {MoneyText.Format(order.OnlineMinor, order.Currency)} списаны с баланса и заморожены до выхода поста.
+        Когда пост выйдет, блогер пришлёт ссылку, а мы попросим вас подтвердить: {notifier.Link($"orders/{order.Id}")}
+        """,
+        order.Id,
+        cancellationToken);
 
     public async Task<Result<OrderResponse>> DeclineAsync(Guid bloggerUserId, Guid orderId, DeclineOrderRequest request, CancellationToken cancellationToken)
     {
@@ -287,15 +526,15 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.CompanyUserId,
             NotificationCategory.Orders,
-            $"@{order.Handle} отказался от заказа",
-            $"Причина: {order.CloseReason} Деньги вернулись на баланс.",
+            $"@{order.Handle} отказался от заявки",
+            $"Причина: {order.CloseReason} {MoneyBackText(order)}",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            @{order.Handle} не сможет выполнить заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
+            @{order.Handle} не возьмёт заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
 
-            {MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на ваш баланс — можно выбрать другого блогера: {notifier.Link("catalog")}
+            {MoneyBackText(order)} Можно выбрать другого блогера: {notifier.Link("catalog")}
             """,
             order.Id,
             cancellationToken),
@@ -334,13 +573,13 @@ internal sealed partial class OrderService(
             order.BloggerUserId,
             NotificationCategory.Orders,
             $"{order.CompanyName} отменила заказ",
-            $"Заказ на {order.PublishOn:dd.MM.yyyy} отменён, деньги вернулись заказчику.",
+            $"Заказ на {order.PublishOn:dd.MM.yyyy} отменён.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
             {order.CompanyName} отменила заказ на {order.PublishOn:dd.MM.yyyy}.{(order.CloseReason is null ? string.Empty : $" Причина: {order.CloseReason}")}
-            Деньги вернулись заказчику. Подробности: {notifier.Link($"orders/{order.Id}")}
+            Подробности: {notifier.Link($"orders/{order.Id}")}
             """,
             order.Id,
             cancellationToken),
@@ -564,6 +803,7 @@ internal sealed partial class OrderService(
         var now = time.GetUtcNow();
         var due = await db.Orders.AsNoTracking()
             .Where(o => (o.Status == OrderStatus.AwaitingBlogger && o.RespondBy <= now)
+                || (o.Status == OrderStatus.AwaitingPayment && o.PayBy <= now)
                 || (o.Status == OrderStatus.Published && o.AutoCompleteAt <= now))
             .OrderBy(o => o.CreatedAt)
             .Select(o => o.Id)
@@ -591,6 +831,7 @@ internal sealed partial class OrderService(
                     return completed;
                 }
 
+                var wasUnpaid = order.Status == OrderStatus.AwaitingPayment;
                 var expired = order.Expire(moment);
                 if (expired.IsFailure)
                 {
@@ -598,7 +839,7 @@ internal sealed partial class OrderService(
                 }
 
                 await RefundAsync(order, moment, cancellationToken);
-                await StageExpiredAsync(order, cancellationToken);
+                await (wasUnpaid ? StagePaymentExpiredAsync(order, cancellationToken) : StageExpiredAsync(order, cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success(order);
             });
@@ -668,9 +909,14 @@ internal sealed partial class OrderService(
         }
     }
 
-    /// <summary>Эскроу → обратно в кошелёк компании.</summary>
+    /// <summary>Эскроу → обратно в кошелёк компании. Заявка без оплаты (ADR 0022) — возвращать нечего.</summary>
     private async Task RefundAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (order.PaymentDue)
+        {
+            return;
+        }
+
         var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
         var wallet = await book.WalletAsync(order.CompanyUserId, order.Currency, cancellationToken);
         book.Record(Ledger.Post(
@@ -705,13 +951,13 @@ internal sealed partial class OrderService(
             order.CompanyUserId,
             NotificationCategory.Orders,
             $"@{order.Handle} не ответил на заказ",
-            $"{MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на баланс — можно выбрать другого блогера.",
+            $"{MoneyBackText(order)} Можно выбрать другого блогера.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
             @{order.Handle} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
-            {MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
+            {MoneyBackText(order)} Выбрать другого блогера: {notifier.Link("catalog")}
             """,
             order.Id,
             cancellationToken);
@@ -735,6 +981,7 @@ internal sealed partial class OrderService(
     private Task<Result<Order>> TransitionAsync(Func<Task<Result<Order>>> change, Func<Order, Task> stage, CancellationToken cancellationToken) =>
         ConflictRetry.RunAsync(db, async () =>
         {
+            rivalsClosed.Clear();
             var changed = await change();
             if (changed.IsFailure)
             {
@@ -755,12 +1002,19 @@ internal sealed partial class OrderService(
 
         var order = result.Value;
         await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
+        foreach (var rival in rivalsClosed)
+        {
+            await realtime.OrderChangedAsync(rival.Id, rival.CompanyUserId, rival.BloggerUserId, cancellationToken);
+        }
+
+        rivalsClosed.Clear();
         return Result.Success(await RespondAsync(order, viewerId, cancellationToken));
     }
 
     /// <summary>Что зависит от того, кто смотрит: непрочитанные сообщения и можно ли оставить отзыв.</summary>
     /// <param name="CompanyLogoUrl">Логотип заказчика — блогер видит, от кого заказ; у сотрудников не показываем.</param>
-    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe, string? CompanyLogoUrl = null)
+    /// <param name="Side">Кем смотрящий приходится заказу: заказчик (компания или блогер-заказчик), исполнитель или сотрудник.</param>
+    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe, string? CompanyLogoUrl = null, OrderSideCode Side = OrderSideCode.Staff)
     {
         public static readonly OrderView Staff = new(0, false, false);
     }
@@ -797,7 +1051,8 @@ internal sealed partial class OrderService(
                 && o.Status == OrderStatus.Completed
                 && o.ClosedAt is { } closed && now <= closed.AddDays(Review.WindowDays);
             var logo = logos.TryGetValue(o.CompanyProfileId, out var logoId) ? ProfileMapping.MediaUrl(logoId) : null;
-            return new OrderView(unread, canReview, mine, logo);
+            var side = o.CompanyUserId == viewerId ? OrderSideCode.Company : OrderSideCode.Blogger;
+            return new OrderView(unread, canReview, mine, logo, side);
         });
     }
 
@@ -820,6 +1075,44 @@ internal sealed partial class OrderService(
         return TimeZoneInfo.ConvertTime(moment, zone).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
             + (order.Currency == "UZS" ? " по Ташкенту" : " UTC");
     }
+
+    /// <summary>Компания не оплатила принятую заявку вовремя: обеим сторонам.</summary>
+    private async Task StagePaymentExpiredAsync(Order order, CancellationToken cancellationToken)
+    {
+        await notifier.StageAsync(
+            order.CompanyUserId,
+            NotificationCategory.Orders,
+            $"Заявка к @{order.Handle} закрыта: не было оплаты",
+            "Время на оплату вышло. Деньги не списывались — можно отправить новую заявку.",
+            $"orders/{order.Id}",
+            $"""
+            Здравствуйте!
+
+            @{order.Handle} принял заявку на {order.PublishOn:dd.MM.yyyy}, но оплаты не было вовремя, и заявка закрылась.
+            Деньги не списывались. Отправить новую заявку: {notifier.Link($"bloggers/{order.BloggerProfileId}")}
+            """,
+            order.Id,
+            cancellationToken);
+        await notifier.StageAsync(
+            order.BloggerUserId,
+            NotificationCategory.Orders,
+            "Заявка закрыта: заказчик не оплатил",
+            $"{order.CompanyName} не оплатила заявку на {order.PublishOn:dd.MM.yyyy}. День остаётся свободным.",
+            $"orders/{order.Id}",
+            $"""
+            Здравствуйте!
+
+            {order.CompanyName} не оплатила принятую заявку на {order.PublishOn:dd.MM.yyyy} вовремя, и она закрылась.
+            День остаётся свободным в вашем календаре: {notifier.Link("blogger")}
+            """,
+            order.Id,
+            cancellationToken);
+    }
+
+    /// <summary>«300 000 сум вернулись на баланс.» — если деньги были заморожены, иначе «Деньги не списывались.»</summary>
+    private static string MoneyBackText(Order order) => order.PaymentDue
+        ? "Деньги не списывались."
+        : $"{MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на баланс.";
 
     /// <summary>« (из них 4 000 000 сум наличными, вне платформы)» или пусто.</summary>
     private static string CashNote(Order order) => order.CashMinor > 0
@@ -869,7 +1162,13 @@ internal sealed partial class OrderService(
             view.CompanyLogoUrl,
             order.CashMinor > 0 ? MoneyDto.From(Money.Create(order.CashMinor, currency)) : null,
             MoneyDto.From(Money.Create(order.OnlineMinor, currency)),
-            MoneyDto.From(Money.Create(order.PlatformFeeMinor + order.CommissionMinor, currency)));
+            MoneyDto.From(Money.Create(order.PlatformFeeMinor + order.CommissionMinor, currency)),
+            order.Topic,
+            order.CompanyPhone,
+            order.PayBy?.UtcDateTime,
+            order.PaymentDue,
+            order.CustomerIsBlogger,
+            view.Side);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

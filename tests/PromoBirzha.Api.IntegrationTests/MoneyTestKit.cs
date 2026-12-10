@@ -36,6 +36,7 @@ internal static class MoneyTestKit
             city = "Ташкент",
             about = (string?)null,
             typicalBudget = (object?)null,
+            phone = "+998 90 123 45 67",
         });
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
 
@@ -101,6 +102,7 @@ internal static class MoneyTestKit
             format = "post",
             publishOn = (day ?? offer.FreeDay).ToString("yyyy-MM-dd"),
             brief = "Расскажите о новом сезонном меню, ссылка на сайт в конце поста.",
+            topic = "Кофейня, сезонное меню",
         });
 
     public static async Task<string> PlaceOrderAsync(AuthClient client, Party company, BloggerOffer offer)
@@ -125,7 +127,7 @@ internal static class MoneyTestKit
     }
 
     /// <summary>Сдвинуть сроки заказа в базе: будто наступил день выхода или прошло время на ответ.</summary>
-    public static async Task ShiftAsync(ApiFactory api, string orderId, DateOnly? publishOn = null, bool respondTimeOver = false, bool confirmTimeOver = false)
+    public static async Task ShiftAsync(ApiFactory api, string orderId, DateOnly? publishOn = null, bool respondTimeOver = false, bool confirmTimeOver = false, bool payTimeOver = false)
     {
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -140,6 +142,11 @@ internal static class MoneyTestKit
         if (respondTimeOver)
         {
             await db.Orders.Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.RespondBy, past));
+        }
+
+        if (payTimeOver)
+        {
+            await db.Orders.Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.PayBy, (DateTimeOffset?)past));
         }
 
         if (confirmTimeOver)

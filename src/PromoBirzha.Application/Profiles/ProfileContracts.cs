@@ -51,12 +51,14 @@ public sealed record MarketResponse(string Code, string Currency, IReadOnlyList<
 /// Анкета блогера. <c>version</c> — из последнего ответа: если профиль успели изменить в другой вкладке, придёт 409.
 /// Пустой <c>version</c> — без проверки (первое сохранение).
 /// </summary>
+/// <summary>Анкета блогера. <c>phone</c> — телефон для связи (+998 и 9 цифр): нужен, чтобы самому заказывать рекламу.</summary>
 public sealed record SaveBloggerProfileRequest(
     string DisplayName,
     string Niche,
     string? City,
     string? About,
-    uint? Version = null);
+    uint? Version = null,
+    string? Phone = null);
 
 /// <summary>
 /// Площадка. <c>handle</c> — имя аккаунта или ссылка на него. Средние просмотры — за <c>statsPeriodDays</c> дней
@@ -74,7 +76,8 @@ public sealed record SaveChannelRequest(
 /// Цена формата. <c>price</c> — полная цена. <c>cash</c> — сколько из неё блогер берёт наличными у компании, вне платформы;
 /// не указано или 0 — всё через сайт. Через сайт должно остаться не меньше сбора платформы.
 /// </summary>
-public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null);
+/// <c>dailyLimit</c> — сколько реклам этого формата в этом аккаунте блогер берёт в день (1–20, по умолчанию 1).
+public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, int? DailyLimit = null);
 
 /// <summary>Прайс площадки целиком: форматы, которых нет в списке, снимаются с продажи.</summary>
 public sealed record ReplacePricesRequest(IReadOnlyList<PriceItemRequest> Prices);
@@ -90,7 +93,8 @@ public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Rang
 /// Цена формата. <c>price</c> — полная цена; <c>cash</c> — её наличная часть (null — всё через сайт);
 /// <c>online</c> — сколько компания платит через сайт (столько спишется с баланса при заказе).
 /// </summary>
-public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null);
+/// <c>dailyLimit</c> — сколько реклам этого формата в день (слоты).
+public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null, int DailyLimit = 1);
 
 /// <summary>
 /// Охваты: подписчики и средние просмотры одной публикации за <c>statsPeriodDays</c> дней по <c>statsPostsCount</c>
@@ -132,7 +136,8 @@ public sealed record OwnBloggerProfileResponse(
     string? AvatarUrl = null,
     string? CoverUrl = null,
     Guid? PrimaryChannelId = null,
-    bool PrimaryChannelChosen = false);
+    bool PrimaryChannelChosen = false,
+    string? Phone = null);
 
 /// <summary>Какую площадку показывать как основной аккаунт блогера.</summary>
 public sealed record SetPrimaryChannelRequest(Guid ChannelId);
@@ -162,10 +167,18 @@ public sealed record PublicBloggerProfileResponse(
     IReadOnlyList<Reviews.ReviewResponse> LatestReviews,
     string? AvatarUrl = null,
     string? CoverUrl = null,
-    Guid? PrimaryChannelId = null);
+    Guid? PrimaryChannelId = null,
+    IReadOnlyList<BookedSlotsDto>? Booked = null);
+
+/// <summary>
+/// Сколько мест в дне уже занято оплаченными заказами по площадке и формату (ADR 0023). Свободно = <c>dailyLimit</c> цены
+/// минус <c>taken</c>, если день отмечен свободным. Дни без занятых мест не перечисляются.
+/// </summary>
+public sealed record BookedSlotsDto(Guid ChannelId, AdFormatCode Format, DateOnly Day, int Taken);
 
 // ───────── Компания ─────────
 
+/// <summary>Анкета компании. <c>phone</c> — телефон для связи (+998 и 9 цифр): нужен, чтобы отправлять заявки блогерам.</summary>
 public sealed record SaveCompanyProfileRequest(
     string Name,
     string Industry,
@@ -173,7 +186,8 @@ public sealed record SaveCompanyProfileRequest(
     string? City,
     string? About,
     MoneyDto? TypicalBudget,
-    uint? Version = null);
+    uint? Version = null,
+    string? Phone = null);
 
 public sealed record CompanyProfileResponse(
     Guid Id,
@@ -186,7 +200,8 @@ public sealed record CompanyProfileResponse(
     uint Version,
     string? LogoUrl = null,
     string? LegalName = null,
-    string? Tin = null);
+    string? Tin = null,
+    string? Phone = null);
 
 /// <summary>
 /// Реквизиты компании для закрывающих документов: юридическое название и ИНН (9 цифр).

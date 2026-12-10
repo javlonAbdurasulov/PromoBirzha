@@ -1,64 +1,69 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
-import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
-import { expandRanges } from '@/features/profile/calendar';
+import { freeDays, slotsFor, slotsText } from '@/features/profile/slots';
 import { priceOnline, priceTerms } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
+import { toNumber } from '@/shared/api/required';
 import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
+import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, FormAlert, Modal, Select, TextArea } from '@/shared/ui';
+import { Button, FormAlert, Modal, Select, TextArea, TextField } from '@/shared/ui';
 
 const BRIEF_MIN = 10;
 const BRIEF_MAX = 2000;
+const TOPIC_MIN = 3;
+const TOPIC_MAX = 120;
 const MAX_DAYS = 60;
 
 interface OrderDialogProps {
   profile: PublicBloggerProfile;
   channel: PublicChannel;
   price: PriceInfo;
+  /** День, выбранный в большом календаре мест. */
+  initialDay?: string;
   onClose: () => void;
 }
 
 /**
- * Заказ размещения: день из свободных, задача блогеру, цена из прайса. Деньги замораживаются сразу —
- * об этом и о возврате сказано до кнопки, а не после.
+ * Заявка на размещение (ADR 0022): день из свободных, что рекламируем, задача блогеру, цена из прайса.
+ * Деньги не списываются, пока блогер не примет заявку, — об этом сказано до кнопки.
  */
-export function OrderDialog({ profile, channel, price, onClose }: OrderDialogProps) {
+export function OrderDialog({ profile, channel, price, initialDay, onClose }: OrderDialogProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const session = useSession();
+  const role = session.status === 'authenticated' ? session.user.role : null;
   // Один ключ на попытку: повторное нажатие или обрыв связи не создадут второй заказ.
   const [requestId] = useState(() => crypto.randomUUID());
-  const [day, setDay] = useState('');
+  const [day, setDay] = useState(initialDay ?? '');
+  const [topic, setTopic] = useState('');
   const [brief, setBrief] = useState('');
-  const [errors, setErrors] = useState<{ day?: string; brief?: string }>({});
-  const wallet = useQuery({ queryKey: walletKeys.wallet, queryFn: paymentsApi.wallet });
+  const [errors, setErrors] = useState<{ day?: string; topic?: string; brief?: string }>({});
 
-  const days = useMemo(() => {
-    const today = todayInTashkent();
-    return [...expandRanges(profile.availability)].filter((d) => d > today).sort().slice(0, MAX_DAYS);
-  }, [profile.availability]);
+  // Только дни, где у блогера ещё есть место для этого формата (ADR 0023).
+  const slots = useMemo(() => slotsFor(profile, channel.id, price, todayInTashkent()), [profile, channel.id, price]);
+  const days = useMemo(() => freeDays(slots).slice(0, MAX_DAYS), [slots]);
+  const several = (toNumber(price.dailyLimit) ?? 1) > 1;
 
   const online = priceOnline(price);
-  const notEnough = wallet.data ? BigInt(wallet.data.available.amount) < BigInt(online.amount) : false;
 
   const create = useMutation({
-    mutationFn: () => ordersApi.create({ requestId, channelId: channel.id, format: price.format, publishOn: day, brief: brief.trim() }),
+    mutationFn: () =>
+      ordersApi.create({ requestId, channelId: channel.id, format: price.format, publishOn: day, topic: topic.trim(), brief: brief.trim() }),
     onSuccess: async (order) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: walletKeys.all }),
-        queryClient.invalidateQueries({ queryKey: orderKeys.list }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: orderKeys.list });
       void navigate(`/orders/${order.id}`);
     },
   });
 
   const submit = () => {
-    const next: { day?: string; brief?: string } = {};
+    const next: { day?: string; topic?: string; brief?: string } = {};
     if (!day) next.day = 'Выберите день выхода.';
+    if (topic.trim().length < TOPIC_MIN) next.topic = 'Коротко напишите, что рекламируете.';
     if (brief.trim().length < BRIEF_MIN) next.brief = `Опишите задачу: от ${BRIEF_MIN} символов.`;
     setErrors(next);
     if (Object.keys(next).length === 0) create.mutate();
@@ -69,15 +74,15 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
   return (
     <Modal
       open
-      title="Заказ размещения"
+      title="Заявка на размещение"
       onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>
             Отмена
           </Button>
-          <Button loading={create.isPending} loadingLabel="Оплачиваем" disabled={notEnough || days.length === 0} onClick={submit}>
-            Оплатить {formatMoney(online)}
+          <Button loading={create.isPending} loadingLabel="Отправляем" disabled={days.length === 0} onClick={submit}>
+            Отправить заявку
           </Button>
         </>
       }
@@ -88,17 +93,29 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
         </p>
 
         {days.length === 0 ? (
-          <FormAlert>У блогера нет свободных дней. Загляните позже.</FormAlert>
+          <FormAlert>У блогера нет свободных мест для этого формата. Загляните позже.</FormAlert>
         ) : (
           <Select
             label="День выхода"
             placeholder="Выберите день"
             value={day}
             error={errors.day}
-            options={days.map((d) => ({ value: d, label: formatWeekdayDayMonth(d) }))}
+            options={days.map((d) => {
+              const daySlots = slots.get(d);
+              return { value: d, label: several && daySlots ? `${formatWeekdayDayMonth(d)} — ${slotsText(daySlots)}` : formatWeekdayDayMonth(d) };
+            })}
             onChange={(event) => setDay(event.target.value)}
           />
         )}
+
+        <TextField
+          label="Что рекламируете"
+          hint="Коротко, например: кофейня, новое сезонное меню"
+          maxLength={TOPIC_MAX}
+          value={topic}
+          error={errors.topic ?? serverError?.fieldErrors['topic']?.[0]}
+          onChange={(event) => setTopic(event.target.value)}
+        />
 
         <TextArea
           label="Задача блогеру"
@@ -110,35 +127,27 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
           onChange={(event) => setBrief(event.target.value)}
         />
 
-        {price.cash ? (
+        <p className="order-dialog__money">
+          Сейчас деньги не списываются. Блогер увидит тематику, задачу и ваш телефон из профиля и ответит в течение 48
+          часов. Когда он примет заявку, {formatMoney(online)} заморозятся на балансе до выхода поста. Если на балансе не хватит, у
+          вас будет 24 часа пополнить и оплатить.
+        </p>
+        {price.cash && (
           <p className="order-dialog__money">
-            Цена {formatMoney(price.price)}. Через сайт — {formatMoney(online)}: спишутся с баланса и будут заморожены до выхода поста,
-            вернутся, если блогер откажется или не ответит за 48 часов. Остальные {formatMoney(price.cash)} блогер берёт
+            Цена {formatMoney(price.price)}: через сайт — {formatMoney(online)}, остальные {formatMoney(price.cash)} блогер берёт
             наличными — их вы передаёте ему сами, платформа эту часть не гарантирует.
-          </p>
-        ) : (
-          <p className="order-dialog__money">
-            {formatMoney(price.price)} спишутся с баланса и будут заморожены до выхода поста. Если блогер откажется или не ответит
-            за 48 часов, деньги вернутся.
           </p>
         )}
         <p className="order-dialog__money">
-          Блогер отметит публикацию пометкой «Реклама» и названием вашей компании — этого требует закон о рекламе.
+          Блогер отметит публикацию пометкой «Реклама» и названием вашей компании (или вашим @аккаунтом) — этого требует закон о рекламе.
         </p>
 
-        {notEnough && wallet.data && (
-          <FormAlert>
-            <span>
-              На балансе {formatMoney(wallet.data.available)} — не хватает. <Link to="/wallet">Пополнить баланс</Link>
-            </span>
-          </FormAlert>
-        )}
-
-        {serverError && !serverError.fieldErrors['brief'] && (
+        {serverError && !serverError.fieldErrors['brief'] && !serverError.fieldErrors['topic'] && (
           <FormAlert>
             <span>{describeError(serverError)}</span>
-            {serverError.code === 'order.company_profile_required' && <Link to="/company">Заполнить профиль компании</Link>}
-            {serverError.code === 'payments.insufficient_funds' && <Link to="/wallet">Пополнить баланс</Link>}
+            {(serverError.code === 'order.company_profile_required' || serverError.code === 'order.company_phone_required') && (
+              <Link to={role === 'blogger' ? '/blogger' : '/company'}>{role === 'blogger' ? 'Заполнить анкету' : 'Заполнить профиль компании'}</Link>
+            )}
           </FormAlert>
         )}
       </div>

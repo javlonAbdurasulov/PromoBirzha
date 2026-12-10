@@ -19,6 +19,9 @@ public interface IOrderService
 
     Task<Result<OrderResponse>> AcceptAsync(Guid bloggerUserId, Guid orderId, CancellationToken cancellationToken);
 
+    /// <summary>Компания оплачивает заявку, которую блогер принял, когда на балансе не хватало денег (ADR 0022).</summary>
+    Task<Result<OrderResponse>> PayAsync(Guid companyUserId, Guid orderId, CancellationToken cancellationToken);
+
     Task<Result<OrderResponse>> DeclineAsync(Guid bloggerUserId, Guid orderId, DeclineOrderRequest request, CancellationToken cancellationToken);
 
     Task<Result<OrderResponse>> CancelAsync(Guid companyUserId, Guid orderId, CancelOrderRequest request, CancellationToken cancellationToken);

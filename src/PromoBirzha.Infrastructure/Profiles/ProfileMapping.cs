@@ -32,7 +32,7 @@ internal static class ProfileMapping
 
     public static IReadOnlyList<PriceResponse> ToPrices(this BloggerChannel channel) => channel.Prices
         .OrderBy(p => p.Format)
-        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency))))
+        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency)), p.DailyLimit))
         .ToList();
 
     /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>
@@ -82,7 +82,8 @@ internal static class ProfileMapping
         MediaUrl(profile.AvatarFileId),
         MediaUrl(profile.CoverFileId),
         profile.MainChannel?.Id,
-        profile.PrimaryChannelId is not null);
+        profile.PrimaryChannelId is not null,
+        profile.Phone);
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
     public static PublicBloggerProfileResponse ToPublic(
@@ -90,7 +91,8 @@ internal static class ProfileMapping
         MarketOptions market,
         DateOnly today,
         Application.Reviews.TrustResponse trust,
-        IReadOnlyList<Application.Reviews.ReviewResponse> latestReviews) => new(
+        IReadOnlyList<Application.Reviews.ReviewResponse> latestReviews,
+        IReadOnlyList<BookedSlotsDto>? booked = null) => new(
         profile.Id,
         profile.DisplayName,
         profile.Niche,
@@ -118,7 +120,8 @@ internal static class ProfileMapping
         latestReviews,
         MediaUrl(profile.AvatarFileId),
         MediaUrl(profile.CoverFileId),
-        profile.MainChannel?.Id);
+        profile.MainChannel?.Id,
+        booked ?? []);
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,
@@ -131,5 +134,6 @@ internal static class ProfileMapping
         profile.Version,
         MediaUrl(profile.LogoFileId),
         profile.LegalName,
-        profile.Tin);
+        profile.Tin,
+        profile.Phone);
 }

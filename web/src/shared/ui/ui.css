@@ -340,6 +340,9 @@ select.field__control {
   color: var(--color-text);
   box-shadow: var(--shadow-overlay);
 }
+.modal--wide {
+  width: min(1040px, calc(100vw - 2 * var(--space-4)));
+}
 .modal[open] {
   animation: modal-in var(--duration-slow) var(--ease-out);
 }

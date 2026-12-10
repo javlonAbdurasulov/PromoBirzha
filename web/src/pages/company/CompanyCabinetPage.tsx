@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
 import { MediaUploader } from '@/features/files/MediaUploader';
+import { formatPhone } from '@/features/orders/orderText';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
@@ -20,6 +21,12 @@ const schema = z.object({
   industry: z.string().trim().min(2, { error: 'Например: кафе и рестораны, онлайн-школа.' }).max(60, { error: 'Не длиннее 60 символов.' }),
   website: z.string().trim().max(200, { error: 'Не длиннее 200 символов.' }),
   city: z.string().trim().max(80, { error: 'Не длиннее 80 символов.' }),
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^(\+?998)?\d{9}$/.test(value.replace(/[\s()-]/g, '')), {
+      error: 'Телефон в Узбекистане: +998 и 9 цифр.',
+    }),
   about: z.string().trim().max(1000, { error: 'Не длиннее 1000 символов.' }),
   typicalBudget: z
     .string()
@@ -29,7 +36,7 @@ const schema = z.object({
 
 type Form = z.infer<typeof schema>;
 
-const FIELDS = ['name', 'industry', 'website', 'city', 'about', 'typicalBudget'] as const;
+const FIELDS = ['name', 'industry', 'website', 'city', 'phone', 'about', 'typicalBudget'] as const;
 const CURRENCY = 'UZS';
 
 const toForm = (profile: CompanyProfile | null): Form => ({
@@ -37,6 +44,7 @@ const toForm = (profile: CompanyProfile | null): Form => ({
   industry: profile?.industry ?? '',
   website: profile?.website ?? '',
   city: profile?.city ?? '',
+  phone: profile?.phone ? formatPhone(profile.phone) : '',
   about: profile?.about ?? '',
   typicalBudget: profile?.typicalBudget ? groupDigits(minorToSums(profile.typicalBudget.amount)) : '',
 });
@@ -120,6 +128,7 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
         industry: form.industry,
         website: form.website || null,
         city: form.city || null,
+        phone: form.phone || null,
         about: form.about || null,
         typicalBudget: budget ? { amount: budget, currency: CURRENCY } : null,
         version: profile?.version ?? null,
@@ -154,6 +163,16 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
           <TextField label="Сфера" hint="Чем занимаетесь, в двух-трёх словах" error={errors.industry?.message} {...register('industry')} />
           <TextField label="Сайт или соцсеть" hint="Необязательно" inputMode="url" error={errors.website?.message} {...register('website')} />
           <TextField label="Город" hint="Необязательно" error={errors.city?.message} {...register('city')} />
+          <TextField
+            label="Телефон для связи"
+            hint="Нужен для заявок: блогер увидит его в заявке и сможет позвонить"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            placeholder="+998 90 123 45 67"
+            error={errors.phone?.message}
+            {...register('phone')}
+          />
         </div>
         <TextArea label="Коротко о компании" hint="Необязательно, до 1000 символов" rows={4} error={errors.about?.message} {...register('about')} />
         <TextField

@@ -2959,7 +2959,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u0431\u0435\u0440\u0451\u0442 \u0437\u0430\u043A\u0430\u0437: \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442 \u0438\u0437 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0445.",
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0435\u0442 \u0437\u0430\u044F\u0432\u043A\u0443. \u0425\u0432\u0430\u0442\u0430\u0435\u0442 \u0434\u0435\u043D\u0435\u0433 \u0443 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 \u2014 \u043E\u043D\u0438 \u0437\u0430\u043C\u043E\u0440\u0430\u0436\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0438 \u0434\u0435\u043D\u044C \u0437\u0430\u043D\u044F\u0442; \u043D\u0435\u0442 \u2014 \u0437\u0430\u044F\u0432\u043A\u0430 \u0436\u0434\u0451\u0442 \u043E\u043F\u043B\u0430\u0442\u044B (Orders:PayHours).",
         "operationId": "AcceptOrder",
         "parameters": [
           {
@@ -3011,7 +3011,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043E\u0442\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0441\u0440\u0430\u0437\u0443 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438.",
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043E\u0442\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u0437\u0430\u044F\u0432\u043A\u0438. \u0415\u0441\u043B\u0438 \u0434\u0435\u043D\u044C\u0433\u0438 \u0443\u0436\u0435 \u0431\u044B\u043B\u0438 \u0437\u0430\u043C\u043E\u0440\u043E\u0436\u0435\u043D\u044B (\u0441\u0442\u0430\u0440\u044B\u0435 \u0437\u0430\u043A\u0430\u0437\u044B), \u043E\u043D\u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438.",
         "operationId": "DeclineOrder",
         "parameters": [
           {
@@ -3155,7 +3155,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u0442 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430 \u0431\u043B\u043E\u0433\u0435\u0440\u0430 \u0438\u043B\u0438 \u0435\u0441\u043B\u0438 \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u043F\u0440\u043E\u0448\u0451\u043B \u0431\u0435\u0437 \u043F\u043E\u0441\u0442\u0430. \u0414\u0435\u043D\u044C\u0433\u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F.",
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u0442 \u0437\u0430\u044F\u0432\u043A\u0443 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430 \u0438\u043B\u0438 \u043E\u043F\u043B\u0430\u0442\u044B, \u043B\u0438\u0431\u043E \u0437\u0430\u043A\u0430\u0437, \u0435\u0441\u043B\u0438 \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u043F\u0440\u043E\u0448\u0451\u043B \u0431\u0435\u0437 \u043F\u043E\u0441\u0442\u0430. \u0417\u0430\u043C\u043E\u0440\u043E\u0436\u0435\u043D\u043D\u043E\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0441\u044F.",
         "operationId": "CancelOrder",
         "parameters": [
           {
@@ -3222,12 +3222,64 @@
         }
       }
     },
+    "/api/orders/{orderId}/pay": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043E\u043F\u043B\u0430\u0447\u0438\u0432\u0430\u0435\u0442 \u043F\u0440\u0438\u043D\u044F\u0442\u0443\u044E \u0437\u0430\u044F\u0432\u043A\u0443: \u0434\u0435\u043D\u044C\u0433\u0438 \u0437\u0430\u043C\u043E\u0440\u0430\u0436\u0438\u0432\u0430\u044E\u0442\u0441\u044F, \u0434\u0435\u043D\u044C \u0432\u044B\u0445\u043E\u0434\u0430 \u0437\u0430\u043D\u044F\u0442.",
+        "operationId": "PayOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orders/{orderId}/confirm": {
       "post": {
         "tags": [
           "Orders"
         ],
-        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u043F\u043E\u0441\u0442 \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0443\u0445\u043E\u0434\u044F\u0442 \u0431\u043B\u043E\u0433\u0435\u0440\u0443 \u0437\u0430 \u0432\u044B\u0447\u0435\u0442\u043E\u043C \u043A\u043E\u043C\u0438\u0441\u0441\u0438\u0438.",
+        "summary": "\u041A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u043F\u043E\u0441\u0442 \u2014 \u0434\u0435\u043D\u044C\u0433\u0438 \u0443\u0445\u043E\u0434\u044F\u0442 \u0431\u043B\u043E\u0433\u0435\u0440\u0443, \u0441 \u0435\u0433\u043E \u0431\u0430\u043B\u0430\u043D\u0441\u0430 \u0441\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441\u0431\u043E\u0440.",
         "operationId": "ConfirmOrder",
         "parameters": [
           {
@@ -4816,6 +4868,36 @@
           }
         }
       },
+      "BookedSlotsDto": {
+        "required": [
+          "channelId",
+          "format",
+          "day",
+          "taken"
+        ],
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "taken": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CancelOrderRequest": {
         "required": [
           "reason"
@@ -5186,6 +5268,12 @@
               "null",
               "string"
             ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5216,6 +5304,12 @@
           },
           "brief": {
             "type": "string"
+          },
+          "topic": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6165,6 +6259,43 @@
                 "$ref": "#/components/schemas/MoneyDto"
               }
             ]
+          },
+          "topic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "payBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "paymentDue": {
+            "type": "boolean",
+            "default": false
+          },
+          "customerIsBlogger": {
+            "type": "boolean",
+            "default": false
+          },
+          "viewerSide": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderSideCode"
+              }
+            ]
           }
         }
       },
@@ -6172,7 +6303,8 @@
         "enum": [
           "company",
           "blogger",
-          "staff"
+          "staff",
+          null
         ]
       },
       "OrderState": {
@@ -6185,7 +6317,8 @@
           "cancelled",
           "expired",
           "disputed",
-          "refunded"
+          "refunded",
+          "awaitingPayment"
         ]
       },
       "OwnBloggerProfileResponse": {
@@ -6269,6 +6402,12 @@
           "primaryChannelChosen": {
             "type": "boolean",
             "default": false
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6627,6 +6766,15 @@
                 "$ref": "#/components/schemas/MoneyDto"
               }
             ]
+          },
+          "dailyLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -6689,6 +6837,15 @@
                 "$ref": "#/components/schemas/MoneyDto"
               }
             ]
+          },
+          "dailyLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 1
           }
         }
       },
@@ -6809,6 +6966,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "booked": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BookedSlotsDto"
+            }
           }
         }
       },
@@ -7165,6 +7331,12 @@
               "string"
             ],
             "format": "uint32"
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7275,6 +7447,12 @@
               "string"
             ],
             "format": "uint32"
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7917,6 +8095,26 @@
             "items": {
               "$ref": "#/components/schemas/PaymentMethod"
             }
+          },
+          "held": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "expected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           }
         }
       },

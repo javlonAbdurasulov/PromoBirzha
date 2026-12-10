@@ -95,7 +95,7 @@ describe('кабинет блогера', () => {
 
     expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
     expect(sent).toEqual({
-      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null }],
+      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null, dailyLimit: 1 }],
     });
     server.events.removeAllListeners();
   });
@@ -138,6 +138,7 @@ describe('кабинет блогера', () => {
           keepDays: null,
           note: null,
           cash: { amount: '400000000', currency: 'UZS' },
+          dailyLimit: 1,
         },
       ],
     });

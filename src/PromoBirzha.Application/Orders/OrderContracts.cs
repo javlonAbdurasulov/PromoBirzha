@@ -16,6 +16,9 @@ public enum OrderState
     Expired = 7,
     Disputed = 8,
     Refunded = 9,
+
+    /// <summary>Блогер принял заявку, компания ещё не оплатила (не хватило денег на балансе). Срок — <c>payBy</c>.</summary>
+    AwaitingPayment = 10,
 }
 
 [JsonConverter(typeof(CamelCaseEnumConverter<OrderSideCode>))]
@@ -41,7 +44,11 @@ public enum DisputeDecision
 /// <c>requestId</c> — случайный UUID с клиента: повтор запроса (двойной клик, обрыв связи) вернёт тот же заказ,
 /// а не спишет деньги второй раз.
 /// </summary>
-public sealed record CreateOrderRequest(Guid RequestId, Guid ChannelId, AdFormatCode Format, DateOnly PublishOn, string Brief);
+/// <summary>
+/// Заявка блогеру (ADR 0022). Деньги не списываются: они замораживаются, когда блогер примет заявку.
+/// <c>topic</c> — что рекламируете, коротко (по ней блогер решает, подходит ли ему); <c>brief</c> — подробная задача.
+/// </summary>
+public sealed record CreateOrderRequest(Guid RequestId, Guid ChannelId, AdFormatCode Format, DateOnly PublishOn, string Brief, string? Topic = null);
 
 public sealed record DeclineOrderRequest(string Reason);
 
@@ -78,6 +85,10 @@ public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, 
 /// <c>onlinePart</c> — сколько идёт через сайт: заморожено в эскроу, возвращается и выплачивается только оно.
 /// <c>platformFee</c> — сбор платформы, списывается с баланса блогера. <c>bloggerPayout</c> — сколько в итоге
 /// останется на балансе блогера (часть через сайт минус сбор).
+/// <c>topic</c> — тематика заявки; <c>companyPhone</c> — телефон заказчика (видят блогер и сотрудники);
+/// <c>paymentDue</c> — деньги ещё не заморожены; <c>payBy</c> — до какого момента компании оплатить принятую заявку.
+/// <c>customerIsBlogger</c> — заказчик блогер (тогда <c>companyProfileId</c> — его профиль блогера);
+/// <c>viewerSide</c> — кем смотрящий приходится заказу: <c>company</c> (заказчик), <c>blogger</c> (исполнитель) или <c>staff</c>.
 /// <c>respondBy</c> — до какого момента блогер должен ответить; <c>autoCompleteAt</c> — когда деньги уйдут блогеру,
 /// если компания не подтвердит пост раньше.
 /// </summary>
@@ -114,4 +125,10 @@ public sealed record OrderResponse(
     string? CompanyLogoUrl = null,
     MoneyDto? CashPart = null,
     MoneyDto? OnlinePart = null,
-    MoneyDto? PlatformFee = null);
+    MoneyDto? PlatformFee = null,
+    string? Topic = null,
+    string? CompanyPhone = null,
+    DateTime? PayBy = null,
+    bool PaymentDue = false,
+    bool CustomerIsBlogger = false,
+    OrderSideCode? ViewerSide = null);

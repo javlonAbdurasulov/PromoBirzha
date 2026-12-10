@@ -57,9 +57,9 @@ public sealed class PaymentsTests(PostgresFixture postgres)
             Assert.True((await AuthClient.ReadProblemAsync(response)).Errors!.ContainsKey("amount"));
         }
 
-        // Блогер не пополняет баланс, а другая компания не видит чужое пополнение.
+        // Блогер тоже пополняет баланс — чтобы заказывать рекламу у других (ADR 0023); чужое пополнение не видно никому.
         var blogger = await SignInAsync(client);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, "/api/wallet/top-ups", blogger, new { amount = Amount(50_000) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(HttpMethod.Post, "/api/wallet/top-ups", blogger, new { amount = Amount(50_000) })).StatusCode);
 
         var mine = await JsonAsync(await client.SendAsync(HttpMethod.Post, "/api/wallet/top-ups", company.Token, new { amount = Amount(50_000) }));
         var other = await CompanyAsync(client);
@@ -82,21 +82,29 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         Assert.Equal("awaitingBlogger", order.GetProperty("status").GetString());
         Assert.Equal(Sums(1_200_000), order.GetProperty("price").GetProperty("amount").GetString());
         Assert.Equal(Sums(1_188_000), order.GetProperty("bloggerPayout").GetProperty("amount").GetString());
-        Assert.Contains(api.Emails.To(offer.Blogger.Email), m => m.Subject.StartsWith("Новый заказ", StringComparison.Ordinal));
+        Assert.Equal("Кофейня, сезонное меню", order.GetProperty("topic").GetString());
+        Assert.Equal("+998901234567", order.GetProperty("companyPhone").GetString());
+        Assert.True(order.GetProperty("paymentDue").GetBoolean());
+        Assert.Contains(api.Emails.To(offer.Blogger.Email), m => m.Subject.StartsWith("Новая заявка", StringComparison.Ordinal));
 
+        // Заявка ничего не списывает: деньги замораживаются, когда блогер примет её (ADR 0022).
         var companyWallet = await WalletAsync(client, company);
-        Assert.Equal(Sums(800_000), Available(companyWallet));
-        Assert.Equal(Sums(1_200_000), InOrders(companyWallet));
+        Assert.Equal(Sums(2_000_000), Available(companyWallet));
+        Assert.Equal("0", InOrders(companyWallet));
 
         var accepted = await ActAsync(client, offer.Blogger, orderId, "accept");
         Assert.Equal("accepted", accepted.GetProperty("status").GetString());
+        Assert.False(accepted.GetProperty("paymentDue").GetBoolean());
+        companyWallet = await WalletAsync(client, company);
+        Assert.Equal(Sums(800_000), Available(companyWallet));
+        Assert.Equal(Sums(1_200_000), InOrders(companyWallet));
         Assert.Equal(Sums(1_188_000), InOrders(await WalletAsync(client, offer.Blogger)));
 
-        // День выхода занят: в профиле его больше нет среди свободных.
+        // Место в дне занято: в профиле день по-прежнему рабочий, но для поста свободных мест нет (ADR 0023).
         var publicProfile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"));
-        Assert.DoesNotContain(
-            publicProfile.GetProperty("availability").EnumerateArray(),
-            r => DateOnly.Parse(r.GetProperty("from").GetString()!) <= offer.FreeDay && offer.FreeDay <= DateOnly.Parse(r.GetProperty("to").GetString()!));
+        var booked = Assert.Single(publicProfile.GetProperty("booked").EnumerateArray());
+        Assert.Equal(offer.FreeDay.ToString("yyyy-MM-dd"), booked.GetProperty("day").GetString());
+        Assert.Equal(1, booked.GetProperty("taken").GetInt32());
 
         // До дня выхода ссылку не принимаем.
         var early = await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/publish", offer.Blogger.Token, new { url = "https://t.me/somechannel/12" });
@@ -128,7 +136,7 @@ public sealed class PaymentsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Same_request_id_charges_once_and_not_enough_money_charges_nothing()
+    public async Task Same_request_id_creates_one_request_and_a_request_needs_topic_and_phone()
     {
         await using var api = postgres.CreateApi();
         var client = new AuthClient(api);
@@ -139,30 +147,138 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         var first = await JsonAsync(await OrderAsync(client, company, offer, requestId));
         var again = await JsonAsync(await OrderAsync(client, company, offer, requestId));
         Assert.Equal(first.GetProperty("id").GetString(), again.GetProperty("id").GetString());
-        Assert.Equal(Sums(400_000), Available(await WalletAsync(client, company)));
+        Assert.Equal(Sums(1_000_000), Available(await WalletAsync(client, company)));
 
-        var poor = await OrderAsync(client, company, offer, day: offer.FreeDay.AddDays(1));
-        Assert.Equal(HttpStatusCode.Conflict, poor.StatusCode);
-        Assert.Equal("payments.insufficient_funds", (await AuthClient.ReadProblemAsync(poor)).Code);
-        Assert.Equal(Sums(400_000), Available(await WalletAsync(client, company)));
+        var noTopic = await client.SendAsync(HttpMethod.Post, "/api/orders", company.Token, new
+        {
+            requestId = Guid.NewGuid(),
+            channelId = offer.ChannelId,
+            format = "post",
+            publishOn = offer.FreeDay.ToString("yyyy-MM-dd"),
+            brief = "Расскажите о новом сезонном меню, ссылка на сайт в конце поста.",
+        });
+        Assert.True((await AuthClient.ReadProblemAsync(noTopic)).Errors!.ContainsKey("topic"));
 
-        var orders = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/orders", company.Token));
-        Assert.Equal(1, orders.GetArrayLength());
+        // Без телефона в профиле компании заявку не отправить: блогер должен видеть, с кем связаться.
+        var silent = await CompanyAsync(client, topUpSums: 1_000_000);
+        var saved = await client.SendAsync(HttpMethod.Put, "/api/company/profile", silent.Token, new
+        {
+            name = "Kofe Lab",
+            industry = "Кофейни",
+            website = (string?)null,
+            city = "Ташкент",
+            about = (string?)null,
+            typicalBudget = (object?)null,
+            phone = (string?)null,
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var noPhone = await OrderAsync(client, silent, offer);
+        Assert.Equal("order.company_phone_required", (await AuthClient.ReadProblemAsync(noPhone)).Code);
+
+        var badPhone = await client.SendAsync(HttpMethod.Put, "/api/company/profile", silent.Token, new
+        {
+            name = "Kofe Lab",
+            industry = "Кофейни",
+            website = (string?)null,
+            city = "Ташкент",
+            about = (string?)null,
+            typicalBudget = (object?)null,
+            phone = "+7 900 123 45 67",
+        });
+        Assert.True((await AuthClient.ReadProblemAsync(badPhone)).Errors!.ContainsKey("phone"));
+    }
+
+    [Fact]
+    public async Task Not_enough_money_waits_for_payment_and_the_first_paid_request_takes_the_day()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, priceSums: 700_000);
+        var poor = await CompanyAsync(client, topUpSums: 100_000);
+        var second = await CompanyAsync(client, topUpSums: 100_000);
+        var third = await CompanyAsync(client, topUpSums: 100_000);
+        var fourth = await CompanyAsync(client, topUpSums: 100_000);
+        var ids = new List<string>();
+        foreach (var company in new[] { poor, second, third, fourth })
+        {
+            ids.Add(await PlaceOrderAsync(client, company, offer));
+        }
+
+        // Денег нет — блогер всё равно принимает, заявка ждёт оплаты; таких на день не больше трёх.
+        for (var i = 0; i < 3; i++)
+        {
+            var waiting = await ActAsync(client, offer.Blogger, ids[i], "accept");
+            Assert.Equal("awaitingPayment", waiting.GetProperty("status").GetString());
+            Assert.True(waiting.TryGetProperty("payBy", out var payBy) && payBy.GetString() is not null);
+        }
+
+        var tooMany = await client.SendAsync(HttpMethod.Post, $"/api/orders/{ids[3]}/accept", offer.Blogger.Token);
+        Assert.Equal("order.too_many_unpaid", (await AuthClient.ReadProblemAsync(tooMany)).Code);
+        Assert.Equal(Sums(100_000), Available(await WalletAsync(client, poor)));
+        Assert.Contains(api.Emails.To(poor.Email), m => m.Subject.Contains("оплатите", StringComparison.Ordinal));
+
+        // Оплатить, пока денег нет, нельзя; пополнила — оплатила, день занят, остальные заявки закрыты.
+        var broke = await client.SendAsync(HttpMethod.Post, $"/api/orders/{ids[1]}/pay", second.Token);
+        Assert.Equal("payments.insufficient_funds", (await AuthClient.ReadProblemAsync(broke)).Code);
+        await TopUpAsync(client, second, 600_000);
+        var paid = await ActAsync(client, second, ids[1], "pay");
+        Assert.Equal("accepted", paid.GetProperty("status").GetString());
+        Assert.Equal("0", Available(await WalletAsync(client, second)));
+        Assert.Equal(Sums(700_000), InOrders(await WalletAsync(client, second)));
+
+        foreach (var (company, id) in new[] { (poor, ids[0]), (third, ids[2]), (fourth, ids[3]) })
+        {
+            var closed = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{id}", company.Token));
+            Assert.Equal("declined", closed.GetProperty("status").GetString());
+            Assert.Equal(Sums(100_000), Available(await WalletAsync(client, company)));
+        }
+
+        Assert.Contains(api.Emails.To(poor.Email), m => m.Subject.Contains("занят", StringComparison.Ordinal));
         await AssertLedgerBalancedAsync(api);
     }
 
     [Fact]
-    public async Task Parallel_orders_never_spend_more_than_the_balance()
+    public async Task Unpaid_request_closes_after_the_payment_deadline()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var company = await CompanyAsync(client);
+        var offer = await BloggerAsync(client, priceSums: 300_000);
+        var orderId = await PlaceOrderAsync(client, company, offer);
+        await ActAsync(client, offer.Blogger, orderId, "accept");
+
+        await ShiftAsync(api, orderId, payTimeOver: true);
+        Assert.True(await SweepAsync(api) >= 1);
+        var expired = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{orderId}", company.Token));
+        Assert.Equal("expired", expired.GetProperty("status").GetString());
+        Assert.Equal("0", Available(await WalletAsync(client, company)));
+        await AssertLedgerBalancedAsync(api);
+    }
+
+    [Fact]
+    public async Task Parallel_accepts_never_spend_more_than_the_balance()
     {
         await using var api = postgres.CreateApi();
         var client = new AuthClient(api);
         var company = await CompanyAsync(client, topUpSums: 1_000_000);
         var offers = new[] { await BloggerAsync(client, 700_000), await BloggerAsync(client, 700_000), await BloggerAsync(client, 700_000) };
+        var ids = new List<string>();
+        foreach (var offer in offers)
+        {
+            ids.Add(await PlaceOrderAsync(client, company, offer));
+        }
 
-        var responses = await Task.WhenAll(offers.Select(offer => OrderAsync(client, company, offer)));
+        var responses = await Task.WhenAll(offers.Select((offer, i) => client.SendAsync(HttpMethod.Post, $"/api/orders/{ids[i]}/accept", offer.Blogger.Token)));
 
-        Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
-        Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+        var statuses = new List<string>();
+        foreach (var response in responses)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            statuses.Add((await JsonAsync(response)).GetProperty("status").GetString()!);
+        }
+
+        Assert.Equal(1, statuses.Count(s => s == "accepted"));
+        Assert.Equal(2, statuses.Count(s => s == "awaitingPayment"));
         Assert.Equal(Sums(300_000), Available(await WalletAsync(client, company)));
         await AssertLedgerBalancedAsync(api);
     }
@@ -220,8 +336,12 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         var first = await PlaceOrderAsync(client, company, offer);
         var second = await PlaceOrderAsync(client, company, offer);
         await ActAsync(client, offer.Blogger, first, "accept");
+
+        // Оплаченный заказ занял день — вторая заявка на него закрыта, принять её уже нельзя.
+        var closed = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{second}", company.Token));
+        Assert.Equal("declined", closed.GetProperty("status").GetString());
         var clash = await client.SendAsync(HttpMethod.Post, $"/api/orders/{second}/accept", offer.Blogger.Token);
-        Assert.Equal("order.day_not_free", (await AuthClient.ReadProblemAsync(clash)).Code);
+        Assert.Equal("order.wrong_status", (await AuthClient.ReadProblemAsync(clash)).Code);
 
         await ShiftAsync(api, first, publishOn: TashkentToday());
         await ActAsync(client, offer.Blogger, first, "publish", new { url = "https://t.me/somechannel/7" });
@@ -250,8 +370,9 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/cancel", otherCompany.Token, new { reason = (string?)null })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", otherBlogger.Blogger.Token)).StatusCode);
 
-        // Роли: блогер не подтверждает, компания не принимает.
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", offer.Blogger.Token)).StatusCode);
+        // Исполнитель не подтверждает свой же заказ: блогер может быть заказчиком (ADR 0023), поэтому для чужой
+        // стороны заказа ответ — «не найден», а не «нет прав». Компания не принимает — это только для блогеров.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", offer.Blogger.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", company.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.Http.GetAsync("/api/wallet")).StatusCode);
     }
@@ -347,11 +468,10 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         Assert.Equal(Sums(FeeSums), order.GetProperty("platformFee").GetProperty("amount").GetString());
         Assert.Equal(Sums(600_000 - FeeSums), order.GetProperty("bloggerPayout").GetProperty("amount").GetString());
 
-        // Замораживается только часть через сайт.
+        // Замораживается только часть через сайт — когда блогер принял заявку.
+        await ActAsync(client, offer.Blogger, orderId, "accept");
         Assert.Equal(Sums(400_000), Available(await WalletAsync(client, company)));
         Assert.Equal(Sums(600_000), InOrders(await WalletAsync(client, company)));
-
-        await ActAsync(client, offer.Blogger, orderId, "accept");
         Assert.Equal(Sums(600_000 - FeeSums), InOrders(await WalletAsync(client, offer.Blogger)));
         await ShiftAsync(api, orderId, publishOn: TashkentToday());
         await ActAsync(client, offer.Blogger, orderId, "publish", new { url = "https://t.me/somechannel/21" });
@@ -363,6 +483,10 @@ public sealed class PaymentsTests(PostgresFixture postgres)
 
         // В истории блогера — приход за пост и отдельной строкой сбор.
         var operations = (await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/wallet/operations", offer.Blogger.Token))).GetProperty("items");
+
+        // У компании в истории — пополнение и оплата выполненного заказа.
+        var companyOperations = (await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/wallet/operations", company.Token))).GetProperty("items");
+        Assert.Equal(["orderPayment", "topUp"], companyOperations.EnumerateArray().Select(o => o.GetProperty("kind").GetString()!).ToArray());
         Assert.Contains(operations.EnumerateArray(), o => o.GetProperty("kind").GetString() == "orderIncome" && o.GetProperty("amount").GetProperty("amount").GetString() == Sums(600_000));
         Assert.Contains(operations.EnumerateArray(), o => o.GetProperty("kind").GetString() == "platformFee" && o.GetProperty("amount").GetProperty("amount").GetString() == Sums(-FeeSums));
         await AssertLedgerBalancedAsync(api);
@@ -377,10 +501,18 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         var offer = await BloggerAsync(client, priceSums: 1_000_000, cashSums: 700_000);
 
         var orderId = await PlaceOrderAsync(client, company, offer);
+        await ActAsync(client, offer.Blogger, orderId, "accept");
         Assert.Equal(Sums(700_000), Available(await WalletAsync(client, company)));
-        await ActAsync(client, offer.Blogger, orderId, "decline", new { reason = "В этот день уже есть интеграция." });
+
+        // Пост не вышел в день выхода — компания отменяет, возвращается часть через сайт.
+        await ShiftAsync(api, orderId, publishOn: TashkentToday().AddDays(-1));
+        await ActAsync(client, company, orderId, "cancel", new { reason = "Пост не вышел." });
 
         Assert.Equal(Sums(1_000_000), Available(await WalletAsync(client, company)));
+
+        // Заморозка с возвратом — не настоящая оплата: в истории компании её нет, только пополнение.
+        var history = (await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/wallet/operations", company.Token))).GetProperty("items");
+        Assert.Equal("topUp", Assert.Single(history.EnumerateArray()).GetProperty("kind").GetString());
         Assert.Equal("0", Available(await WalletAsync(client, offer.Blogger)));
         await AssertLedgerBalancedAsync(api);
     }
@@ -407,5 +539,85 @@ public sealed class PaymentsTests(PostgresFixture postgres)
             prices = new[] { Price("post", Sums(100_000), cash: Sums(100_000 - FeeSums)) },
         });
         Assert.Equal(HttpStatusCode.OK, exact.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_format_takes_as_many_ads_a_day_as_the_blogger_set()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, priceSums: 300_000);
+        var setLimit = await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{offer.ChannelId}/prices", offer.Blogger.Token, new
+        {
+            prices = new[] { new { format = "post", price = Amount(300_000), pinHours = (int?)null, keepDays = (int?)null, note = (string?)null, dailyLimit = 2 } },
+        });
+        Assert.Equal(HttpStatusCode.OK, setLimit.StatusCode);
+        var tooMany = await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{offer.ChannelId}/prices", offer.Blogger.Token, new
+        {
+            prices = new[] { new { format = "post", price = Amount(300_000), pinHours = (int?)null, keepDays = (int?)null, note = (string?)null, dailyLimit = 21 } },
+        });
+        Assert.Equal("price.daily_limit_invalid", (await AuthClient.ReadProblemAsync(tooMany)).Code);
+
+        var first = await CompanyAsync(client, topUpSums: 1_000_000);
+        var second = await CompanyAsync(client, topUpSums: 1_000_000);
+        var third = await CompanyAsync(client, topUpSums: 1_000_000);
+        var a = await PlaceOrderAsync(client, first, offer);
+        var b = await PlaceOrderAsync(client, second, offer);
+        var c = await PlaceOrderAsync(client, third, offer);
+
+        // Первое место занято — третья заявка остаётся, второе занято — она закрывается, новых на этот день не принять.
+        Assert.Equal("accepted", (await ActAsync(client, offer.Blogger, a, "accept")).GetProperty("status").GetString());
+        Assert.Equal("awaitingBlogger", (await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{c}", third.Token))).GetProperty("status").GetString());
+        Assert.Equal("accepted", (await ActAsync(client, offer.Blogger, b, "accept")).GetProperty("status").GetString());
+        Assert.Equal("declined", (await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{c}", third.Token))).GetProperty("status").GetString());
+
+        var full = await OrderAsync(client, third, offer);
+        Assert.Equal("order.day_not_free", (await AuthClient.ReadProblemAsync(full)).Code);
+        await AssertLedgerBalancedAsync(api);
+    }
+
+    [Fact]
+    public async Task A_blogger_orders_an_ad_of_their_channel_from_another_blogger()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var seller = await BloggerAsync(client, priceSums: 300_000);
+        var buyer = await BloggerAsync(client, priceSums: 200_000, handle: "pb_buyer_" + Guid.NewGuid().ToString("N")[..8]);
+
+        // Без телефона в анкете заявку не отправить; у себя заказать нельзя.
+        var noPhone = await OrderAsync(client, buyer.Blogger, seller);
+        Assert.Equal("order.company_phone_required", (await AuthClient.ReadProblemAsync(noPhone)).Code);
+        var saved = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", buyer.Blogger.Token, new
+        {
+            displayName = "Азиз Техно",
+            niche = "Техника",
+            city = "Ташкент",
+            about = (string?)null,
+            phone = "90 765 43 21",
+        });
+        Assert.Equal("+998907654321", (await JsonAsync(saved)).GetProperty("phone").GetString());
+        var own = await OrderAsync(client, buyer.Blogger, buyer);
+        Assert.Equal("order.own_channel", (await AuthClient.ReadProblemAsync(own)).Code);
+
+        await TopUpAsync(client, buyer.Blogger, 500_000);
+        var order = await JsonAsync(await OrderAsync(client, buyer.Blogger, seller));
+        var orderId = order.GetProperty("id").GetString()!;
+        Assert.True(order.GetProperty("customerIsBlogger").GetBoolean());
+        Assert.Equal("company", order.GetProperty("viewerSide").GetString());
+        Assert.StartsWith("@pb_buyer_", order.GetProperty("companyName").GetString(), StringComparison.Ordinal);
+
+        var seen = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{orderId}", seller.Blogger.Token));
+        Assert.Equal("blogger", seen.GetProperty("viewerSide").GetString());
+        Assert.Equal("+998907654321", seen.GetProperty("companyPhone").GetString());
+
+        await ActAsync(client, seller.Blogger, orderId, "accept");
+        var wallet = await WalletAsync(client, buyer.Blogger);
+        Assert.Equal(Sums(200_000), Available(wallet));
+        Assert.Equal(Sums(300_000), wallet.GetProperty("held").GetProperty("amount").GetString());
+        await ShiftAsync(api, orderId, publishOn: TashkentToday());
+        await ActAsync(client, seller.Blogger, orderId, "publish", new { url = "https://t.me/somechannel/31" });
+        await ActAsync(client, buyer.Blogger, orderId, "confirm");
+        Assert.Equal(Sums(300_000 - FeeSums), Available(await WalletAsync(client, seller.Blogger)));
+        await AssertLedgerBalancedAsync(api);
     }
 }

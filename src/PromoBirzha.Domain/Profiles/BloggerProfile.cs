@@ -44,6 +44,9 @@ public sealed class BloggerProfile : Entity
 
     public string? About { get; private set; }
 
+    /// <summary>Телефон для связи (+998XXXXXXXXX): нужен, когда блогер сам заказывает рекламу у других (ADR 0023).</summary>
+    public string? Phone { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -106,9 +109,10 @@ public sealed class BloggerProfile : Entity
         UpdatedAt = now;
     }
 
-    public void UpdateDetails(string displayName, string niche, string? city, string? about, DateTimeOffset now)
+    public void UpdateDetails(string displayName, string niche, string? city, string? about, DateTimeOffset now, string? phone = null)
     {
         DisplayName = displayName;
+        Phone = phone;
         Niche = niche;
         City = city;
         About = about;
@@ -125,6 +129,7 @@ public sealed class BloggerProfile : Entity
         Niche = string.Empty;
         City = null;
         About = null;
+        Phone = null;
         AvatarFileId = null;
         CoverFileId = null;
         PrimaryChannelId = null;
@@ -248,7 +253,7 @@ public sealed class BloggerProfile : Entity
                 return Result.Failure(ProfileErrors.WrongCurrency(marketCurrency.Code));
             }
 
-            var price = ChannelPrice.Create(channel.Id, draft.Format, draft.Price, draft.PinHours, draft.KeepDays, draft.Note, draft.Cash);
+            var price = ChannelPrice.Create(channel.Id, draft.Format, draft.Price, draft.PinHours, draft.KeepDays, draft.Note, draft.Cash, draft.DailyLimit ?? 1);
             if (price.IsFailure)
             {
                 return Result.Failure(price.Error);
@@ -363,10 +368,16 @@ public sealed class BloggerProfile : Entity
         return Result.Success();
     }
 
+    /// <summary>
+    /// Заказ занял место в дне (ADR 0023). Свободные дни не меняются — меняется версия профиля, чтобы два одновременных
+    /// принятия на последнее место не прошли оба: второе получит конфликт версий и пересчитает места.
+    /// </summary>
+    public void NoteBooking(DateTimeOffset now) => Touch(now);
+
     private void Touch(DateTimeOffset now) => UpdatedAt = now;
 }
 
 public readonly record struct DateRange(DateOnly From, DateOnly To);
 
 /// <summary>Цена формата. <c>Cash</c> — сколько из полной цены блогер берёт наличными (null — всё через сайт).</summary>
-public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note, Money? Cash = null);
+public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note, Money? Cash = null, int? DailyLimit = null);

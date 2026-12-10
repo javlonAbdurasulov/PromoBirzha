@@ -308,6 +308,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("CompanyPhone")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
                     b.Property<Guid>("CompanyProfileId")
                         .HasColumnType("uuid");
 
@@ -321,6 +325,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
+
+                    b.Property<bool>("CustomerIsBlogger")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("DisputeReason")
                         .HasMaxLength(900)
@@ -341,6 +348,12 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("KeepDays")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("PayBy")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PaymentDue")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("PinHours")
                         .HasColumnType("integer");
@@ -384,6 +397,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("Topic")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -401,6 +418,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("Status", "AutoCompleteAt");
+
+                    b.HasIndex("Status", "PayBy");
 
                     b.HasIndex("Status", "RespondBy");
 
@@ -1015,6 +1034,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("Phone")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
                     b.Property<Guid?>("PrimaryChannelId")
                         .HasColumnType("uuid");
 
@@ -1073,6 +1096,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int>("DailyLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("Format")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1128,6 +1156,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
 
                     b.Property<string>("Tin")
                         .HasMaxLength(9)

@@ -1,5 +1,5 @@
 .public {
-  max-width: 920px;
+  max-width: 1080px;
 }
 .public__head {
   display: grid;
@@ -98,7 +98,8 @@
 }
 .public-channel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  /* Цены — самая длинная колонка: условия, сумма и кнопка должны помещаться в строку без переноса по словам. */
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 2fr);
   gap: var(--space-4);
   padding: var(--space-5) 0;
   border-bottom: 1px solid var(--color-line);
@@ -161,6 +162,13 @@
 
 .public-channel__prices .prices li {
   align-items: center;
+  flex-wrap: wrap;
+}
+/* Условия занимают остаток строки и переносятся по словам; если места мало, цена и кнопка уходят на следующую строку,
+   а не сжимают текст в столбик. */
+.public-channel__prices .prices li > span {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 .public-channel__prices .prices .btn {
   flex: none;
@@ -245,4 +253,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* Большой календарь мест по дням (ADR 0023) */
+.slots-calendar {
+  display: grid;
+  gap: var(--space-4);
+}
+.slots-calendar .field {
+  max-width: 28rem;
 }

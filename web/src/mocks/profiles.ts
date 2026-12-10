@@ -80,7 +80,7 @@ function demoProfile(): OwnProfile {
           statsLevel: 'screenshots',
         },
         ownership: { status: 'verified', code: 'PB-H4W2JV', requestedAt: null, rejectReason: null },
-        prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: 7, note: null }],
+        prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: 7, note: null, dailyLimit: 1 }],
       },
       {
         id: newId(),
@@ -98,13 +98,14 @@ function demoProfile(): OwnProfile {
         },
         ownership: { status: 'pending', code: 'PB-X7B3ND', requestedAt: new Date().toISOString(), rejectReason: null },
         prices: [
-          { format: 'story', price: { amount: '60000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null },
+          { format: 'story', price: { amount: '60000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null, dailyLimit: 3 },
           {
             format: 'video',
             price: { amount: '250000000', currency: 'UZS' },
             pinHours: null,
             keepDays: 30,
             note: null,
+            dailyLimit: 1,
             // Часть цены — наличными (ADR 0021): через сайт 1 500 000, наличными 1 000 000.
             cash: { amount: '100000000', currency: 'UZS' },
             online: { amount: '150000000', currency: 'UZS' },
@@ -268,6 +269,7 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   latestReviews: latestFor(profile.id),
   avatarUrl: profile.avatarUrl ?? null,
   coverUrl: profile.coverUrl ?? null,
+  booked: [],
 });
 
 /** Фото профиля или обложка: проверенный файл нужного назначения или null — убрать. */
@@ -361,6 +363,7 @@ export const profileHandlers = [
       niche: str(body['niche']).trim(),
       city: (body['city'] as string | null) ?? null,
       about: (body['about'] as string | null) ?? null,
+      phone: typeof body['phone'] === 'string' ? `+998${body['phone'].replace(/\D/g, '').slice(-9)}` : null,
     });
     own.set(who.userId, saved);
     return HttpResponse.json(saved);
@@ -430,6 +433,7 @@ export const profileHandlers = [
         keepDays: p.keepDays ?? null,
         note: p.note ?? null,
         cash: p.cash ?? null,
+        dailyLimit: p.dailyLimit ?? 1,
         online: { amount: (BigInt(p.price.amount) - BigInt(p.cash?.amount ?? '0')).toString(), currency: p.price.currency },
       })),
     };
@@ -526,6 +530,7 @@ export const profileHandlers = [
       city: (body['city'] as string | null) ?? null,
       about: (body['about'] as string | null) ?? null,
       typicalBudget: (body['typicalBudget'] as S['MoneyDto'] | null) ?? null,
+      phone: typeof body['phone'] === 'string' ? `+998${body['phone'].replace(/\D/g, '').slice(-9)}` : null,
       version: Number(current?.version ?? 0) + 1,
     };
     companies.set(who.userId, saved);

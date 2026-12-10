@@ -21,6 +21,8 @@ export interface NewOrder {
   channelId: string;
   format: AdFormatCode;
   publishOn: string;
+  /** Что рекламируете, коротко: по этому блогер решает, подходит ли ему заявка. */
+  topic: string;
   brief: string;
 }
 
@@ -33,6 +35,9 @@ export const ordersApi = {
 
   accept: async (orderId: string): Promise<Order> =>
     required((await api.POST('/api/orders/{orderId}/accept', path(orderId))).data),
+
+  /** Оплатить заявку, которую блогер принял, когда на балансе не хватало денег. */
+  pay: async (orderId: string): Promise<Order> => required((await api.POST('/api/orders/{orderId}/pay', path(orderId))).data),
 
   decline: async (orderId: string, reason: string): Promise<Order> =>
     required((await api.POST('/api/orders/{orderId}/decline', { ...path(orderId), body: { reason } })).data),

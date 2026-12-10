@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
+import { formatPhone } from '@/features/orders/orderText';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
 import type { OwnBloggerProfile } from '@/shared/api/types';
@@ -13,12 +14,18 @@ const schema = z.object({
   displayName: z.string().trim().min(2, { error: 'От 2 до 80 символов.' }).max(80, { error: 'От 2 до 80 символов.' }),
   niche: z.string().trim().min(2, { error: 'Например: еда и рестораны, путешествия, IT.' }).max(60, { error: 'Не длиннее 60 символов.' }),
   city: z.string().trim().max(80, { error: 'Не длиннее 80 символов.' }),
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^(\+?998)?\d{9}$/.test(value.replace(/[\s()-]/g, '')), {
+      error: 'Телефон в Узбекистане: +998 и 9 цифр.',
+    }),
   about: z.string().trim().max(1000, { error: 'Не длиннее 1000 символов.' }),
 });
 
 type Form = z.infer<typeof schema>;
 
-const FIELDS = ['displayName', 'niche', 'city', 'about'] as const;
+const FIELDS = ['displayName', 'niche', 'city', 'phone', 'about'] as const;
 
 /** Анкета. Сохраняется с версией профиля: правка из другой вкладки не перезапишется молча. */
 export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) {
@@ -37,6 +44,7 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
       displayName: profile?.displayName ?? '',
       niche: profile?.niche ?? '',
       city: profile?.city ?? '',
+      phone: profile?.phone ? formatPhone(profile.phone) : '',
       about: profile?.about ?? '',
     },
     resetOptions: { keepDirtyValues: true },
@@ -49,6 +57,7 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
         displayName: form.displayName,
         niche: form.niche,
         city: form.city || null,
+        phone: form.phone || null,
         about: form.about || null,
         version: profile?.version ?? null,
       });
@@ -91,6 +100,16 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
           <TextField label="Имя или название блога" autoComplete="nickname" error={errors.displayName?.message} {...register('displayName')} />
           <TextField label="Тематика" hint="Коротко, как в каталоге: «еда и рестораны»" error={errors.niche?.message} {...register('niche')} />
           <TextField label="Город" autoComplete="address-level2" error={errors.city?.message} {...register('city')} />
+          <TextField
+            label="Телефон для связи"
+            hint="Необязательно. Нужен, если вы сами заказываете рекламу у других блогеров: они увидят его в заявке"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            placeholder="+998 90 123 45 67"
+            error={errors.phone?.message}
+            {...register('phone')}
+          />
         </div>
         <TextArea
           label="О себе"

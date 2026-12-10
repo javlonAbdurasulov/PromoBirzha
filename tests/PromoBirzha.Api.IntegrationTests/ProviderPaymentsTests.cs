@@ -112,8 +112,10 @@ public sealed class ProviderPaymentsTests(PostgresFixture postgres)
         // Песочница не «оплачивает» пополнение Payme.
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/wallet/top-ups/{id}/sandbox-complete", company.Token)).StatusCode);
 
+        // Деньги потрачены, когда блогер принял заявку и они ушли в эскроу (ADR 0022).
         var offer = await BloggerAsync(client, priceSums: 1_000_000);
-        await PlaceOrderAsync(client, company, offer);
+        var orderId = await PlaceOrderAsync(client, company, offer);
+        await ActAsync(client, offer.Blogger, orderId, "accept");
         Assert.Equal(-31007, ErrorCode(await PaymeAsync(api, "CancelTransaction", new { id = transaction, reason = 5 })));
         Assert.Equal(2, (await PaymeAsync(api, "CheckTransaction", new { id = transaction })).GetProperty("result").GetProperty("state").GetInt32());
 

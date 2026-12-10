@@ -42,7 +42,7 @@ public static class PaymentEndpoints
                     ? Results.Created($"/api/wallet/top-ups/{result.Value.Id}", result.Value)
                     : ProblemResult.From(result.Error);
             })
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("CreateTopUp")
             .WithSummary("Пополнить баланс. В ответе paymentUrl — куда отправить человека платить.")
             .Produces<TopUpResponse>(StatusCodes.Status201Created)
@@ -57,14 +57,14 @@ public static class PaymentEndpoints
 
         wallet.MapGet("/top-ups", async (HttpContext http, IWalletService service, CancellationToken ct) =>
                 Results.Ok(await service.TopUpsAsync(http.User.GetUserId(), ct)))
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("GetTopUps")
             .WithSummary("Свои пополнения, новые сверху, до 50 — с чеками оплаты и возврата.")
             .Produces<IReadOnlyList<TopUpResponse>>();
 
         wallet.MapPost("/top-ups/{topUpId:guid}/sandbox-complete", async (Guid topUpId, HttpContext http, IWalletService service, CancellationToken ct) =>
                 (await service.CompleteSandboxTopUpAsync(http.User.GetUserId(), topUpId, ct)).ToOk())
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("CompleteSandboxTopUp")
             .WithSummary("Только способ Sandbox (Payments:Methods): «оплатить» пополнение без денег. Пополнение через Payme или Click — 404.")
             .Produces<TopUpResponse>()
@@ -101,7 +101,7 @@ public static class PaymentEndpoints
                     ? Results.Created($"/api/orders/{result.Value.Id}", result.Value)
                     : ProblemResult.From(result.Error);
             })
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("CreateOrder")
             .WithSummary("Заказать размещение: цена из прайса блогера списывается с баланса в эскроу. Повтор с тем же requestId вернёт тот же заказ.")
             .Produces<OrderResponse>(StatusCodes.Status201Created)
@@ -125,7 +125,7 @@ public static class PaymentEndpoints
                 (await service.AcceptAsync(http.User.GetUserId(), orderId, ct)).ToOk())
             .RequireAuthorization(AuthorizationPolicies.Blogger)
             .WithName("AcceptOrder")
-            .WithSummary("Блогер берёт заказ: день выхода исчезает из свободных.")
+            .WithSummary("Блогер принимает заявку. Хватает денег у компании — они замораживаются и день занят; нет — заявка ждёт оплаты (Orders:PayHours).")
             .Produces<OrderResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -134,7 +134,7 @@ public static class PaymentEndpoints
                 (await service.DeclineAsync(http.User.GetUserId(), orderId, request, ct)).ToOk())
             .RequireAuthorization(AuthorizationPolicies.Blogger)
             .WithName("DeclineOrder")
-            .WithSummary("Блогер отказывается — деньги сразу возвращаются компании.")
+            .WithSummary("Блогер отказывается от заявки. Если деньги уже были заморожены (старые заказы), они возвращаются компании.")
             .Produces<OrderResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -152,19 +152,28 @@ public static class PaymentEndpoints
 
         orders.MapPost("/{orderId:guid}/cancel", async (Guid orderId, CancelOrderRequest request, HttpContext http, IOrderService service, CancellationToken ct) =>
                 (await service.CancelAsync(http.User.GetUserId(), orderId, request, ct)).ToOk())
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("CancelOrder")
-            .WithSummary("Компания отменяет до ответа блогера или если день выхода прошёл без поста. Деньги возвращаются.")
+            .WithSummary("Компания отменяет заявку до ответа или оплаты, либо заказ, если день выхода прошёл без поста. Замороженное возвращается.")
             .Produces<OrderResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        orders.MapPost("/{orderId:guid}/pay", async (Guid orderId, HttpContext http, IOrderService service, CancellationToken ct) =>
+                (await service.PayAsync(http.User.GetUserId(), orderId, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("PayOrder")
+            .WithSummary("Компания оплачивает принятую заявку: деньги замораживаются, день выхода занят.")
+            .Produces<OrderResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         orders.MapPost("/{orderId:guid}/confirm", async (Guid orderId, HttpContext http, IOrderService service, CancellationToken ct) =>
                 (await service.ConfirmAsync(http.User.GetUserId(), orderId, ct)).ToOk())
-            .RequireAuthorization(AuthorizationPolicies.Company)
+            .RequireAuthorization(AuthorizationPolicies.Member)
             .WithName("ConfirmOrder")
-            .WithSummary("Компания подтверждает пост — деньги уходят блогеру за вычетом комиссии.")
+            .WithSummary("Компания подтверждает пост — деньги уходят блогеру, с его баланса списывается сбор.")
             .Produces<OrderResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);

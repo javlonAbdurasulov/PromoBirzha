@@ -204,7 +204,7 @@ public sealed class NotificationsTests(MessagingFixture messaging)
             () => api.Telegram.To(chatId),
             messages => messages.Any(m => m.Contains($"orders/{orderId}", StringComparison.Ordinal)),
             "уведомление о заказе в Telegram");
-        Assert.Contains(sent, m => m.StartsWith("Новый заказ", StringComparison.Ordinal));
+        Assert.Contains(sent, m => m.StartsWith("Новая заявка", StringComparison.Ordinal));
 
         // Пользователь заблокировал бота: следующая отправка снимает привязку.
         api.Telegram.BlockedChats[chatId] = true;

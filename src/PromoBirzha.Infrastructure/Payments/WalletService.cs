@@ -36,15 +36,17 @@ internal sealed partial class WalletService(
     {
         var wallet = await book.FindWalletAsync(userId, CurrencyCode, cancellationToken);
 
-        // У компании — замороженное в открытых заказах; у блогера — что придёт за принятые заказы.
+        // У компании — замороженное в открытых заказах (заявки без оплаты не в счёт, ADR 0022);
+        // у блогера — что придёт за принятые и оплаченные заказы.
         var held = await db.Orders
-            .Where(o => o.CompanyUserId == userId && o.Currency == CurrencyCode
-                && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Published))
+            .Where(o => o.CompanyUserId == userId && o.Currency == CurrencyCode && !o.PaymentDue
+                && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.Accepted
+                    || o.Status == OrderStatus.Published || o.Status == OrderStatus.Disputed))
             .SumAsync(o => (long?)(o.PriceMinor - o.CashMinor), cancellationToken) ?? 0;
 
         // Наличная часть мимо платформы: у блогера в «придёт» — часть через сайт минус сбор (и комиссия старых заказов).
         var incoming = await db.Orders
-            .Where(o => o.BloggerUserId == userId && o.Currency == CurrencyCode
+            .Where(o => o.BloggerUserId == userId && o.Currency == CurrencyCode && !o.PaymentDue
                 && (o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Published))
             .Select(o => new { Online = o.PriceMinor - o.CashMinor, o.CommissionBasisPoints, o.PlatformFeeMinor })
             .ToListAsync(cancellationToken);
@@ -61,7 +63,9 @@ internal sealed partial class WalletService(
             Money(Payments.PlatformFeeMinor(Currency)),
             Money(ToMinor(Payments.MinTopUpSums)),
             Money(ToMinor(Payments.MinPayoutSums)),
-            Payments.EnabledMethods);
+            Payments.EnabledMethods,
+            Money(held),
+            Money(expected));
     }
 
     public async Task<Result<OperationsPageResponse>> OperationsAsync(Guid userId, int page, CancellationToken cancellationToken)
@@ -77,10 +81,16 @@ internal sealed partial class WalletService(
             return Result.Success(new OperationsPageResponse([], 0, page, OperationsPageSize));
         }
 
+        // В истории — только то, что случилось на самом деле: пополнения, выплаты, оплата за пост, сбор.
+        // Заморозка под заказ показывается, только когда заказ выполнен (деньги ушли блогеру); пока он открыт —
+        // она видна в «В заказах», а заморозки с возвратом (отказ, отмена, спор в пользу компании) не показываются вовсе.
         var query =
             from entry in db.LedgerEntries
             where entry.AccountId == wallet.Id
             join transaction in db.LedgerTransactions on entry.TransactionId equals transaction.Id
+            where transaction.Type != TransactionType.OrderRefund
+                && (transaction.Type != TransactionType.OrderHold
+                    || db.Orders.Any(o => o.Id == transaction.OrderId && o.Status == OrderStatus.Completed))
             select new { entry.Id, transaction.Type, entry.Amount, entry.BalanceAfter, transaction.OrderId, transaction.ReferenceId, transaction.CreatedAt };
 
         var total = await query.CountAsync(cancellationToken);
