@@ -9,23 +9,45 @@ public sealed class OrderTests
     private static readonly DateTimeOffset Now = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Day = new(2026, 12, 9);
 
-    private static Order NewOrder(long priceMinor = 120_000_000, int commission = 1000) => Order.Place(
-        new OrderDraft(
-            Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Kofe Lab",
-            Guid.CreateVersion7(), Guid.CreateVersion7(), "Дилноза", Guid.CreateVersion7(),
-            Platform.Telegram, "dilnoza_eats", AdFormat.Post, Money.Create(priceMinor, Currency.UZS),
-            24, 7, commission, Day, "Расскажите о сезонном меню."),
-        Now,
-        Now.AddHours(48));
+    private const long Fee = 12_000_00;
+
+    private static OrderDraft Draft(long priceMinor, long cashMinor, long feeMinor) => new(
+        Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Kofe Lab",
+        Guid.CreateVersion7(), Guid.CreateVersion7(), "Дилноза", Guid.CreateVersion7(),
+        Platform.Telegram, "dilnoza_eats", AdFormat.Post, Money.Create(priceMinor, Currency.UZS),
+        cashMinor, 24, 7, feeMinor, Day, "Расскажите о сезонном меню.");
+
+    private static Order NewOrder(long priceMinor = 120_000_000, long cashMinor = 0, long feeMinor = Fee) =>
+        Order.Place(Draft(priceMinor, cashMinor, feeMinor), Now, Now.AddHours(48));
 
     [Fact]
-    public void Commission_is_taken_from_the_blogger_and_rounded_down()
+    public void Fixed_fee_is_taken_from_the_blogger_instead_of_a_percent()
     {
-        var order = NewOrder(priceMinor: 99_999, commission: 1000);
+        var order = NewOrder(priceMinor: 1_200_000_00);
 
-        Assert.Equal(9_999, order.CommissionMinor);
-        Assert.Equal(90_000, order.BloggerPayoutMinor);
-        Assert.Equal(order.PriceMinor, order.CommissionMinor + order.BloggerPayoutMinor);
+        Assert.Equal(0, order.CommissionBasisPoints);
+        Assert.Equal(0, order.CommissionMinor);
+        Assert.Equal(1_200_000_00, order.OnlineMinor);
+        Assert.Equal(1_188_000_00, order.BloggerPayoutMinor);
+    }
+
+    [Fact]
+    public void Cash_part_stays_outside_the_platform()
+    {
+        var order = NewOrder(priceMinor: 10_000_000_00, cashMinor: 4_000_000_00);
+
+        Assert.Equal(10_000_000_00, order.PriceMinor);
+        Assert.Equal(6_000_000_00, order.OnlineMinor);
+        Assert.Equal(6_000_000_00 - Fee, order.BloggerPayoutMinor);
+    }
+
+    [Fact]
+    public void The_online_part_must_be_left_and_must_cover_the_fee()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewOrder(priceMinor: 1_000_000_00, cashMinor: 1_000_000_00, feeMinor: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewOrder(priceMinor: 1_000_000_00, cashMinor: 995_000_00));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewOrder(priceMinor: 1_000_000_00, cashMinor: -1));
+        Assert.Equal(0, NewOrder(priceMinor: 1_000_000_00, cashMinor: 988_000_00).BloggerPayoutMinor);
     }
 
     [Fact]

@@ -227,7 +227,10 @@ public sealed class BloggerChannel : Entity
     }
 }
 
-/// <summary>Цена формата с условиями: закреп и срок, раньше которого пост не удаляют.</summary>
+/// <summary>
+/// Цена формата с условиями: закреп и срок, раньше которого пост не удаляют.
+/// Блогер может брать часть цены наличными (ADR 0021): <see cref="Price"/> — полная цена, <see cref="CashMinor"/> — её наличная часть.
+/// </summary>
 public sealed class ChannelPrice : Entity
 {
     public const int MaxNoteLength = 200;
@@ -236,11 +239,12 @@ public sealed class ChannelPrice : Entity
     {
     }
 
-    private ChannelPrice(Guid channelId, AdFormat format, Money price, int? pinHours, int? keepDays, string? note)
+    private ChannelPrice(Guid channelId, AdFormat format, Money price, long? cashMinor, int? pinHours, int? keepDays, string? note)
     {
         ChannelId = channelId;
         Format = format;
         AmountMinor = price.MinorUnits;
+        CashMinor = cashMinor;
         CurrencyCode = price.Currency.Code;
         PinHours = pinHours;
         KeepDays = keepDays;
@@ -255,6 +259,9 @@ public sealed class ChannelPrice : Entity
 
     public string CurrencyCode { get; private set; } = string.Empty;
 
+    /// <summary>Сколько из полной цены блогер берёт наличными, вне платформы; null — всё через сайт.</summary>
+    public long? CashMinor { get; private set; }
+
     /// <summary>Сколько часов пост висит закреплённым (Telegram, Instagram).</summary>
     public int? PinHours { get; private set; }
 
@@ -265,11 +272,28 @@ public sealed class ChannelPrice : Entity
 
     public Money Price => Money.Create(AmountMinor, Currency.FromCode(CurrencyCode).Value);
 
-    public static Result<ChannelPrice> Create(Guid channelId, AdFormat format, Money price, int? pinHours, int? keepDays, string? note)
+    public Money? Cash => CashMinor is { } cash ? Money.Create(cash, Currency.FromCode(CurrencyCode).Value) : null;
+
+    /// <summary>Часть цены, которая идёт через сайт и защищена эскроу.</summary>
+    public long OnlineMinor => AmountMinor - (CashMinor ?? 0);
+
+    public static Result<ChannelPrice> Create(Guid channelId, AdFormat format, Money price, int? pinHours, int? keepDays, string? note, Money? cash = null)
     {
         if (price.MinorUnits <= 0)
         {
             return Result.Failure<ChannelPrice>(ProfileErrors.PriceNotPositive);
+        }
+
+        // 0 наличными — то же, что без наличных.
+        var cashMinor = cash is { MinorUnits: 0 } ? null : cash?.MinorUnits;
+        if (cash is { } given && given.Currency != price.Currency)
+        {
+            return Result.Failure<ChannelPrice>(ProfileErrors.WrongCurrency(price.Currency.Code));
+        }
+
+        if (cashMinor is { } part && (part < 0 || part >= price.MinorUnits))
+        {
+            return Result.Failure<ChannelPrice>(ProfileErrors.CashPartInvalid);
         }
 
         // 0 часов закрепа — без закрепа; 0 дней — пост не удаляется никогда.
@@ -286,6 +310,6 @@ public sealed class ChannelPrice : Entity
             return Result.Failure<ChannelPrice>(Error.Validation("price.note_too_long", $"Условия — не длиннее {MaxNoteLength} символов."));
         }
 
-        return Result.Success(new ChannelPrice(channelId, format, price, pinHours, keepDays, text));
+        return Result.Success(new ChannelPrice(channelId, format, price, cashMinor, pinHours, keepDays, text));
     }
 }

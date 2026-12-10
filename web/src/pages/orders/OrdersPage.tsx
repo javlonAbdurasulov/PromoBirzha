@@ -96,7 +96,7 @@ function OrderGroup({ title, orders, role }: { title: string; orders: Order[]; r
                 </span>
               </span>
               <span className="order-row__date">{formatWeekdayDayMonth(order.publishOn)}</span>
-              <span className="order-row__money">{formatMoney(role === 'blogger' ? order.bloggerPayout : order.price)}</span>
+              <span className="order-row__money">{formatMoney(order.price)}</span>
               <span className="order-row__status">
                 <span className={`order-status order-status--${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
                 <UnreadBadge count={toNumber(order.unreadMessages) ?? 0} />

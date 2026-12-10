@@ -13,7 +13,8 @@ type S = components['schemas'];
 type Order = S['OrderResponse'];
 
 const CURRENCY = 'UZS';
-const COMMISSION_BP = 1000n;
+/** Фиксированный сбор платформы за размещение: 12 000 сум (ADR 0021). */
+const PLATFORM_FEE = 1_200_000n;
 const MIN_TOP_UP = 1_000_000n;
 const MIN_PAYOUT = 5_000_000n;
 
@@ -31,7 +32,25 @@ let reports: S['ReconciliationReportResponse'][] = [];
 const newId = () => `0190f7a4-5555-7000-8000-${String(++counter).padStart(12, '0')}`;
 const money = (amount: bigint): S['MoneyDto'] => ({ amount: amount.toString(), currency: CURRENCY });
 const now = () => new Date().toISOString();
-const payoutOf = (price: bigint) => price - (price * COMMISSION_BP) / 10_000n;
+/** Сколько по заказу идёт через сайт: полная цена без наличной части. */
+const onlineOf = (order: Order) => BigInt((order.onlinePart ?? order.price).amount);
+/** Деньги по заказу: часть через сайт, наличная часть, сбор и итог блогеру на баланс. */
+function orderMoney(price: bigint, cash: bigint) {
+  const online = price - cash;
+  return {
+    price: money(price),
+    cashPart: cash > 0n ? money(cash) : null,
+    onlinePart: money(online),
+    platformFee: money(PLATFORM_FEE),
+    bloggerPayout: money(online - PLATFORM_FEE),
+  };
+}
+
+/** Пост вышел: на баланс блогера — часть через сайт, отдельной строкой — сбор. */
+function release(entry: (typeof orders)[number]) {
+  move(entry.bloggerUserId, onlineOf(entry.body), 'orderIncome', entry.body.id);
+  move(entry.bloggerUserId, -PLATFORM_FEE, 'platformFee', entry.body.id);
+}
 const balance = (userId: string) => balances.get(userId) ?? 0n;
 
 export function resetPaymentMocks(): void {
@@ -141,7 +160,7 @@ const wrongStatus = () => problem(409, 'order.wrong_status', 'Заказ уже 
 
 function close(entry: (typeof orders)[number], status: S['OrderState'], reason: string | null) {
   entry.body = { ...entry.body, status, closeReason: reason, closedAt: now() };
-  move(entry.companyUserId, BigInt(entry.body.price.amount), 'orderRefund', entry.body.id);
+  move(entry.companyUserId, onlineOf(entry.body), 'orderRefund', entry.body.id);
 }
 
 export const paymentHandlers = [
@@ -151,7 +170,7 @@ export const paymentHandlers = [
     const me = who.user.me.id;
     const held = orders
       .filter((o) => o.companyUserId === me && ['awaitingBlogger', 'accepted', 'published', 'disputed'].includes(o.body.status))
-      .reduce((sum, o) => sum + BigInt(o.body.price.amount), 0n);
+      .reduce((sum, o) => sum + onlineOf(o.body), 0n);
     const expected = orders
       .filter((o) => o.bloggerUserId === me && ['accepted', 'published', 'disputed'].includes(o.body.status))
       .reduce((sum, o) => sum + BigInt(o.body.bloggerPayout.amount), 0n);
@@ -162,7 +181,7 @@ export const paymentHandlers = [
       available: money(balance(me)),
       inOrders: money(held + expected),
       payoutsInProgress: money(inProgress),
-      commissionPercent: 10,
+      platformFee: money(PLATFORM_FEE),
       minTopUp: money(MIN_TOP_UP),
       minPayout: money(MIN_PAYOUT),
       methods,
@@ -316,7 +335,8 @@ export const paymentHandlers = [
     const brief = str(body['brief']).trim();
     if (brief.length < 10) return validation('brief', 'Опишите задачу блогеру: от 10 символов.');
 
-    const amount = BigInt(price.price.amount);
+    const cash = price.cash ? BigInt(price.cash.amount) : 0n;
+    const amount = BigInt(price.price.amount) - cash;
     if (balance(who.user.me.id) < amount) {
       return problem(409, 'payments.insufficient_funds', 'На балансе не хватает денег. Пополните баланс и повторите.');
     }
@@ -332,8 +352,7 @@ export const paymentHandlers = [
       handle: owner.channel.handle,
       channelUrl: owner.channel.url,
       format,
-      price: price.price,
-      bloggerPayout: money(payoutOf(amount)),
+      ...orderMoney(BigInt(price.price.amount), cash),
       pinHours: price.pinHours,
       keepDays: price.keepDays,
       publishOn: str(body['publishOn']),
@@ -407,7 +426,7 @@ export const paymentHandlers = [
     if ('error' in found) return found.error;
     if (found.order.body.status !== 'published') return wrongStatus();
     found.order.body = { ...found.order.body, status: 'completed', closedAt: now() };
-    move(found.order.bloggerUserId, BigInt(found.order.body.bloggerPayout.amount), 'orderIncome', found.order.body.id);
+    release(found.order);
     recordDeal(found.order.body.bloggerProfileId);
     return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
@@ -525,11 +544,11 @@ export const paymentHandlers = [
     if (entry.body.status !== 'disputed') return problem(409, 'order.not_disputed', 'Спор уже решён.');
     if (body['decision'] === 'blogger') {
       entry.body = { ...entry.body, status: 'completed', resolution: comment, closedAt: now() };
-      move(entry.bloggerUserId, BigInt(entry.body.bloggerPayout.amount), 'orderIncome', entry.body.id);
+      release(entry);
       recordDeal(entry.body.bloggerProfileId);
     } else {
       entry.body = { ...entry.body, status: 'refunded', resolution: comment, closedAt: now() };
-      move(entry.companyUserId, BigInt(entry.body.price.amount), 'orderRefund', entry.body.id);
+      move(entry.companyUserId, onlineOf(entry.body), 'orderRefund', entry.body.id);
     }
     return HttpResponse.json(entry.body);
   }),
@@ -593,8 +612,7 @@ export function mockOrder(overrides: Partial<Order> = {}): Order {
     handle: 'dilnoza_eats',
     channelUrl: 'https://t.me/dilnoza_eats',
     format: 'post',
-    price: money(price),
-    bloggerPayout: money(payoutOf(price)),
+    ...orderMoney(price, 0n),
     pinHours: 24,
     keepDays: 7,
     publishOn: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),

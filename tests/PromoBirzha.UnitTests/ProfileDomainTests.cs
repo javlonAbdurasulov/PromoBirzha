@@ -108,6 +108,32 @@ public sealed class ProfileDomainTests
     }
 
     [Fact]
+    public void Part_of_the_price_can_be_taken_in_cash_but_not_all_of_it()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var channel = profile.AddChannel(Platform.Telegram, "foodie_uz", Stats(), "PB-AAAAAA", Now).Value;
+        var price = Money.Create(10_000_000_00, Currency.UZS);
+
+        Assert.True(profile.ReplacePrices(
+            channel.Id, [new PriceDraft(AdFormat.Post, price, null, null, null, Money.Create(4_000_000_00, Currency.UZS))], Currency.UZS, _ => true, Now).IsSuccess);
+        var saved = Assert.Single(channel.Prices);
+        Assert.Equal(4_000_000_00, saved.CashMinor);
+        Assert.Equal(6_000_000_00, saved.OnlineMinor);
+
+        // 0 наличными — то же, что без наличных.
+        Assert.True(profile.ReplacePrices(
+            channel.Id, [new PriceDraft(AdFormat.Post, price, null, null, null, Money.Zero(Currency.UZS))], Currency.UZS, _ => true, Now).IsSuccess);
+        Assert.Null(Assert.Single(channel.Prices).CashMinor);
+
+        foreach (var cash in new[] { price, Money.Create(-1, Currency.UZS) })
+        {
+            Assert.Equal(
+                "price.cash_part_invalid",
+                profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Post, price, null, null, null, cash)], Currency.UZS, _ => true, Now).Error.Code);
+        }
+    }
+
+    [Fact]
     public void Zero_days_means_the_post_is_never_deleted()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);

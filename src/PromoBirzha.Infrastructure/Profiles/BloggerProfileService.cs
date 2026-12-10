@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using PromoBirzha.Application.Common;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Infrastructure.Payments;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
 
@@ -13,7 +14,11 @@ namespace PromoBirzha.Infrastructure.Profiles;
 /// Профиль блогера. Проверка владения встроена в запросы: профиль берётся по userId из токена,
 /// площадка ищется только внутри этого профиля. Чужая площадка выглядит как несуществующая (404).
 /// </summary>
-internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOptions> market, TimeProvider time) : IBloggerProfileService
+internal sealed class BloggerProfileService(
+    AppDbContext db,
+    IOptions<MarketOptions> market,
+    IOptions<PaymentsOptions> payments,
+    TimeProvider time) : IBloggerProfileService
 {
     private MarketOptions Market => market.Value;
 
@@ -172,7 +177,32 @@ internal sealed class BloggerProfileService(AppDbContext db, IOptions<MarketOpti
                 continue;
             }
 
-            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note));
+            Money? cash = null;
+            if (item.Cash is not null)
+            {
+                var parsed = item.Cash.ToMoney();
+                if (parsed.IsFailure)
+                {
+                    errors.Add($"prices[{i}].cash", parsed.Error.Message);
+                    continue;
+                }
+
+                cash = parsed.Value;
+            }
+
+            // Сбор платформы списывается из того, что пришло через сайт, поэтому через сайт должно оставаться не меньше сбора.
+            var fee = payments.Value.PlatformFeeMinor(Market.GetCurrency());
+            if (cash is { MinorUnits: > 0 } part && money.Value.MinorUnits - part.MinorUnits < Math.Max(fee, 1))
+            {
+                errors.Add(
+                    $"prices[{i}].cash",
+                    fee > 0
+                        ? $"Через сайт должно оставаться не меньше {MoneyText.Format(fee, Market.Currency)} — из этой части берётся сбор платформы."
+                        : "Наличными — меньше полной цены: часть должна идти через сайт.");
+                continue;
+            }
+
+            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note, cash));
         }
 
         if (errors.HasErrors)

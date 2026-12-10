@@ -287,6 +287,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<long>("CashMinor")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("ChannelId")
                         .HasColumnType("uuid");
 
@@ -346,6 +349,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<long>("PlatformFeeMinor")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("PriceMinor")
                         .HasColumnType("bigint");
@@ -1054,6 +1060,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("CashMinor")
                         .HasColumnType("bigint");
 
                     b.Property<Guid>("ChannelId")

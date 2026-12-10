@@ -18,7 +18,7 @@ public sealed class TrustDomainTests
                 Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Kofe Lab",
                 Guid.CreateVersion7(), Guid.CreateVersion7(), "Дилноза", Guid.CreateVersion7(),
                 Platform.Telegram, "dilnoza_eats", AdFormat.Post, Money.Create(120_000_000, Currency.UZS),
-                24, 7, 1000, Day, "Расскажите о сезонном меню."),
+                0, 24, 7, 12_000_00, Day, "Расскажите о сезонном меню."),
             Now,
             Now.AddHours(48));
         Assert.True(order.Accept(Now.AddHours(1)).IsSuccess);

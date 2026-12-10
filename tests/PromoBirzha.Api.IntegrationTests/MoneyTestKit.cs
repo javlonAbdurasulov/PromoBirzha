@@ -57,8 +57,11 @@ internal static class MoneyTestKit
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
     }
 
-    /// <summary>Блогер с Telegram-каналом, ценой поста и свободным днём через три дня.</summary>
-    public static async Task<BloggerOffer> BloggerAsync(AuthClient client, long priceSums, string? handle = null)
+    /// <summary>Сбор платформы по умолчанию (appsettings: Payments:PlatformFeeSums).</summary>
+    public const long FeeSums = 12_000;
+
+    /// <summary>Блогер с Telegram-каналом, ценой поста (<paramref name="cashSums"/> из неё — наличными) и свободным днём через три дня.</summary>
+    public static async Task<BloggerOffer> BloggerAsync(AuthClient client, long priceSums, string? handle = null, long? cashSums = null)
     {
         var email = await client.RegisterConfirmedAsync();
         var token = (await client.LoginAsync(email)).AccessToken;
@@ -76,7 +79,7 @@ internal static class MoneyTestKit
         var channelId = channel.GetProperty("id").GetString()!;
         var prices = await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{channelId}/prices", token, new
         {
-            prices = new[] { Price("post", Sums(priceSums)) },
+            prices = new[] { Price("post", Sums(priceSums), cash: cashSums is { } cash ? Sums(cash) : null) },
         });
         Assert.Equal(HttpStatusCode.OK, prices.StatusCode);
 

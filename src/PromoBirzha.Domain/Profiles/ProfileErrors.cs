@@ -56,6 +56,9 @@ public static class ProfileErrors
     public static readonly Error PriceNotPositive =
         Error.Validation("price.not_positive", "Цена должна быть больше нуля.");
 
+    public static readonly Error CashPartInvalid =
+        Error.Validation("price.cash_part_invalid", "Наличными — меньше полной цены: часть должна идти через сайт.");
+
     public static Error WrongCurrency(string expected) =>
         Error.Validation("price.wrong_currency", $"Цены указываются в {expected}.");
 

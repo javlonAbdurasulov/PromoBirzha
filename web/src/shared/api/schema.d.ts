@@ -1760,7 +1760,7 @@ export interface components {
             reason: string;
         };
         /** @enum {unknown} */
-        OperationKind: "topUp" | "orderPayment" | "orderRefund" | "orderIncome" | "payout" | "payoutReturned" | "topUpRefund";
+        OperationKind: "topUp" | "orderPayment" | "orderRefund" | "orderIncome" | "payout" | "payoutReturned" | "topUpRefund" | "platformFee";
         OperationResponse: {
             /** Format: uuid */
             id: string;
@@ -1827,6 +1827,9 @@ export interface components {
             canReview: boolean;
             reviewedByMe: boolean;
             companyLogoUrl?: null | string;
+            cashPart?: null | components["schemas"]["MoneyDto"];
+            onlinePart?: null | components["schemas"]["MoneyDto"];
+            platformFee?: null | components["schemas"]["MoneyDto"];
         };
         /** @enum {unknown} */
         OrderSideCode: "company" | "blogger" | "staff";
@@ -1940,6 +1943,7 @@ export interface components {
             /** Format: int32 */
             keepDays: null | number | string;
             note: null | string;
+            cash?: null | components["schemas"]["MoneyDto"];
         };
         PriceResponse: {
             format: components["schemas"]["AdFormatCode"];
@@ -1949,6 +1953,8 @@ export interface components {
             /** Format: int32 */
             keepDays: null | number | string;
             note: null | string;
+            cash?: null | components["schemas"]["MoneyDto"];
+            online?: null | components["schemas"]["MoneyDto"];
         };
         ProblemDetails: {
             type?: null | string;
@@ -2240,8 +2246,7 @@ export interface components {
             available: components["schemas"]["MoneyDto"];
             inOrders: components["schemas"]["MoneyDto"];
             payoutsInProgress: components["schemas"]["MoneyDto"];
-            /** Format: double */
-            commissionPercent: number | string;
+            platformFee: components["schemas"]["MoneyDto"];
             minTopUp: components["schemas"]["MoneyDto"];
             minPayout: components["schemas"]["MoneyDto"];
             methods: components["schemas"]["PaymentMethod"][];

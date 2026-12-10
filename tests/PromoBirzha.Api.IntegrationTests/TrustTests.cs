@@ -125,12 +125,12 @@ public sealed class TrustTests(PostgresFixture postgres)
             comment = "Пост провисел неделю, скриншоты блогера это подтверждают.",
         }));
         Assert.Equal("completed", resolved.GetProperty("status").GetString());
-        Assert.Equal(Sums(900_000), Available(await WalletAsync(client, offer.Blogger)));
+        Assert.Equal(Sums(988_000), Available(await WalletAsync(client, offer.Blogger)));
         Assert.Equal("0", InOrders(await WalletAsync(client, company)));
 
         var twice = await client.SendAsync(HttpMethod.Post, $"/api/admin/disputes/{orderId}/resolve", admin, new { decision = "company", comment = "Передумали, возвращаем." });
         Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
-        Assert.Equal(Sums(900_000), Available(await WalletAsync(client, offer.Blogger)));
+        Assert.Equal(Sums(988_000), Available(await WalletAsync(client, offer.Blogger)));
 
         Assert.True((await OrderAsync(client, company.Token, orderId)).GetProperty("canReview").GetBoolean());
         await AssertLedgerBalancedAsync(api);

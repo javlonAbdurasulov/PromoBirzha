@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { ApiError } from '@/shared/api/problem';
 import { describeError } from '@/features/auth/serverErrors';
 import { formatLabel } from '@/features/profile/labels';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
@@ -14,17 +15,33 @@ interface Row {
   sums: string;
   pinHours: string;
   keepDays: string;
+  /** Блогер берёт часть цены наличными у компании (ADR 0021). */
+  withCash: boolean;
+  cashSums: string;
 }
 
 const MARKET_CURRENCY = 'UZS';
 
-/** Прайс площадки: по строке на каждый формат, который у неё есть. Цена в сумах, условия — рядом. */
+/** Через сайт останется: «1 000 000» − «400 000» = «600 000». Только для подсказки при вводе; итог считает сервер. */
+function onlineHint(row: Row): string | null {
+  const price = row.sums.replace(/\D/g, '');
+  const cash = row.cashSums.replace(/\D/g, '');
+  if (!price || !cash) return null;
+  const left = BigInt(price) - BigInt(cash);
+  return left > 0n ? `Через сайт: ${groupDigits(left.toString())} сум — под защитой платформы` : 'Наличными — меньше полной цены';
+}
+
+/**
+ * Прайс площадки: по строке на каждый формат, который у неё есть. Цена в сумах, условия — рядом.
+ * Если блогер хочет, часть цены он берёт наличными: цена остаётся полной, через сайт идёт остаток.
+ */
 export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel; formats: readonly AdFormatCode[]; onDone: () => void }) {
   const toast = useToast();
   const cache = useProfileCache();
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<Set<AdFormatCode>>(new Set());
+  const [cashErrors, setCashErrors] = useState<Partial<Record<AdFormatCode, string>>>({});
   const [rows, setRows] = useState<Row[]>(() =>
     formats.map((format) => {
       const price = channel.prices.find((p) => p.format === format);
@@ -34,6 +51,8 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         sums: price ? groupDigits(minorToSums(price.price.amount)) : '',
         pinHours: price ? String(toNumber(price.pinHours) ?? '') : '',
         keepDays: price ? String(toNumber(price.keepDays) ?? '') : '',
+        withCash: Boolean(price?.cash),
+        cashSums: price?.cash ? groupDigits(minorToSums(price.cash.amount)) : '',
       };
     }),
   );
@@ -46,11 +65,18 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
     setFormError(null);
 
     const wrong = new Set<AdFormatCode>();
+    const wrongCash: Partial<Record<AdFormatCode, string>> = {};
+    const enabled = rows.filter((r) => r.enabled);
     const prices: PriceItem[] = [];
-    for (const row of rows.filter((r) => r.enabled)) {
+    for (const row of enabled) {
       const amount = sumsToMinor(row.sums);
       if (amount === null) {
         wrong.add(row.format);
+        continue;
+      }
+      const cash = row.withCash ? sumsToMinor(row.cashSums) : null;
+      if (row.withCash && (cash === null || BigInt(cash) >= BigInt(amount))) {
+        wrongCash[row.format] = 'Целое число сумов, меньше полной цены';
         continue;
       }
       prices.push({
@@ -59,12 +85,18 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         pinHours: row.pinHours === '' ? null : Number(row.pinHours),
         keepDays: row.keepDays === '' ? null : Number(row.keepDays),
         note: null,
+        cash: cash === null ? null : { amount: cash, currency: MARKET_CURRENCY },
       });
     }
 
     setInvalid(wrong);
+    setCashErrors(wrongCash);
     if (wrong.size > 0) {
       setFormError('Укажите цену целым числом сумов, больше нуля.');
+      return;
+    }
+    if (Object.keys(wrongCash).length > 0) {
+      setFormError('Проверьте наличную часть: она должна быть меньше полной цены.');
       return;
     }
 
@@ -74,7 +106,16 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
       toast.show('Цены сохранены.', 'success');
       onDone();
     } catch (error) {
-      setFormError(describeError(error));
+      // Сервер проверяет, что через сайт остаётся не меньше сбора, и называет сумму сбора.
+      const fromServer: Partial<Record<AdFormatCode, string>> = {};
+      if (error instanceof ApiError) {
+        prices.forEach((price, index) => {
+          const message = error.fieldErrors[`prices[${index}].cash`]?.[0];
+          if (message) fromServer[price.format] = message;
+        });
+      }
+      setCashErrors(fromServer);
+      setFormError(Object.keys(fromServer).length > 0 ? 'Проверьте наличную часть.' : describeError(error));
     } finally {
       setSaving(false);
     }
@@ -114,6 +155,28 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
                     inputMode="numeric"
                     value={row.keepDays}
                     onChange={(event) => update(row.format, { keepDays: event.target.value.replace(/\D/g, '').slice(0, 3) })}
+                  />
+                )}
+              </div>
+            )}
+            {row.enabled && (
+              <div className="prices-editor__cash">
+                <Checkbox
+                  label="Часть цены — наличными от заказчика"
+                  checked={row.withCash}
+                  onChange={(event) => update(row.format, { withCash: event.target.checked })}
+                />
+                {row.withCash && (
+                  <TextField
+                    label="Из цены наличными, сум"
+                    hint={onlineHint(row) ?? 'Наличные платформа не гарантирует: в спорах решается только оплата через сайт'}
+                    inputMode="numeric"
+                    value={row.cashSums}
+                    error={cashErrors[row.format]}
+                    onChange={(event) => {
+                      update(row.format, { cashSums: groupDigits(event.target.value) });
+                      setCashErrors((current) => ({ ...current, [row.format]: undefined }));
+                    }}
                   />
                 )}
               </div>

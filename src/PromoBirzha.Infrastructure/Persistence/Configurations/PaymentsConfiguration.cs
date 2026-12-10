@@ -138,6 +138,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => new { o.Status, o.AutoCompleteAt });
 
         builder.Ignore(o => o.Price);
+        builder.Ignore(o => o.OnlineMinor);
         builder.Ignore(o => o.CommissionMinor);
         builder.Ignore(o => o.BloggerPayoutMinor);
         builder.Ignore(o => o.IsOpen);

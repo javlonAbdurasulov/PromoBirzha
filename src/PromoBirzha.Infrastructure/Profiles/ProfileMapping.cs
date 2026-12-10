@@ -3,6 +3,7 @@ using PromoBirzha.Application.Files;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.SharedKernel;
 
 namespace PromoBirzha.Infrastructure.Profiles;
 
@@ -31,7 +32,7 @@ internal static class ProfileMapping
 
     public static IReadOnlyList<PriceResponse> ToPrices(this BloggerChannel channel) => channel.Prices
         .OrderBy(p => p.Format)
-        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note))
+        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency))))
         .ToList();
 
     /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>

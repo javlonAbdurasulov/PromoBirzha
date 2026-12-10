@@ -248,7 +248,7 @@ public sealed class BloggerProfile : Entity
                 return Result.Failure(ProfileErrors.WrongCurrency(marketCurrency.Code));
             }
 
-            var price = ChannelPrice.Create(channel.Id, draft.Format, draft.Price, draft.PinHours, draft.KeepDays, draft.Note);
+            var price = ChannelPrice.Create(channel.Id, draft.Format, draft.Price, draft.PinHours, draft.KeepDays, draft.Note, draft.Cash);
             if (price.IsFailure)
             {
                 return Result.Failure(price.Error);
@@ -368,4 +368,5 @@ public sealed class BloggerProfile : Entity
 
 public readonly record struct DateRange(DateOnly From, DateOnly To);
 
-public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note);
+/// <summary>Цена формата. <c>Cash</c> — сколько из полной цены блогер берёт наличными (null — всё через сайт).</summary>
+public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note, Money? Cash = null);

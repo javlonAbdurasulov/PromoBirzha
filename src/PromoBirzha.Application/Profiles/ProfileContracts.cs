@@ -70,7 +70,11 @@ public sealed record SaveChannelRequest(
     int? StatsPeriodDays,
     int? StatsPostsCount);
 
-public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note);
+/// <summary>
+/// Цена формата. <c>price</c> — полная цена. <c>cash</c> — сколько из неё блогер берёт наличными у компании, вне платформы;
+/// не указано или 0 — всё через сайт. Через сайт должно остаться не меньше сбора платформы.
+/// </summary>
+public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null);
 
 /// <summary>Прайс площадки целиком: форматы, которых нет в списке, снимаются с продажи.</summary>
 public sealed record ReplacePricesRequest(IReadOnlyList<PriceItemRequest> Prices);
@@ -82,7 +86,11 @@ public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Rang
 
 // ───────── Профиль блогера: ответы ─────────
 
-public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note);
+/// <summary>
+/// Цена формата. <c>price</c> — полная цена; <c>cash</c> — её наличная часть (null — всё через сайт);
+/// <c>online</c> — сколько компания платит через сайт (столько спишется с баланса при заказе).
+/// </summary>
+public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null);
 
 /// <summary>
 /// Охваты: подписчики и средние просмотры одной публикации за <c>statsPeriodDays</c> дней по <c>statsPostsCount</c>

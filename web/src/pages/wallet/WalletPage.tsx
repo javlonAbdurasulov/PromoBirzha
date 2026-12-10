@@ -24,6 +24,7 @@ const KIND_LABEL: Record<OperationKind, string> = {
   payout: 'Выплата на счёт',
   payoutReturned: 'Выплата вернулась',
   topUpRefund: 'Возврат оплаты пополнения',
+  platformFee: 'Сбор платформы за размещение',
 };
 
 const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
@@ -63,7 +64,7 @@ function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
   const inOrdersHint =
     role === 'company'
       ? 'Заморожено в открытых заказах. Вернётся, если блогер откажется или не ответит.'
-      : 'Придёт после выхода постов по принятым заказам, уже за вычетом комиссии.';
+      : 'Придёт после выхода постов по принятым заказам — оплата через сайт за вычетом сбора. Наличные сюда не входят.';
 
   return (
     <section className="wallet__summary" aria-label="Баланс">
@@ -86,9 +87,9 @@ function Summary({ wallet, role }: { wallet: Wallet; role: string | null }) {
         )}
         {role === 'blogger' && (
           <div>
-            <dt>Комиссия платформы</dt>
-            <dd>{String(toNumber(wallet.commissionPercent) ?? 0).replace('.', ',')} %</dd>
-            <p>Удерживается из оплаты за пост. Заказчик платит цену из вашего прайса.</p>
+            <dt>Сбор платформы</dt>
+            <dd>{formatMoney(wallet.platformFee)} за размещение</dd>
+            <p>Списывается с баланса, когда приходит оплата за пост. Процента с цены нет.</p>
           </div>
         )}
       </dl>

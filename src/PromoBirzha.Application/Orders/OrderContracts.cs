@@ -73,7 +73,11 @@ public sealed record MessageResponse(
 public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, bool HasMore);
 
 /// <summary>
-/// Заказ глазами участника. <c>bloggerPayout</c> — сколько получит блогер (цена минус комиссия платформы).
+/// Заказ глазами участника. <c>price</c> — полная цена размещения. Если блогер берёт часть наличными (ADR 0021):
+/// <c>cashPart</c> — сколько компания отдаёт ему сама, вне платформы (без гарантии платформы); иначе null.
+/// <c>onlinePart</c> — сколько идёт через сайт: заморожено в эскроу, возвращается и выплачивается только оно.
+/// <c>platformFee</c> — сбор платформы, списывается с баланса блогера. <c>bloggerPayout</c> — сколько в итоге
+/// останется на балансе блогера (часть через сайт минус сбор).
 /// <c>respondBy</c> — до какого момента блогер должен ответить; <c>autoCompleteAt</c> — когда деньги уйдут блогеру,
 /// если компания не подтвердит пост раньше.
 /// </summary>
@@ -107,4 +111,7 @@ public sealed record OrderResponse(
     int UnreadMessages,
     bool CanReview,
     bool ReviewedByMe,
-    string? CompanyLogoUrl = null);
+    string? CompanyLogoUrl = null,
+    MoneyDto? CashPart = null,
+    MoneyDto? OnlinePart = null,
+    MoneyDto? PlatformFee = null);

@@ -5869,7 +5869,8 @@
           "orderIncome",
           "payout",
           "payoutReturned",
-          "topUpRefund"
+          "topUpRefund",
+          "platformFee"
         ]
       },
       "OperationResponse": {
@@ -6133,6 +6134,36 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "cashPart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "onlinePart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "platformFee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
             ]
           }
         }
@@ -6586,6 +6617,16 @@
               "null",
               "string"
             ]
+          },
+          "cash": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           }
         }
       },
@@ -6627,6 +6668,26 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "cash": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "online": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
             ]
           }
         }
@@ -7826,7 +7887,7 @@
           "available",
           "inOrders",
           "payoutsInProgress",
-          "commissionPercent",
+          "platformFee",
           "minTopUp",
           "minPayout",
           "methods"
@@ -7842,13 +7903,8 @@
           "payoutsInProgress": {
             "$ref": "#/components/schemas/MoneyDto"
           },
-          "commissionPercent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
+          "platformFee": {
+            "$ref": "#/components/schemas/MoneyDto"
           },
           "minTopUp": {
             "$ref": "#/components/schemas/MoneyDto"

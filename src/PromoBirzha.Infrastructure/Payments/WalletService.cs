@@ -40,13 +40,15 @@ internal sealed partial class WalletService(
         var held = await db.Orders
             .Where(o => o.CompanyUserId == userId && o.Currency == CurrencyCode
                 && (o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Published))
-            .SumAsync(o => (long?)o.PriceMinor, cancellationToken) ?? 0;
+            .SumAsync(o => (long?)(o.PriceMinor - o.CashMinor), cancellationToken) ?? 0;
+
+        // Наличная часть мимо платформы: у блогера в «придёт» — часть через сайт минус сбор (и комиссия старых заказов).
         var incoming = await db.Orders
             .Where(o => o.BloggerUserId == userId && o.Currency == CurrencyCode
                 && (o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Published))
-            .Select(o => new { o.PriceMinor, o.CommissionBasisPoints })
+            .Select(o => new { Online = o.PriceMinor - o.CashMinor, o.CommissionBasisPoints, o.PlatformFeeMinor })
             .ToListAsync(cancellationToken);
-        var expected = incoming.Sum(o => o.PriceMinor - (o.PriceMinor * o.CommissionBasisPoints / 10_000));
+        var expected = incoming.Sum(o => o.Online - (o.Online * o.CommissionBasisPoints / 10_000) - o.PlatformFeeMinor);
 
         var payoutsInProgress = await db.Payouts
             .Where(p => p.UserId == userId && p.Status == PayoutStatus.Requested && p.Currency == CurrencyCode)
@@ -56,7 +58,7 @@ internal sealed partial class WalletService(
             Money(wallet?.Balance ?? 0),
             Money(held + expected),
             Money(payoutsInProgress),
-            Payments.CommissionBasisPoints / 100m,
+            Money(Payments.PlatformFeeMinor(Currency)),
             Money(ToMinor(Payments.MinTopUpSums)),
             Money(ToMinor(Payments.MinPayoutSums)),
             Payments.EnabledMethods);
@@ -369,6 +371,7 @@ internal sealed partial class WalletService(
         TransactionType.PayoutRequest => OperationKind.Payout,
         TransactionType.PayoutReturned => OperationKind.PayoutReturned,
         TransactionType.TopUpRefund => OperationKind.TopUpRefund,
+        TransactionType.PlatformFee => OperationKind.PlatformFee,
         _ => throw new InvalidOperationException($"Проводка {type} не касается кошелька."),
     };
 

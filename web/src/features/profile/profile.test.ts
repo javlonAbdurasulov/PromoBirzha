@@ -68,4 +68,9 @@ describe('условия цены', () => {
     expect(priceTerms('telegram', price(0, 0))).toBe('Пост в канале, не удалять никогда');
     expect(priceTerms('telegram', price(null, null))).toBe('Пост в канале');
   });
+
+  it('наличная часть видна в условиях', () => {
+    const withCash = { ...price(null, null), cash: { amount: '40000000', currency: 'UZS' } };
+    expect(priceTerms('telegram', withCash)).toMatch(/^Пост в канале, из цены 400\s000\sсум наличными$/);
+  });
 });
