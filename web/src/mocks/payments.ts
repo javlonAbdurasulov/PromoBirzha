@@ -662,6 +662,7 @@ export function mockOrder(overrides: Partial<Order> = {}): Order {
     brief: 'Расскажите о сезонном меню, ссылка на сайт в конце поста.',
     topic: 'Кофейня, сезонное меню',
     companyPhone: '+998901234567',
+    customerIsBlogger: false,
     paymentDue: (overrides.status ?? 'awaitingBlogger') === 'awaitingBlogger' || overrides.status === 'awaitingPayment',
     payBy: overrides.status === 'awaitingPayment' ? new Date(Date.now() + 24 * 3_600_000).toISOString() : null,
     publicationUrl: null,
