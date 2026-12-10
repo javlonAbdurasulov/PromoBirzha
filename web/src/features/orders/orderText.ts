@@ -1,4 +1,5 @@
 import type { AccountRole, Order, OrderState } from '@/shared/api/types';
+import type { Money } from '@/shared/money/formatMoney';
 import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
 export const STATUS_LABEL: Record<OrderState, string> = {
@@ -38,3 +39,9 @@ export function needsMyAction(order: Order, role: AccountRole): boolean {
 const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 export const formatMoment = (iso: string) => moment.format(new Date(iso));
+
+/**
+ * Сколько по заказу идёт через сайт: столько заморожено, возвращается и выплачивается.
+ * Если блогер берёт часть наличными (ADR 0021), это меньше полной цены. Старые ответы без поля — вся цена.
+ */
+export const onlinePart = (order: Order): Money => order.onlinePart ?? order.price;

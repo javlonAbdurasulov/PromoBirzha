@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { refreshOrder } from '@/features/orders/orderLive';
 import { disputeKeys, disputesApi } from '@/features/orders/ordersApi';
-import { STATUS_LABEL } from '@/features/orders/orderText';
+import { onlinePart, STATUS_LABEL } from '@/features/orders/orderText';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { ApiError } from '@/shared/api/problem';
 import type { DisputeDecision, Order } from '@/shared/api/types';
@@ -113,7 +113,16 @@ export function DisputePage() {
           <Term label="Формат">{formatLabel(data.platform, data.format)}</Term>
           <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>
           <Term label="Цена">{formatMoney(data.price)}</Term>
-          <Term label="Блогер получит">{formatMoney(data.bloggerPayout)}</Term>
+          {data.cashPart && (
+            <>
+              <Term label="Через сайт (в споре)">{formatMoney(onlinePart(data))}</Term>
+              <Term label="Наличными">
+                {formatMoney(data.cashPart)}
+                <span className="order__muted"> — вне платформы, решением не распределяется</span>
+              </Term>
+            </>
+          )}
+          <Term label="Блогеру на баланс">{formatMoney(data.bloggerPayout)}</Term>
         </Card>
       </div>
     </div>
@@ -158,8 +167,8 @@ function ResolveForm({ order }: { order: Order }) {
 
   const outcome =
     decision === 'company'
-      ? `Компании вернутся ${formatMoney(order.price)}.`
-      : `Блогер получит ${formatMoney(order.bloggerPayout)} (цена минус комиссия платформы).`;
+      ? `Компании вернутся ${formatMoney(onlinePart(order))}.`
+      : `Блогеру на баланс придёт ${formatMoney(order.bloggerPayout)} (оплата через сайт минус сбор платформы).`;
 
   return (
     <Card className="order__step" aria-labelledby={`${name}-title`}>
@@ -171,14 +180,14 @@ function ResolveForm({ order }: { order: Order }) {
             <input type="radio" name={name} checked={decision === 'blogger'} onChange={() => setDecision('blogger')} />
             <span>
               Оплатить блогеру — пост соответствует задаче
-              <span className="order__muted"> ({formatMoney(order.bloggerPayout)} после комиссии)</span>
+              <span className="order__muted"> ({formatMoney(order.bloggerPayout)} после сбора)</span>
             </span>
           </label>
           <label className="resolve__option">
             <input type="radio" name={name} checked={decision === 'company'} onChange={() => setDecision('company')} />
             <span>
               Вернуть деньги компании — пост не по задаче или удалён
-              <span className="order__muted"> ({formatMoney(order.price)})</span>
+              <span className="order__muted"> ({formatMoney(onlinePart(order))})</span>
             </span>
           </label>
           {errors.decision && (

@@ -14,9 +14,16 @@ public sealed class PaymentsOptions
     /// </summary>
     public PaymentMethod[]? Methods { get; set; }
 
-    /// <summary>Комиссия платформы в сотых долях процента: 1000 = 10 %. Берётся из выплаты блогеру.</summary>
-    [Range(0, 5000)]
-    public int CommissionBasisPoints { get; set; } = 1000;
+    /// <summary>
+    /// Фиксированный сбор платформы за одно размещение, целыми сумами (около 1 доллара). Процентной комиссии нет (ADR 0021).
+    /// Списывается с баланса блогера, когда деньги за заказ пришли к нему; 0 — без сбора.
+    /// Сумма запоминается в заказе: новое значение действует только на новые заказы.
+    /// </summary>
+    [Range(0, 10_000_000)]
+    public long PlatformFeeSums { get; set; } = 12_000;
+
+    /// <summary>Сбор в минимальных единицах валюты рынка.</summary>
+    public long PlatformFeeMinor(SharedKernel.Currency currency) => checked(PlatformFeeSums * (long)Math.Pow(10, currency.MinorUnitDigits));
 
     [Range(1, long.MaxValue)]
     public long MinTopUpSums { get; set; } = 10_000;

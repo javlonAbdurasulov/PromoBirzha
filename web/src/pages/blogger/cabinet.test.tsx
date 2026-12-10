@@ -95,7 +95,51 @@ describe('кабинет блогера', () => {
 
     expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
     expect(sent).toEqual({
-      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null }],
+      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null }],
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('часть цены — наличными: полная цена и наличная часть уходят вместе, наличные меньше цены', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/prices')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await addTelegram(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
+    await user.click(screen.getByRole('checkbox', { name: /Пост/ }));
+    await user.type(screen.getByLabelText('Цена, сум'), '10000000');
+    await user.click(screen.getByRole('checkbox', { name: 'Часть цены — наличными от заказчика' }));
+
+    await user.type(screen.getByLabelText('Из цены наличными, сум'), '10000000');
+    expect(screen.getByText('Наличными — меньше полной цены')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
+    expect(await screen.findByText('Целое число сумов, меньше полной цены')).toBeInTheDocument();
+    expect(sent).toBeNull();
+
+    await user.clear(screen.getByLabelText('Из цены наличными, сум'));
+    await user.type(screen.getByLabelText('Из цены наличными, сум'), '4000000');
+    expect(screen.getByText(/Через сайт: 6 000 000 сум — под защитой платформы/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
+
+    expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
+    expect(screen.getByText(/из цены 4\s000\s000\sсум наличными/)).toBeInTheDocument();
+    expect(sent).toEqual({
+      prices: [
+        {
+          format: 'post',
+          price: { amount: '1000000000', currency: 'UZS' },
+          pinHours: null,
+          keepDays: null,
+          note: null,
+          cash: { amount: '400000000', currency: 'UZS' },
+        },
+      ],
     });
     server.events.removeAllListeners();
   });

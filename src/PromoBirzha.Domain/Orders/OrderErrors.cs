@@ -34,6 +34,9 @@ public static class OrderErrors
     public static readonly Error ChatClosed =
         Error.Conflict("order.chat_closed", "Заказ закрыт больше 30 дней назад — переписка только для чтения.");
 
+    public static readonly Error CashPartTooLarge =
+        Error.Conflict("order.cash_part_too_large", "Через сайт по этой цене остаётся меньше сбора платформы. Блогеру нужно обновить цену.");
+
     public static readonly Error FormatNotSold =
         Error.Conflict("order.format_not_sold", "Блогер не продаёт этот формат на этой площадке.");
 }

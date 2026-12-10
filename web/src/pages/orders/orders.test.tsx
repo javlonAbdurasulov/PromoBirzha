@@ -39,7 +39,28 @@ describe('заказы', () => {
 
     expect(await screen.findByText('Ждём ответа блогера', { selector: 'h2' })).toBeInTheDocument();
     expect(router.state.location.pathname).toMatch(/^\/orders\//);
-    expect(screen.getByText('1 080 000 сум')).toBeInTheDocument();
+    expect(screen.getByText(/^1\s200\s000\sсум заморожены на платформе/)).toBeInTheDocument();
+  });
+
+  it('часть цены наличными: платит через сайт только остаток, наличные — вне платформы', async () => {
+    const user = userEvent.setup();
+    mockBalance(MOCK_COMPANY_ID, 2_000_000);
+    await signIn('company@example.com');
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: /^Заказать: Reels, .*из цены 1\s000\s000\sсум наличными/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Заказ размещения' });
+    expect(within(dialog).getByText(/платформа эту часть не гарантирует/)).toBeInTheDocument();
+
+    const select = within(dialog).getByLabelText('День выхода');
+    await user.selectOptions(select, (within(select).getAllByRole('option')[1] as HTMLOptionElement).value);
+    await user.type(within(dialog).getByLabelText('Задача блогеру'), 'Обзор нового меню, ссылка на сайт в описании.');
+    await user.click(within(dialog).getByRole('button', { name: /^Оплатить 1\s500\s000\sсум$/ }));
+
+    expect(await screen.findByText('Ждём ответа блогера', { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.getByText('Наличными')).toBeInTheDocument();
+    expect(screen.getByText(/передаёте блогеру сами/)).toBeInTheDocument();
+    expect(screen.getByText(/^1\s500\s000\sсум заморожены на платформе/)).toBeInTheDocument();
   });
 
   it('не хватает денег — кнопка оплаты недоступна и есть ссылка на пополнение', async () => {
@@ -71,7 +92,8 @@ describe('заказы', () => {
     renderApp(`/orders/${order.id}`);
 
     expect(await screen.findByRole('heading', { name: 'Новый заказ — ответьте' })).toBeInTheDocument();
-    expect(screen.getByText('Вы получите')).toBeInTheDocument();
+    expect(screen.getByText('Вам на баланс')).toBeInTheDocument();
+    expect(screen.getByText(/после сбора платформы 12\s000\sсум/)).toBeInTheDocument();
     expect(screen.getByText(/Отметьте публикацию как рекламу: пометка «Реклама»/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Принять заказ' }));
 

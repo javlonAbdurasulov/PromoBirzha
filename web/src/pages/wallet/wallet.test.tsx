@@ -113,7 +113,8 @@ describe('баланс', () => {
     mockBalance(MOCK_BLOGGER_ID, 900_000);
     await openWallet('blogger@example.com');
 
-    expect(screen.getByText('Комиссия платформы')).toBeInTheDocument();
+    expect(screen.getByText('Сбор платформы')).toBeInTheDocument();
+    expect(screen.getByText(/12\s000\sсум за размещение/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Сумма, сум'), '1000000');
     await user.type(screen.getByLabelText('МФО банка'), '123');
     await user.type(screen.getByLabelText('Расчётный счёт'), '8600123456789012');

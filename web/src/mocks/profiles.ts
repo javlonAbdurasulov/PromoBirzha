@@ -99,7 +99,16 @@ function demoProfile(): OwnProfile {
         ownership: { status: 'pending', code: 'PB-X7B3ND', requestedAt: new Date().toISOString(), rejectReason: null },
         prices: [
           { format: 'story', price: { amount: '60000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null },
-          { format: 'video', price: { amount: '250000000', currency: 'UZS' }, pinHours: null, keepDays: 30, note: null },
+          {
+            format: 'video',
+            price: { amount: '250000000', currency: 'UZS' },
+            pinHours: null,
+            keepDays: 30,
+            note: null,
+            // Часть цены — наличными (ADR 0021): через сайт 1 500 000, наличными 1 000 000.
+            cash: { amount: '100000000', currency: 'UZS' },
+            online: { amount: '150000000', currency: 'UZS' },
+          },
         ],
       },
     ],
@@ -414,7 +423,15 @@ export const profileHandlers = [
     const prices = (await json(request))['prices'] as S['PriceItemRequest'][];
     const channel: OwnChannel = {
       ...previous,
-      prices: prices.map((p) => ({ format: p.format, price: p.price, pinHours: p.pinHours ?? null, keepDays: p.keepDays ?? null, note: p.note ?? null })),
+      prices: prices.map((p) => ({
+        format: p.format,
+        price: p.price,
+        pinHours: p.pinHours ?? null,
+        keepDays: p.keepDays ?? null,
+        note: p.note ?? null,
+        cash: p.cash ?? null,
+        online: { amount: (BigInt(p.price.amount) - BigInt(p.cash?.amount ?? '0')).toString(), currency: p.price.currency },
+      })),
     };
     replaceChannel(who.userId, channel);
     return HttpResponse.json(channel);

@@ -96,6 +96,13 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(OrderErrors.FormatNotSold);
             }
 
+            // Сбор вырос после того, как блогер указал наличную часть, — через сайт его уже не покрыть.
+            var fee = payments.Value.PlatformFeeMinor(Market.GetCurrency());
+            if (price.OnlineMinor < fee)
+            {
+                return Result.Failure<Order>(OrderErrors.CashPartTooLarge);
+            }
+
             var now = time.GetUtcNow();
             var bloggerToday = ProfileValidation.Today(Market.DefaultTimeZone, now);
             if (request.PublishOn <= bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
@@ -123,9 +130,10 @@ internal sealed partial class OrderService(
                     channel.Handle,
                     format,
                     price.Price,
+                    price.CashMinor ?? 0,
                     price.PinHours,
                     price.KeepDays,
-                    payments.Value.CommissionBasisPoints,
+                    fee,
                     request.PublishOn,
                     brief),
                 now,
@@ -138,8 +146,8 @@ internal sealed partial class OrderService(
                 now,
                 order.Id,
                 referenceId: null,
-                new Leg(wallet, -order.PriceMinor),
-                new Leg(escrow, order.PriceMinor));
+                new Leg(wallet, -order.OnlineMinor),
+                new Leg(escrow, order.OnlineMinor));
             if (hold.IsFailure)
             {
                 return Result.Failure<Order>(hold.Error);
@@ -151,14 +159,15 @@ internal sealed partial class OrderService(
                 order.BloggerUserId,
                 NotificationCategory.Orders,
                 $"Новый заказ от {order.CompanyName}",
-                $"{FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} вам. Ответьте до {Local(order.RespondBy, order)}.",
+                $"{FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Ответьте до {Local(order.RespondBy, order)}.",
                 $"orders/{order.Id}",
                 $"""
                 Здравствуйте!
 
                 {order.CompanyName} заказывает {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}.
-                Оплата {MoneyText.Format(order.PriceMinor, order.Currency)} уже заморожена на платформе; вы получите
-                {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} после выхода поста.
+                Цена — {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}.
+                Через сайт {MoneyText.Format(order.OnlineMinor, order.Currency)} уже заморожены на платформе и придут на ваш баланс
+                после выхода поста; сбор платформы ({MoneyText.Format(order.PlatformFeeMinor, order.Currency)}) спишется с баланса.
 
                 Ответьте до {Local(order.RespondBy, order)}, иначе заказ отменится: {notifier.Link($"orders/{order.Id}")}
                 """,
@@ -286,7 +295,7 @@ internal sealed partial class OrderService(
 
             @{order.Handle} не сможет выполнить заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
 
-            {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс — можно выбрать другого блогера: {notifier.Link("catalog")}
+            {MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на ваш баланс — можно выбрать другого блогера: {notifier.Link("catalog")}
             """,
             order.Id,
             cancellationToken),
@@ -509,8 +518,8 @@ internal sealed partial class OrderService(
             }
 
             var outcome = forBlogger
-                ? $"Оплата {MoneyText.Format(disputed.BloggerPayoutMinor, disputed.Currency)} ушла блогеру."
-                : $"{MoneyText.Format(disputed.PriceMinor, disputed.Currency)} вернулись заказчику.";
+                ? $"Оплата через сайт {MoneyText.Format(disputed.OnlineMinor, disputed.Currency)} ушла блогеру."
+                : $"{MoneyText.Format(disputed.OnlineMinor, disputed.Currency)} вернулись заказчику.";
             foreach (var userId in new[] { disputed.CompanyUserId, disputed.BloggerUserId })
             {
                 await notifier.StageAsync(
@@ -623,22 +632,40 @@ internal sealed partial class OrderService(
         return Result.Success(order);
     }
 
-    /// <summary>Эскроу → блогеру (цена минус комиссия) и платформе (комиссия).</summary>
+    /// <summary>
+    /// Эскроу → кошелёк блогера (вся часть через сайт; у старых заказов — минус процентная комиссия),
+    /// затем отдельной проводкой фиксированный сбор с баланса блогера платформе (ADR 0021).
+    /// Сбор не больше части через сайт (проверено при заказе), поэтому баланса всегда хватает.
+    /// </summary>
     private async Task ReleaseAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
         var blogger = await book.WalletAsync(order.BloggerUserId, order.Currency, cancellationToken);
+        var revenue = order.CommissionMinor > 0 || order.PlatformFeeMinor > 0
+            ? await book.SystemAsync(AccountKind.PlatformRevenue, order.Currency, cancellationToken)
+            : null;
         var legs = new List<Leg>
         {
-            new(escrow, -order.PriceMinor),
-            new(blogger, order.BloggerPayoutMinor),
+            new(escrow, -order.OnlineMinor),
+            new(blogger, order.OnlineMinor - order.CommissionMinor),
         };
         if (order.CommissionMinor > 0)
         {
-            legs.Add(new Leg(await book.SystemAsync(AccountKind.PlatformRevenue, order.Currency, cancellationToken), order.CommissionMinor));
+            legs.Add(new Leg(revenue!, order.CommissionMinor));
         }
 
         book.Record(Ledger.Post(TransactionType.OrderRelease, now, order.Id, null, [.. legs]).Value);
+
+        if (order.PlatformFeeMinor > 0)
+        {
+            book.Record(Ledger.Post(
+                TransactionType.PlatformFee,
+                now,
+                order.Id,
+                null,
+                new Leg(blogger, -order.PlatformFeeMinor),
+                new Leg(revenue!, order.PlatformFeeMinor)).Value);
+        }
     }
 
     /// <summary>Эскроу → обратно в кошелёк компании.</summary>
@@ -651,8 +678,8 @@ internal sealed partial class OrderService(
             now,
             order.Id,
             null,
-            new Leg(escrow, -order.PriceMinor),
-            new Leg(wallet, order.PriceMinor)).Value);
+            new Leg(escrow, -order.OnlineMinor),
+            new Leg(wallet, order.OnlineMinor)).Value);
     }
 
     private Task StageCompletedAsync(Order order, CancellationToken cancellationToken) => notifier.StageAsync(
@@ -665,7 +692,7 @@ internal sealed partial class OrderService(
         Здравствуйте!
 
         Заказ {order.CompanyName} закрыт: на ваш баланс пришло {MoneyText.Format(order.BloggerPayoutMinor, order.Currency)}
-        (цена {MoneyText.Format(order.PriceMinor, order.Currency)} минус комиссия платформы).
+        ({MoneyText.Format(order.OnlineMinor, order.Currency)} через сайт минус сбор платформы {MoneyText.Format(order.PlatformFeeMinor + order.CommissionMinor, order.Currency)}).{CashNote(order)}
         Вывести деньги на счёт: {notifier.Link("wallet")}
         """,
         order.Id,
@@ -678,13 +705,13 @@ internal sealed partial class OrderService(
             order.CompanyUserId,
             NotificationCategory.Orders,
             $"@{order.Handle} не ответил на заказ",
-            $"{MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на баланс — можно выбрать другого блогера.",
+            $"{MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на баланс — можно выбрать другого блогера.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
             @{order.Handle} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
-            {MoneyText.Format(order.PriceMinor, order.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
+            {MoneyText.Format(order.OnlineMinor, order.Currency)} вернулись на ваш баланс: {notifier.Link("catalog")}
             """,
             order.Id,
             cancellationToken);
@@ -794,6 +821,11 @@ internal sealed partial class OrderService(
             + (order.Currency == "UZS" ? " по Ташкенту" : " UTC");
     }
 
+    /// <summary>« (из них 4 000 000 сум наличными, вне платформы)» или пусто.</summary>
+    private static string CashNote(Order order) => order.CashMinor > 0
+        ? $" (из них {MoneyText.Format(order.CashMinor, order.Currency)} наличными, вне платформы)"
+        : string.Empty;
+
     private static string FormatText(Order order) => order.Format switch
     {
         AdFormat.Story => "сторис",
@@ -834,7 +866,10 @@ internal sealed partial class OrderService(
             view.UnreadMessages,
             view.CanReview,
             view.ReviewedByMe,
-            view.CompanyLogoUrl);
+            view.CompanyLogoUrl,
+            order.CashMinor > 0 ? MoneyDto.From(Money.Create(order.CashMinor, currency)) : null,
+            MoneyDto.From(Money.Create(order.OnlineMinor, currency)),
+            MoneyDto.From(Money.Create(order.PlatformFeeMinor + order.CommissionMinor, currency)));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

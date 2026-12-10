@@ -15,7 +15,7 @@ public enum OperationKind
     /// <summary>Возврат за заказ, который не состоялся.</summary>
     OrderRefund = 3,
 
-    /// <summary>Заработок блогера за вышедший пост (уже за вычетом комиссии).</summary>
+    /// <summary>Заработок блогера за вышедший пост: часть цены, которая шла через сайт. Сбор — отдельной операцией.</summary>
     OrderIncome = 4,
 
     /// <summary>Выплата на банковский счёт.</summary>
@@ -26,6 +26,9 @@ public enum OperationKind
 
     /// <summary>Платёжная система вернула оплату пополнения — деньги ушли с баланса обратно на карту.</summary>
     TopUpRefund = 7,
+
+    /// <summary>Фиксированный сбор платформы за размещение — списывается с баланса блогера, когда пришла оплата за пост.</summary>
+    PlatformFee = 8,
 }
 
 [JsonConverter(typeof(CamelCaseEnumConverter<TopUpState>))]
@@ -58,14 +61,15 @@ public enum PayoutState
 
 /// <summary>
 /// Баланс. <c>available</c> — можно потратить или вывести. <c>inOrders</c> — у компании: заморожено в открытых заказах;
-/// у блогера: придёт после выхода постов по принятым заказам (уже за вычетом комиссии).
+/// у блогера: придёт после выхода постов по принятым заказам (уже за вычетом сбора; наличная часть сюда не входит).
+/// <c>platformFee</c> — фиксированный сбор платформы за одно размещение, списывается с баланса блогера (ADR 0021).
 /// <c>payoutsInProgress</c> — у блогера: заказанные, но ещё не отправленные выплаты.
 /// </summary>
 public sealed record WalletResponse(
     MoneyDto Available,
     MoneyDto InOrders,
     MoneyDto PayoutsInProgress,
-    decimal CommissionPercent,
+    MoneyDto PlatformFee,
     MoneyDto MinTopUp,
     MoneyDto MinPayout,
     IReadOnlyList<PaymentMethod> Methods);

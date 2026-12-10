@@ -39,6 +39,8 @@ public enum OrderStatus
 /// Заказ на одно размещение. Цена и условия копируются из прайса в момент заказа: если блогер потом
 /// поменяет цены, заказ остаётся на тех условиях, за которые заплатили.
 /// Переходы — только методами ниже; деньги двигает сервис в той же транзакции базы.
+/// Если блогер берёт часть цены наличными (ADR 0021), через платформу и эскроу идёт только <see cref="OnlineMinor"/>;
+/// наличные стороны передают сами, платформа их не гарантирует и в спорах не распределяет.
 /// </summary>
 public sealed class Order : Entity
 {
@@ -65,10 +67,11 @@ public sealed class Order : Entity
         Handle = draft.Handle;
         Format = draft.Format;
         PriceMinor = draft.Price.MinorUnits;
+        CashMinor = draft.CashMinor;
         Currency = draft.Price.Currency.Code;
         PinHours = draft.PinHours;
         KeepDays = draft.KeepDays;
-        CommissionBasisPoints = draft.CommissionBasisPoints;
+        PlatformFeeMinor = draft.PlatformFeeMinor;
         PublishOn = draft.PublishOn;
         Brief = draft.Brief;
         Status = OrderStatus.AwaitingBlogger;
@@ -99,7 +102,11 @@ public sealed class Order : Entity
 
     public AdFormat Format { get; private set; }
 
+    /// <summary>Полная цена размещения — вместе с наличной частью.</summary>
     public long PriceMinor { get; private set; }
+
+    /// <summary>Сколько из цены блогер получает наличными от компании, вне платформы. 0 — всё через сайт.</summary>
+    public long CashMinor { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -107,8 +114,13 @@ public sealed class Order : Entity
 
     public int? KeepDays { get; private set; }
 
-    /// <summary>Комиссия платформы на момент заказа: 1000 = 10 %.</summary>
+    /// <summary>
+    /// Процентная комиссия — только у заказов, созданных до ADR 0021. Новые заказы — 0, вместо неё фиксированный сбор.
+    /// </summary>
     public int CommissionBasisPoints { get; private set; }
+
+    /// <summary>Фиксированный сбор платформы за размещение на момент заказа; списывается с баланса блогера после выплаты.</summary>
+    public long PlatformFeeMinor { get; private set; }
 
     /// <summary>День выхода поста в часовом поясе блогера.</summary>
     public DateOnly PublishOn { get; private set; }
@@ -151,18 +163,29 @@ public sealed class Order : Entity
 
     public Money Price => Money.Create(PriceMinor, SharedKernel.Currency.FromCode(Currency).Value);
 
-    /// <summary>Комиссия платформы: процент от цены, округление вниз до минимальной единицы.</summary>
-    public long CommissionMinor => PriceMinor * CommissionBasisPoints / 10_000;
+    /// <summary>Часть цены, которая идёт через платформу: её замораживают в эскроу, возвращают и выплачивают.</summary>
+    public long OnlineMinor => PriceMinor - CashMinor;
 
-    public long BloggerPayoutMinor => PriceMinor - CommissionMinor;
+    /// <summary>Процентная комиссия старых заказов: от части через сайт, округление вниз. У новых заказов — 0.</summary>
+    public long CommissionMinor => OnlineMinor * CommissionBasisPoints / 10_000;
+
+    /// <summary>Сколько в итоге останется на балансе блогера: часть через сайт минус сбор (и комиссия старых заказов).</summary>
+    public long BloggerPayoutMinor => OnlineMinor - CommissionMinor - PlatformFeeMinor;
 
     public bool IsOpen => Status is OrderStatus.AwaitingBlogger or OrderStatus.Accepted or OrderStatus.Published or OrderStatus.Disputed;
 
     public static Order Place(OrderDraft draft, DateTimeOffset now, DateTimeOffset respondBy)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Price.MinorUnits);
-        ArgumentOutOfRangeException.ThrowIfNegative(draft.CommissionBasisPoints);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.CommissionBasisPoints, 5_000);
+        ArgumentOutOfRangeException.ThrowIfNegative(draft.CashMinor);
+        ArgumentOutOfRangeException.ThrowIfNegative(draft.PlatformFeeMinor);
+
+        // Сбор списывается с того, что пришло через сайт: часть через сайт должна его покрывать.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.CashMinor + draft.PlatformFeeMinor, draft.Price.MinorUnits);
+        if (draft.CashMinor >= draft.Price.MinorUnits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draft), "Наличными нельзя всю цену: часть должна идти через сайт.");
+        }
         return new Order(draft, now, respondBy);
     }
 
@@ -311,7 +334,7 @@ public sealed class Order : Entity
     }
 }
 
-/// <summary>Всё, что сервис собрал и проверил перед созданием заказа.</summary>
+/// <summary>Всё, что сервис собрал и проверил перед созданием заказа. <c>Price</c> — полная цена вместе с наличной частью.</summary>
 public sealed record OrderDraft(
     Guid RequestId,
     Guid CompanyUserId,
@@ -325,8 +348,9 @@ public sealed record OrderDraft(
     string Handle,
     AdFormat Format,
     Money Price,
+    long CashMinor,
     int? PinHours,
     int? KeepDays,
-    int CommissionBasisPoints,
+    long PlatformFeeMinor,
     DateOnly PublishOn,
     string Brief);

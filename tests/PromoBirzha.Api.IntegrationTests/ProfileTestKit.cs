@@ -50,8 +50,8 @@ internal static class ProfileTestKit
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    public static object Price(string format, string amount, string currency = "UZS") =>
-        new { format, price = new { amount, currency }, pinHours = 24, keepDays = 7, note = (string?)null };
+    public static object Price(string format, string amount, string currency = "UZS", string? cash = null) =>
+        new { format, price = new { amount, currency }, pinHours = 24, keepDays = 7, note = (string?)null, cash = cash is null ? null : new { amount = cash, currency } };
 
     public static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();

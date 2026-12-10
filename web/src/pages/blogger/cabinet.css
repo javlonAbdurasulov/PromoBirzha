@@ -263,9 +263,19 @@
   padding-left: var(--space-6);
 }
 
+.prices-editor__cash {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: var(--space-6);
+  max-width: 28rem;
+}
+
 @media (max-width: 560px) {
   .prices-editor__fields {
     grid-template-columns: 1fr;
+    padding-left: 0;
+  }
+  .prices-editor__cash {
     padding-left: 0;
   }
 }

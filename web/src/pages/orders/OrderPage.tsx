@@ -3,7 +3,7 @@ import { ExternalLink, Megaphone } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
-import { formatMoment, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
+import { formatMoment, onlinePart, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { walletKeys } from '@/features/payments/paymentsApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
@@ -108,10 +108,26 @@ export function OrderPage() {
           <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>
           <Term label="Условия">{terms(data)}</Term>
           <Term label="Цена">{formatMoney(data.price)}</Term>
-          <Term label={role === 'blogger' ? 'Вы получите' : 'Блогер получит'}>
-            {formatMoney(data.bloggerPayout)}
-            <span className="order__muted"> после комиссии платформы</span>
-          </Term>
+          {data.cashPart && (
+            <>
+              <Term label="Через сайт">
+                {formatMoney(onlinePart(data))}
+                <span className="order__muted"> — под защитой платформы</span>
+              </Term>
+              <Term label="Наличными">
+                {formatMoney(data.cashPart)}
+                <span className="order__muted">
+                  {role === 'blogger' ? ' — получаете от заказчика сами' : ' — передаёте блогеру сами'}, платформа эту часть не гарантирует
+                </span>
+              </Term>
+            </>
+          )}
+          {role === 'blogger' && (
+            <Term label="Вам на баланс">
+              {formatMoney(data.bloggerPayout)}
+              {data.platformFee && <span className="order__muted"> — после сбора платформы {formatMoney(data.platformFee)}</span>}
+            </Term>
+          )}
         </Card>
       </div>
     </div>
@@ -147,7 +163,7 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
       ) : (
         <Step title="Ждём ответа блогера">
           <p>
-            {formatMoney(order.price)} заморожены на платформе. Если блогер не ответит до {formatMoment(order.respondBy)}, деньги
+            {formatMoney(onlinePart(order))} заморожены на платформе. Если блогер не ответит до {formatMoment(order.respondBy)}, деньги
             вернутся на баланс.
           </p>
           <CancelButton order={order} label="Отменить заказ" />
@@ -190,7 +206,7 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
       return role === 'company' ? (
         <Step title="Спор у модератора">
           <p>
-            {formatMoney(order.price)} заморожены, пока модератор не решит. Он посмотрит пост и переписку и либо оплатит работу
+            {formatMoney(onlinePart(order))} заморожены, пока модератор не решит. Он посмотрит пост и переписку и либо оплатит работу
             блогеру, либо вернёт деньги вам. Ответить модератору можно в переписке ниже.
           </p>
           <Quote label="Ваша причина">{order.disputeReason}</Quote>
@@ -207,7 +223,7 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
     case 'refunded':
       return (
         <Step title="Деньги возвращены по спору" tone="closed">
-          <p>{role === 'company' ? `${formatMoney(order.price)} вернулись на ваш баланс.` : 'Модератор вернул деньги заказчику.'}</p>
+          <p>{role === 'company' ? `${formatMoney(onlinePart(order))} вернулись на ваш баланс.` : 'Модератор вернул деньги заказчику.'}</p>
         </Step>
       );
     case 'completed':
@@ -225,7 +241,7 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
       return (
         <Step title={STATUS_LABEL[order.status]} tone="closed">
           {order.closeReason && <p>Причина: {order.closeReason}</p>}
-          <p>{role === 'company' ? `${formatMoney(order.price)} вернулись на ваш баланс.` : 'Деньги вернулись заказчику.'}</p>
+          <p>{role === 'company' ? `${formatMoney(onlinePart(order))} вернулись на ваш баланс.` : 'Деньги вернулись заказчику.'}</p>
         </Step>
       );
   }
@@ -290,7 +306,7 @@ function BloggerAnswer({ order }: { order: Order }) {
   return (
     <Step title="Новый заказ — ответьте">
       <p>
-        Заказчик уже заплатил: {formatMoney(order.price)} заморожены до выхода поста. Ответьте до {formatMoment(order.respondBy)}, иначе
+        Заказчик уже заплатил через сайт: {formatMoney(onlinePart(order))} заморожены до выхода поста. Ответьте до {formatMoment(order.respondBy)}, иначе
         заказ отменится.
       </p>
       {accept.isError && <FormAlert>{describeError(accept.error)}</FormAlert>}
@@ -478,7 +494,7 @@ function DisputeDialog({ order, onClose }: { order: Order; onClose: () => void }
       }
     >
       <p>
-        Автоматическая оплата остановится, {formatMoney(order.price)} останутся замороженными. Модератор посмотрит пост и
+        Автоматическая оплата остановится, {formatMoney(onlinePart(order))} останутся замороженными. Модератор посмотрит пост и
         переписку и решит: оплатить работу блогеру или вернуть деньги вам. Решение окончательное.
       </p>
       {dispute.isError && !serverField && <FormAlert>{describeError(dispute.error)}</FormAlert>}
@@ -531,7 +547,7 @@ function CancelButton({ order, label }: { order: Order; label: string }) {
         }
       >
         {cancel.isError && <FormAlert>{describeError(cancel.error)}</FormAlert>}
-        <p>{formatMoney(order.price)} вернутся на ваш баланс сразу.</p>
+        <p>{formatMoney(onlinePart(order))} вернутся на ваш баланс сразу.</p>
       </Modal>
     </>
   );

@@ -39,8 +39,12 @@ export function priceTerms(platform: PlatformCode, price: PriceInfo): string {
   if (pin) parts.push(`закреп ${pin} ч`);
   if (keep !== null) parts.push(keepText(keep));
   if (price.note) parts.push(price.note);
+  if (price.cash) parts.push(`из цены ${formatMoney(price.cash)} наличными`);
   return parts.join(', ');
 }
+
+/** Сколько компания платит через сайт при заказе: полная цена без наличной части. */
+export const priceOnline = (price: PriceInfo) => price.online ?? price.price;
 
 export const priceAmount = (price: PriceInfo) => formatMoney(price.price);
 

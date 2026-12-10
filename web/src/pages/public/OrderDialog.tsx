@@ -5,7 +5,7 @@ import { describeError } from '@/features/auth/serverErrors';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { expandRanges } from '@/features/profile/calendar';
-import { priceTerms } from '@/features/profile/stats';
+import { priceOnline, priceTerms } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
@@ -42,7 +42,8 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
     return [...expandRanges(profile.availability)].filter((d) => d > today).sort().slice(0, MAX_DAYS);
   }, [profile.availability]);
 
-  const notEnough = wallet.data ? BigInt(wallet.data.available.amount) < BigInt(price.price.amount) : false;
+  const online = priceOnline(price);
+  const notEnough = wallet.data ? BigInt(wallet.data.available.amount) < BigInt(online.amount) : false;
 
   const create = useMutation({
     mutationFn: () => ordersApi.create({ requestId, channelId: channel.id, format: price.format, publishOn: day, brief: brief.trim() }),
@@ -76,7 +77,7 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
             Отмена
           </Button>
           <Button loading={create.isPending} loadingLabel="Оплачиваем" disabled={notEnough || days.length === 0} onClick={submit}>
-            Оплатить {formatMoney(price.price)}
+            Оплатить {formatMoney(online)}
           </Button>
         </>
       }
@@ -109,10 +110,18 @@ export function OrderDialog({ profile, channel, price, onClose }: OrderDialogPro
           onChange={(event) => setBrief(event.target.value)}
         />
 
-        <p className="order-dialog__money">
-          {formatMoney(price.price)} спишутся с баланса и будут заморожены до выхода поста. Если блогер откажется или не ответит
-          за 48 часов, деньги вернутся.
-        </p>
+        {price.cash ? (
+          <p className="order-dialog__money">
+            Цена {formatMoney(price.price)}. Через сайт — {formatMoney(online)}: спишутся с баланса и будут заморожены до выхода поста,
+            вернутся, если блогер откажется или не ответит за 48 часов. Остальные {formatMoney(price.cash)} блогер берёт
+            наличными — их вы передаёте ему сами, платформа эту часть не гарантирует.
+          </p>
+        ) : (
+          <p className="order-dialog__money">
+            {formatMoney(price.price)} спишутся с баланса и будут заморожены до выхода поста. Если блогер откажется или не ответит
+            за 48 часов, деньги вернутся.
+          </p>
+        )}
         <p className="order-dialog__money">
           Блогер отметит публикацию пометкой «Реклама» и названием вашей компании — этого требует закон о рекламе.
         </p>

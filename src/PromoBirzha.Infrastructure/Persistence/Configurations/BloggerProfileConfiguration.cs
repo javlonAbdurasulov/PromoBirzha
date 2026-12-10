@@ -107,6 +107,8 @@ internal sealed class ChannelPriceConfiguration : IEntityTypeConfiguration<Chann
         builder.HasIndex(p => new { p.ChannelId, p.Format }).IsUnique();
 
         builder.Ignore(p => p.Price);
+        builder.Ignore(p => p.Cash);
+        builder.Ignore(p => p.OnlineMinor);
     }
 }
 
