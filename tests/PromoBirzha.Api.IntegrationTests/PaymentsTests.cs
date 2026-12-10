@@ -370,8 +370,9 @@ public sealed class PaymentsTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/cancel", otherCompany.Token, new { reason = (string?)null })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", otherBlogger.Blogger.Token)).StatusCode);
 
-        // Роли: блогер не подтверждает, компания не принимает.
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", offer.Blogger.Token)).StatusCode);
+        // Исполнитель не подтверждает свой же заказ: блогер может быть заказчиком (ADR 0023), поэтому для чужой
+        // стороны заказа ответ — «не найден», а не «нет прав». Компания не принимает — это только для блогеров.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", offer.Blogger.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", company.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.Http.GetAsync("/api/wallet")).StatusCode);
     }

@@ -100,7 +100,8 @@ public sealed class TrustTests(PostgresFixture postgres)
 
         var shortReason = await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/dispute", company.Token, new { reason = "плохо" });
         Assert.Equal(HttpStatusCode.BadRequest, shortReason.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/dispute", offer.Blogger.Token, new { reason = Reason })).StatusCode);
+        // Спорит только заказчик; исполнителю этот заказ как заказчику «не найден» (ADR 0023).
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/dispute", offer.Blogger.Token, new { reason = Reason })).StatusCode);
 
         var disputed = await ActAsync(client, company, orderId, "dispute", new { reason = Reason });
         Assert.Equal("disputed", disputed.GetProperty("status").GetString());
