@@ -9,6 +9,7 @@ import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub'
 import { useSession } from '@/shared/auth';
 import { AccountChip } from './AccountChip';
 import { NotificationBell } from './NotificationBell';
+import { OfflineBanner } from './OfflineBanner';
 import './app.css';
 
 /** Шапка и контент всех страниц, кроме витрины на главной. */
@@ -16,6 +17,7 @@ export function AppShell() {
   return (
     <>
       <LiveUpdates />
+      <OfflineBanner />
       <a className="skip-link" href="#content">
         К содержимому
       </a>

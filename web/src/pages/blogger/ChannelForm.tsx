@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
+import { describeHandleProblem, normalizeHandle } from '@/features/profile/handle';
 import { HANDLE_HINT, PLATFORM_LABEL, STATS_PERIODS } from '@/features/profile/labels';
 import { profileApi } from '@/features/profile/profileApi';
 import { toNumber } from '@/shared/api/required';
@@ -14,13 +15,16 @@ const count = z.string().trim().regex(/^\d{0,10}$/, { error: 'Только ци�
 const schema = z
   .object({
     platform: z.enum(['telegram', 'instagram', 'tikTok', 'youTube'], { error: 'Выберите площадку.' }),
-    handle: z.string().trim().min(2, { error: 'Вставьте ссылку на аккаунт или его имя.' }),
+    handle: z.string().trim().min(1, { error: 'Вставьте ссылку на аккаунт или его имя.' }),
     subscribers: count.min(1, { error: 'Сколько у вас подписчиков?' }),
     averageViews: count,
     statsPeriodDays: z.string(),
     statsPostsCount: count,
   })
   .superRefine((form, ctx) => {
+    // Адрес проверяем по правилам выбранной площадки — тем же текстом, что вернул бы сервер.
+    const handleProblem = describeHandleProblem(form.platform, form.handle);
+    if (handleProblem) ctx.addIssue({ code: 'custom', path: ['handle'], message: handleProblem });
     // Средние просмотры без периода и числа публикаций ничего не значат — как и на сервере.
     if (form.averageViews === '') return;
     if (form.statsPeriodDays === '') {
@@ -65,6 +69,8 @@ export function ChannelForm({ market, channel, onClose, onSaved }: ChannelFormPr
     },
   });
   const platform = useWatch({ control, name: 'platform' }) as PlatformCode;
+  const handleInput = useWatch({ control, name: 'handle' });
+  const understood = normalizeHandle(platform, handleInput ?? '');
 
   const onSubmit = handleSubmit(async (form) => {
     setFormError(null);
@@ -117,8 +123,17 @@ export function ChannelForm({ market, channel, onClose, onSaved }: ChannelFormPr
         )}
         <TextField
           label="Аккаунт"
-          hint={handleChanged ? 'Новое имя аккаунта — новая проверка владения' : HANDLE_HINT[platform]}
+          hint={
+            understood
+              ? `Будет: @${understood}${channel && understood !== channel.handle ? ' — новое имя, владение проверят заново' : ''}`
+              : handleChanged
+                ? 'Новое имя аккаунта — новая проверка владения'
+                : HANDLE_HINT[platform]
+          }
+          // Телефон не должен «исправлять» имя аккаунта: заглавная буква, автозамена, пробел вместо _.
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
           error={errors.handle?.message}
           {...register('handle')}

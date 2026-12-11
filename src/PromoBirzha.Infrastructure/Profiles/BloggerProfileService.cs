@@ -319,7 +319,7 @@ internal sealed class BloggerProfileService(
         var handle = PlatformRules.NormalizeHandle(platform, request.Handle);
         if (handle is null)
         {
-            errors.Add("handle", "Вставьте ссылку на аккаунт или его имя, например @mychannel.");
+            errors.Add("handle", PlatformRules.DescribeHandleProblem(platform, request.Handle) ?? "Проверьте адрес аккаунта.");
         }
 
         var stats = ChannelStats.Create(request.Subscribers, request.AverageViews, request.StatsPeriodDays, request.StatsPostsCount);

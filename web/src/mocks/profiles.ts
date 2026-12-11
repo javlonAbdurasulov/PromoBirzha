@@ -3,6 +3,7 @@ import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { attachFiles, attachmentOf, contentUrl, resetFileMocks, seedReadyFile } from './files';
 import { latestFor, reviewsPage, trustFor } from './trust';
+import { describeHandleProblem, normalizeHandle } from '@/features/profile/handle';
 
 /**
  * Заглушки профилей: рынок, кабинет блогера и компании, публичный профиль, очередь модерации.
@@ -198,19 +199,14 @@ const withRole = (request: Request, role: 'blogger' | 'company') => {
   return { userId: who.user.me.id } as const;
 };
 
-const normalizeHandle = (input: string) =>
-  input
-    .trim()
-    .replace(/^https?:\/\/(www\.)?[^/]+\//i, '')
-    .replace(/^@/, '')
-    .replace(/\/.*$/, '')
-    .toLowerCase();
-
 function channelFrom(body: Record<string, unknown>, previous?: OwnChannel): OwnChannel | Response {
   const platform = (previous?.platform ?? body['platform']) as Platform;
-  const handle = normalizeHandle(str(body['handle']));
-  if (!/^[a-z0-9._]{2,64}$/.test(handle)) {
-    return problem(400, 'validation.failed', 'Проверьте поля формы.', { handle: ['Это не похоже на адрес аккаунта.'] });
+  // Тот же разбор адреса, что на сервере: заглушка не должна принимать то, что сервер отклонит, и наоборот.
+  const handle = normalizeHandle(platform, str(body['handle']));
+  if (!handle) {
+    return problem(400, 'validation.failed', 'Проверьте поля формы.', {
+      handle: [describeHandleProblem(platform, str(body['handle'])) ?? 'Проверьте адрес аккаунта.'],
+    });
   }
   const views = body['averageViews'] == null ? null : Number(body['averageViews']);
   const sameHandle = previous?.handle === handle;

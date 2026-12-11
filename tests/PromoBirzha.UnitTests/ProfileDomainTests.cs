@@ -16,6 +16,11 @@ public sealed class ProfileDomainTests
     [InlineData(Platform.Instagram, "https://www.instagram.com/foodie.uz/?hl=ru", "foodie.uz")]
     [InlineData(Platform.TikTok, "tiktok.com/@foodie_uz", "foodie_uz")]
     [InlineData(Platform.YouTube, "https://www.youtube.com/@Food-Tashkent", "food-tashkent")]
+    [InlineData(Platform.Telegram, "Tashkent_Food", "tashkent_food")]
+    [InlineData(Platform.Telegram, "https://t.me/s/tashkent_food", "tashkent_food")]
+    [InlineData(Platform.Telegram, "\u200Bt.me/tashkent_food\u200E", "tashkent_food")]
+    [InlineData(Platform.Instagram, "https://instagram.com/foodie.uz?igsh=MTd3", "foodie.uz")]
+    [InlineData(Platform.YouTube, "https://www.youtube.com/c/FoodTashkent/videos", "foodtashkent")]
     public void Handle_is_extracted_from_link_or_name(Platform platform, string input, string expected)
     {
         Assert.Equal(expected, PlatformRules.NormalizeHandle(platform, input));
@@ -27,9 +32,22 @@ public sealed class ProfileDomainTests
     [InlineData(Platform.Instagram, "javascript:alert(1)")]
     [InlineData(Platform.Instagram, "two words")]
     [InlineData(Platform.Instagram, "")]
+    [InlineData(Platform.YouTube, "https://www.youtube.com/channel/UC1234567890")]
     public void Foreign_or_malformed_handle_is_rejected(Platform platform, string input)
     {
         Assert.Null(PlatformRules.NormalizeHandle(platform, input));
+        Assert.NotNull(PlatformRules.DescribeHandleProblem(platform, input));
+    }
+
+    [Theory]
+    [InlineData(Platform.Telegram, "https://instagram.com/foodie", "Это ссылка не на Telegram")]
+    [InlineData(Platform.Telegram, "Tashkent food", "не бывает пробелов")]
+    [InlineData(Platform.Telegram, "food", "от 5 до 32")]
+    [InlineData(Platform.YouTube, "https://www.youtube.com/channel/UC1234567890", "youtube.com/@имя")]
+    public void Wrong_handle_gets_a_specific_explanation(Platform platform, string input, string expected)
+    {
+        Assert.Contains(expected, PlatformRules.DescribeHandleProblem(platform, input));
+        Assert.Null(PlatformRules.DescribeHandleProblem(Platform.Telegram, "@tashkent_food"));
     }
 
     [Fact]

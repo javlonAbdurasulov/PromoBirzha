@@ -232,6 +232,17 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done правок интерфейса, партия 6 (ADR 0025)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Адрес аккаунта без «@» понимается с первого раза; телефон не правит поле; ошибка объясняет причину | `ProfileDomainTests.Handle_is_extracted_from_link_or_name`, `Wrong_handle_gets_a_specific_explanation`, `handle.test.ts`, `cabinet.test.tsx` → «адрес площадки» |
+| Каталог серый только пока грузится новый список; при ошибке прежний список и «Повторить» | `catalog.test.tsx` → «новый список не пришёл» |
+| Зависший запрос заканчивается по таймауту; действие без ответа — «не знаем, выполнилось ли» | `network.test.ts` |
+| После обрыва и после 409 заказ перечитывается, кнопка «Принять» не предлагается снова | `orders/network.test.tsx` |
+| Повтор и одновременные повторы шагов заказа двигают деньги один раз | `PaymentsTests.Repeated_order_actions_after_a_lost_answer_move_money_once` |
+| Плашка «Нет интернета» | `OfflineBanner.test.tsx` |
+
 ## Definition of Done правок интерфейса, партия 5 (ADR 0024)
 
 | Пункт | Чем подтверждается |

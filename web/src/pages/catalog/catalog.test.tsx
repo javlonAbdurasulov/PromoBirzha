@@ -67,6 +67,22 @@ describe('каталог блогеров', () => {
     expect(await screen.findByRole('heading', { name: '@dilnoza.eats' })).toBeInTheDocument();
   });
 
+  it('новый список не пришёл — прежний остаётся, сверху понятная ошибка и «Повторить»', { timeout: 15_000 }, async () => {
+    const user = userEvent.setup();
+    renderApp('/catalog');
+    expect(await screen.findByRole('link', { name: 'Профиль: @dilnoza_eats' })).toBeInTheDocument();
+
+    server.use(http.get('/api/catalog/bloggers', () => new HttpResponse(null, { status: 503 })));
+    await user.selectOptions(screen.getByLabelText('Порядок'), 'priceAsc');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Обновляем список…');
+    expect(await screen.findByText(/Ниже — результаты по прежним фильтрам/, undefined, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.queryByText('Обновляем список…')).not.toBeInTheDocument();
+    // Прежний список можно открыть: он не заблокирован.
+    expect(screen.getByRole('link', { name: 'Профиль: @dilnoza_eats' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument();
+  });
+
   it('сортировка и страницы', async () => {
     const user = userEvent.setup();
     const query = lastQuery();

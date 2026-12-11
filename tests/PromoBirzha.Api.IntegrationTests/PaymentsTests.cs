@@ -284,6 +284,41 @@ public sealed class PaymentsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Repeated_order_actions_after_a_lost_answer_move_money_once()
+    {
+        // Связь пропала после нажатия: ответ не дошёл, человек нажимает ещё раз — или два запроса уходят разом.
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var company = await CompanyAsync(client, topUpSums: 1_000_000);
+        var offer = await BloggerAsync(client, priceSums: 600_000);
+        var orderId = await PlaceOrderAsync(client, company, offer);
+
+        var accepts = await Task.WhenAll(
+            client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", offer.Blogger.Token),
+            client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/accept", offer.Blogger.Token));
+        Assert.Single(accepts, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.All(accepts.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+        await ActAsync(client, offer.Blogger, orderId, "accept", expected: HttpStatusCode.Conflict);
+        Assert.Equal(Sums(400_000), Available(await WalletAsync(client, company)));
+
+        await ShiftAsync(api, orderId, publishOn: TashkentToday());
+        await ActAsync(client, offer.Blogger, orderId, "publish", new { url = "https://t.me/somechannel/9" });
+        await ActAsync(client, offer.Blogger, orderId, "publish", new { url = "https://t.me/somechannel/9" }, HttpStatusCode.Conflict);
+
+        var confirms = await Task.WhenAll(
+            client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", company.Token),
+            client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/confirm", company.Token));
+        Assert.Single(confirms, r => r.StatusCode == HttpStatusCode.OK);
+        await ActAsync(client, company, orderId, "confirm", expected: HttpStatusCode.Conflict);
+
+        // Блогер получил цену минус сбор ровно один раз, заказчик заплатил ровно один раз.
+        Assert.Equal(Sums(588_000), Available(await WalletAsync(client, offer.Blogger)));
+        Assert.Equal(Sums(400_000), Available(await WalletAsync(client, company)));
+        Assert.Equal("0", InOrders(await WalletAsync(client, company)));
+        await AssertLedgerBalancedAsync(api);
+    }
+
+    [Fact]
     public async Task Decline_cancel_and_silence_return_the_money()
     {
         await using var api = postgres.CreateApi();

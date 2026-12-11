@@ -157,7 +157,7 @@ let clock = 0;
 /** Время сообщений строго растёт даже внутри одной миллисекунды — иначе порядок в тестах плавает. */
 const tick = () => new Date(Math.max(Date.now(), clock + 1)).toISOString();
 
-const wrongStatus = () => problem(409, 'order.wrong_status', 'Заказ уже в другом статусе. Обновите страницу.');
+const wrongStatus = () => problem(409, 'order.wrong_status', 'Заказ уже изменился — на странице показано, что с ним сейчас.');
 
 function close(entry: (typeof orders)[number], status: S['OrderState'], reason: string | null) {
   const held = !entry.body.paymentDue;

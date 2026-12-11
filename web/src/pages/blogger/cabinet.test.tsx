@@ -104,6 +104,31 @@ describe('кабинет блогера', () => {
     expect(within(row).getByText('15 тыс. подписчиков')).toBeInTheDocument();
   });
 
+  it('адрес площадки: имя без @ понимается сразу, ошибка объясняет что не так', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
+    const field = within(dialog).getByLabelText('Аккаунт');
+
+    // Телефон не исправляет имя: без заглавной буквы и автозамены.
+    expect(field).toHaveAttribute('autocapitalize', 'none');
+    expect(field).toHaveAttribute('autocorrect', 'off');
+
+    await user.type(field, 'Aziz Tech');
+    await user.type(within(dialog).getByLabelText('Подписчики'), '15000');
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+    expect(await within(dialog).findByText(/не бывает пробелов/)).toBeInTheDocument();
+
+    await user.clear(field);
+    await user.type(field, 'Aziz_Tech');
+    expect(within(dialog).getByText('Будет: @aziz_tech')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('цены уходят в минимальных единицах, только по форматам площадки', async () => {
     const user = userEvent.setup();
     let sent: unknown = null;
@@ -294,7 +319,7 @@ describe('кабинет блогера', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
-    await user.type(within(dialog).getByLabelText('Аккаунт'), 'aziz');
+    await user.type(within(dialog).getByLabelText('Аккаунт'), 'aziz_tech');
     await user.type(within(dialog).getByLabelText('Подписчики'), '100');
     await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
 
