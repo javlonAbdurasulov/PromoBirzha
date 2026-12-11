@@ -22,6 +22,11 @@ export class ApiError extends Error {
   readonly fieldErrors: Record<string, string[]>;
   /** Сколько секунд подождать (заголовок Retry-After у 429). */
   readonly retryAfterSeconds: number | undefined;
+  /**
+   * Действие (не чтение) оборвалось без ответа: оно могло дойти до сервера и выполниться.
+   * Повторять вслепую нельзя — сначала обновить данные и посмотреть, что получилось.
+   */
+  readonly uncertain: boolean;
 
   constructor(
     kind: ApiErrorKind,
@@ -32,6 +37,7 @@ export class ApiError extends Error {
       traceId?: string;
       fieldErrors?: Record<string, string[]>;
       retryAfterSeconds?: number;
+      uncertain?: boolean;
     } = {},
   ) {
     super(message);
@@ -42,6 +48,7 @@ export class ApiError extends Error {
     this.traceId = details.traceId;
     this.fieldErrors = details.fieldErrors ?? {};
     this.retryAfterSeconds = details.retryAfterSeconds;
+    this.uncertain = details.uncertain ?? false;
   }
 }
 
@@ -66,7 +73,7 @@ function messageFor(status: number): string {
   if (status === 401) return 'Нужно войти в аккаунт.';
   if (status === 403) return 'Недостаточно прав для этого действия.';
   if (status === 404) return 'Не нашли то, что вы ищете.';
-  if (status === 409 || status === 412) return 'Данные изменились. Обновите страницу и попробуйте снова.';
+  if (status === 409 || status === 412) return 'Данные уже изменились — мы обновили страницу. Проверьте и при необходимости повторите.';
   if (status === 429) return 'Слишком много запросов. Подождите немного.';
   if (status >= 500) return 'На сервере что-то пошло не так. Мы уже видим ошибку.';
   return 'Не удалось выполнить запрос.';
@@ -97,6 +104,28 @@ export async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError('problem', message, details);
 }
 
-export function networkError(): ApiError {
-  return new ApiError('network', 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.');
+/**
+ * Ответа нет: пропал интернет или сервер не ответил вовремя.
+ * Для чтения — просто повторить. Для действия (оплата, принятие заявки, сохранение) неизвестно, выполнилось ли оно,
+ * поэтому просим сначала посмотреть на обновлённые данные, а не нажимать снова.
+ */
+export function networkError(options: { method?: string; timedOut?: boolean } = {}): ApiError {
+  const reading = !options.method || options.method === 'GET' || options.method === 'HEAD';
+  if (!reading) {
+    return new ApiError(
+      'network',
+      'Связь прервалась, и мы не знаем, успело ли действие выполниться. Мы обновили данные на странице — проверьте результат, прежде чем нажимать ещё раз.',
+      { uncertain: true },
+    );
+  }
+  return new ApiError(
+    'network',
+    options.timedOut
+      ? 'Сервер долго не отвечает. Попробуйте ещё раз через минуту.'
+      : 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
+  );
 }
+
+/** Ошибка, после которой данные на экране могли устареть: исход действия неизвестен или его опередили (409). */
+export const shouldRefreshAfter = (error: unknown): boolean =>
+  error instanceof ApiError && (error.uncertain || error.status === 409);

@@ -551,3 +551,22 @@ a.btn {
     display: none;
   }
 }
+
+/* Нет интернета: полоса над шапкой, остаётся видна при прокрутке. */
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink);
+  color: var(--porcelain);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.offline-banner svg {
+  flex: none;
+}

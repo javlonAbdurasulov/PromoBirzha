@@ -50,7 +50,7 @@ internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, No
             recipient,
             NotificationCategory.Profile,
             "Новый отзыв",
-            $"{written.AuthorName} оценил(а) сделку: {written.Rating} из 5.",
+            $"{written.AuthorName} оставил(а) отзыв о сделке с вами: {written.Rating} из 5.",
             $"orders/{order.Id}",
             $"Здравствуйте!\n\n{written.AuthorName} оставил(а) отзыв о сделке {order.Platform} @{order.Handle}: {written.Rating} из 5.{quote}",
             order.Id,

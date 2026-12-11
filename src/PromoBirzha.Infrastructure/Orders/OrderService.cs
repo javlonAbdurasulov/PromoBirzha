@@ -168,13 +168,13 @@ internal sealed partial class OrderService(
             await notifier.StageAsync(
                 order.BloggerUserId,
                 NotificationCategory.Orders,
-                $"Новая заявка от {order.CompanyName}",
-                $"{order.Topic}: {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}, {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Ответьте до {Local(order.RespondBy, order)}.",
+                $"Новая заявка: {order.CompanyName}",
+                $"{Capital(FormatText(order))} на {Day(order.PublishOn)} за {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Рекламируют: {order.Topic}. Примите или откажитесь до {Local(order.RespondBy, order)}.",
                 $"orders/{order.Id}",
                 $"""
                 Здравствуйте!
 
-                {order.CompanyName} хочет {FormatText(order)} на {order.PublishOn:dd.MM.yyyy}. Что рекламируют: {order.Topic}.
+                {order.CompanyName} хочет {FormatText(order)} на {Day(order.PublishOn)}. Что рекламируют: {order.Topic}.
                 Цена — {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}.
 
                 Посмотрите задачу и решите, подходит ли она вам. Если примете, деньги заказчика заморозятся на платформе
@@ -293,7 +293,7 @@ internal sealed partial class OrderService(
                 $"""
                 Здравствуйте!
 
-                @{order.Handle} готов выйти с рекламой {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+                @{order.Handle} готов выйти с рекламой {Day(order.PublishOn)}: {FormatText(order)}.
                 Чтобы закрепить день, оплатите {MoneyText.Format(order.OnlineMinor, order.Currency)} до {Local(order.PayBy!.Value, order)}:
                 на балансе сейчас не хватает денег. Пополнить и оплатить: {notifier.Link($"orders/{order.Id}")}
 
@@ -348,13 +348,13 @@ internal sealed partial class OrderService(
             order => notifier.StageAsync(
                 order.BloggerUserId,
                 NotificationCategory.Orders,
-                $"{order.CompanyName} оплатила заказ",
-                $"Деньги заморожены, день {order.PublishOn:dd.MM.yyyy} ваш. В этот день опубликуйте пост и пришлите ссылку.",
+                $"Заказ оплачен: {order.CompanyName}",
+                $"Деньги заказчика заморожены на платформе. {Capital(Day(order.PublishOn))} опубликуйте пост и пришлите ссылку на него в заказе.",
                 $"orders/{order.Id}",
                 $"""
                 Здравствуйте!
 
-                {order.CompanyName} оплатила заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+                {order.CompanyName} оплатил(а) заказ на {Day(order.PublishOn)}: {FormatText(order)}.
                 Деньги заморожены на платформе и придут на ваш баланс после выхода поста: {notifier.Link($"orders/{order.Id}")}
                 """,
                 order.Id,
@@ -464,13 +464,13 @@ internal sealed partial class OrderService(
             await notifier.StageAsync(
                 rival.CompanyUserId,
                 NotificationCategory.Orders,
-                $"@{rival.Handle}: день {rival.PublishOn:dd.MM.yyyy} занят",
+                $"@{rival.Handle}: день {Day(rival.PublishOn)} занят",
                 "Этот день у блогера занял другой заказ. Деньги с вас не списывались — выберите другой день.",
                 $"orders/{rival.Id}",
                 $"""
                 Здравствуйте!
 
-                Заявка к @{rival.Handle} на {rival.PublishOn:dd.MM.yyyy} закрыта: этот день занял другой заказ.
+                Заявка к @{rival.Handle} на {Day(rival.PublishOn)} закрыта: этот день занял другой заказ.
                 Деньги с вас не списывались. Выберите другой свободный день: {notifier.Link($"bloggers/{rival.BloggerProfileId}")}
                 """,
                 rival.Id,
@@ -485,12 +485,12 @@ internal sealed partial class OrderService(
         order.CompanyUserId,
         NotificationCategory.Orders,
         $"@{order.Handle} принял заказ",
-        $"@{order.Handle} выйдет с рекламой {order.PublishOn:dd.MM.yyyy}. {MoneyText.Format(order.OnlineMinor, order.Currency)} заморожены до выхода поста.",
+        $"@{order.Handle} выйдет с рекламой {Day(order.PublishOn)}. {MoneyText.Format(order.OnlineMinor, order.Currency)} заморожены до выхода поста.",
         $"orders/{order.Id}",
         $"""
         Здравствуйте!
 
-        @{order.Handle} принял заказ на {order.PublishOn:dd.MM.yyyy}: {FormatText(order)}.
+        @{order.Handle} принял заказ на {Day(order.PublishOn)}: {FormatText(order)}.
         {MoneyText.Format(order.OnlineMinor, order.Currency)} списаны с баланса и заморожены до выхода поста.
         Когда пост выйдет, блогер пришлёт ссылку, а мы попросим вас подтвердить: {notifier.Link($"orders/{order.Id}")}
         """,
@@ -527,12 +527,12 @@ internal sealed partial class OrderService(
             order.CompanyUserId,
             NotificationCategory.Orders,
             $"@{order.Handle} отказался от заявки",
-            $"Причина: {order.CloseReason} {MoneyBackText(order)}",
+            $"Причина: {Sentence(order.CloseReason)} {MoneyBackText(order)}",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            @{order.Handle} не возьмёт заказ на {order.PublishOn:dd.MM.yyyy}. Причина: {order.CloseReason}
+            @{order.Handle} не возьмёт заказ на {Day(order.PublishOn)}. Причина: {order.CloseReason}
 
             {MoneyBackText(order)} Можно выбрать другого блогера: {notifier.Link("catalog")}
             """,
@@ -572,13 +572,13 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.BloggerUserId,
             NotificationCategory.Orders,
-            $"{order.CompanyName} отменила заказ",
-            $"Заказ на {order.PublishOn:dd.MM.yyyy} отменён.",
+            $"Заказ отменён: {order.CompanyName}",
+            $"Заказчик отменил заказ на {Day(order.PublishOn)}{(order.CloseReason is null ? "." : $". Причина: {Sentence(order.CloseReason)}")} День снова свободен.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.CompanyName} отменила заказ на {order.PublishOn:dd.MM.yyyy}.{(order.CloseReason is null ? string.Empty : $" Причина: {order.CloseReason}")}
+            {order.CompanyName} отменил(а) заказ на {Day(order.PublishOn)}.{(order.CloseReason is null ? string.Empty : $" Причина: {order.CloseReason}")}
             Подробности: {notifier.Link($"orders/{order.Id}")}
             """,
             order.Id,
@@ -621,7 +621,7 @@ internal sealed partial class OrderService(
             order.CompanyUserId,
             NotificationCategory.Orders,
             $"@{order.Handle}: пост вышел, проверьте",
-            $"Проверьте пост и подтвердите до {Local(order.AutoCompleteAt!.Value, order)} — иначе оплата уйдёт автоматически.",
+            $"Откройте пост по ссылке в заказе и подтвердите до {Local(order.AutoCompleteAt!.Value, order)}. Если не ответить, оплата уйдёт блогеру автоматически.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
@@ -690,13 +690,13 @@ internal sealed partial class OrderService(
         order => notifier.StageAsync(
             order.BloggerUserId,
             NotificationCategory.Orders,
-            $"{order.CompanyName} оспорила пост",
-            $"Оплата заморожена до решения модератора. Ответьте в переписке заказа.",
+            $"Спор по посту: {order.CompanyName}",
+            $"Заказчик не подтвердил пост и открыл спор. Деньги ждут решения модератора — объясните в переписке заказа, что всё сделано по задаче.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.CompanyName} не подтвердила пост по заказу на {order.PublishOn:dd.MM.yyyy}. Что не так, по словам заказчика:
+            {order.CompanyName} не подтвердил(а) пост по заказу на {Day(order.PublishOn)}. Что не так, по словам заказчика:
             {order.DisputeReason}
 
             Оплата заморожена до решения модератора. Ответьте в переписке заказа — модератор её прочитает: {notifier.Link($"orders/{order.Id}")}
@@ -764,13 +764,13 @@ internal sealed partial class OrderService(
                 await notifier.StageAsync(
                     userId,
                     NotificationCategory.Orders,
-                    "Спор по заказу решён",
+                    $"Спор решён: заказ на {Day(disputed.PublishOn)}",
                     $"{outcome} Комментарий модератора: {disputed.Resolution}",
                     $"orders/{disputed.Id}",
                     $"""
                     Здравствуйте!
 
-                    Модератор рассмотрел спор по заказу на {disputed.PublishOn:dd.MM.yyyy}. {outcome}
+                    Модератор рассмотрел спор по заказу на {Day(disputed.PublishOn)}. {outcome}
                     Комментарий модератора: {disputed.Resolution}
 
                     Подробности: {notifier.Link($"orders/{disputed.Id}")}
@@ -932,7 +932,7 @@ internal sealed partial class OrderService(
         order.BloggerUserId,
         NotificationCategory.Money,
         "Оплата за пост пришла",
-        $"{MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} за заказ {order.CompanyName} — на вашем балансе.",
+        $"{MoneyText.Format(order.BloggerPayoutMinor, order.Currency)} за заказ {order.CompanyName} на {Day(order.PublishOn)} — на вашем балансе, сбор платформы уже вычтен.",
         "wallet",
         $"""
         Здравствуйте!
@@ -956,7 +956,7 @@ internal sealed partial class OrderService(
             $"""
             Здравствуйте!
 
-            @{order.Handle} не ответил на заказ на {order.PublishOn:dd.MM.yyyy} вовремя.
+            @{order.Handle} не ответил на заказ на {Day(order.PublishOn)} вовремя.
             {MoneyBackText(order)} Выбрать другого блогера: {notifier.Link("catalog")}
             """,
             order.Id,
@@ -965,12 +965,12 @@ internal sealed partial class OrderService(
             order.BloggerUserId,
             NotificationCategory.Orders,
             "Заказ отменён: не было ответа",
-            $"Вы не ответили на заказ {order.CompanyName} на {order.PublishOn:dd.MM.yyyy}. Держите календарь свободных дат актуальным.",
+            $"Вы не ответили на заказ {order.CompanyName} на {Day(order.PublishOn)}. Держите календарь свободных дат актуальным.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            Вы не ответили на заказ {order.CompanyName} на {order.PublishOn:dd.MM.yyyy}, и он отменился.
+            Вы не ответили на заказ {order.CompanyName} на {Day(order.PublishOn)}, и он отменился.
             Чтобы не пропускать заказы, держите календарь свободных дат актуальным: {notifier.Link("blogger")}
             """,
             order.Id,
@@ -1072,9 +1072,15 @@ internal sealed partial class OrderService(
     private string Local(DateTimeOffset moment, Order order)
     {
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Market.DefaultTimeZone, out var found) ? found : TimeZoneInfo.Utc;
-        return TimeZoneInfo.ConvertTime(moment, zone).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
-            + (order.Currency == "UZS" ? " по Ташкенту" : " UTC");
+        // «15 декабря, 18:00»: так пишут люди; время — по Ташкенту, как везде на платформе.
+        return TimeZoneInfo.ConvertTime(moment, zone).ToString("d MMMM, HH:mm", Russian)
+            + (order.Currency == "UZS" ? string.Empty : " UTC");
     }
+
+    private static readonly System.Globalization.CultureInfo Russian = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+
+    /// <summary>«15 декабря» — день выхода словами, а не «15.12.2026».</summary>
+    internal static string Day(DateOnly day) => day.ToString("d MMMM", Russian);
 
     /// <summary>Компания не оплатила принятую заявку вовремя: обеим сторонам.</summary>
     private async Task StagePaymentExpiredAsync(Order order, CancellationToken cancellationToken)
@@ -1088,7 +1094,7 @@ internal sealed partial class OrderService(
             $"""
             Здравствуйте!
 
-            @{order.Handle} принял заявку на {order.PublishOn:dd.MM.yyyy}, но оплаты не было вовремя, и заявка закрылась.
+            @{order.Handle} принял заявку на {Day(order.PublishOn)}, но оплаты не было вовремя, и заявка закрылась.
             Деньги не списывались. Отправить новую заявку: {notifier.Link($"bloggers/{order.BloggerProfileId}")}
             """,
             order.Id,
@@ -1097,12 +1103,12 @@ internal sealed partial class OrderService(
             order.BloggerUserId,
             NotificationCategory.Orders,
             "Заявка закрыта: заказчик не оплатил",
-            $"{order.CompanyName} не оплатила заявку на {order.PublishOn:dd.MM.yyyy}. День остаётся свободным.",
+            $"{order.CompanyName} не оплатил(а) заявку на {Day(order.PublishOn)} вовремя. День остаётся свободным.",
             $"orders/{order.Id}",
             $"""
             Здравствуйте!
 
-            {order.CompanyName} не оплатила принятую заявку на {order.PublishOn:dd.MM.yyyy} вовремя, и она закрылась.
+            {order.CompanyName} не оплатил(а) принятую заявку на {Day(order.PublishOn)} вовремя, и она закрылась.
             День остаётся свободным в вашем календаре: {notifier.Link("blogger")}
             """,
             order.Id,
@@ -1118,6 +1124,15 @@ internal sealed partial class OrderService(
     private static string CashNote(Order order) => order.CashMinor > 0
         ? $" (из них {MoneyText.Format(order.CashMinor, order.Currency)} наличными, вне платформы)"
         : string.Empty;
+
+    /// <summary>Причина от человека — законченным предложением, чтобы следующая фраза не слиплась с ней.</summary>
+    private static string Sentence(string? reason)
+    {
+        var text = string.IsNullOrWhiteSpace(reason) ? "не указана" : reason.Trim();
+        return text[^1] is '.' or '!' or '?' ? text : text + ".";
+    }
+
+    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Russian) + text[1..];
 
     private static string FormatText(Order order) => order.Format switch
     {

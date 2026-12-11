@@ -45,32 +45,94 @@ public static partial class PlatformRules
     /// (<c>https://t.me/name</c>, <c>instagram.com/name/</c>, <c>tiktok.com/@name</c>, <c>youtube.com/@name</c>).
     /// Возвращает имя в нижнем регистре или <c>null</c>, если это не похоже на аккаунт этой площадки.
     /// </summary>
-    public static string? NormalizeHandle(Platform platform, string? input)
+    public static string? NormalizeHandle(Platform platform, string? input) => ParseHandle(platform, input).Handle;
+
+    /// <summary>
+    /// Что именно не так с адресом аккаунта — человеческим текстом для поля формы.
+    /// Тот же разбор, что в <see cref="NormalizeHandle"/>; для верного адреса — <c>null</c>.
+    /// </summary>
+    public static string? DescribeHandleProblem(Platform platform, string? input)
     {
-        if (string.IsNullOrWhiteSpace(input))
+        var (handle, problem) = ParseHandle(platform, input);
+        if (handle is not null)
         {
             return null;
         }
 
-        var value = input.Trim();
+        var name = PlatformName(platform);
+        return problem switch
+        {
+            HandleProblem.Empty => $"Вставьте ссылку на аккаунт {name} или его имя.",
+            HandleProblem.ForeignHost => $"Это ссылка не на {name}. Выберите другую площадку или вставьте ссылку на аккаунт {name}.",
+            HandleProblem.YouTubeChannelId => "Нужна ссылка с именем канала: youtube.com/@имя. Её видно на странице канала под названием.",
+            HandleProblem.Spaces => "В имени аккаунта не бывает пробелов. Проверьте, не исправил ли телефон текст сам.",
+            _ => platform switch
+            {
+                Platform.Telegram => "Имя канала Telegram — от 5 до 32 знаков: латинские буквы, цифры и _. Например: t.me/tashkent_food.",
+                Platform.YouTube => "Имя канала YouTube — от 3 до 30 знаков: латинские буквы, цифры, точка, _ и -. Например: youtube.com/@tashkent_food.",
+                _ => $"Имя аккаунта {name} — от 2 до 30 знаков: латинские буквы, цифры, точка и _. Например: @tashkent_food.",
+            },
+        };
+    }
+
+    private enum HandleProblem
+    {
+        None,
+        Empty,
+        ForeignHost,
+        YouTubeChannelId,
+        Spaces,
+        Pattern,
+    }
+
+    private static string PlatformName(Platform platform) => platform switch
+    {
+        Platform.Instagram => "Instagram",
+        Platform.TikTok => "TikTok",
+        Platform.YouTube => "YouTube",
+        Platform.Telegram => "Telegram",
+        _ => "площадки",
+    };
+
+    private static (string? Handle, HandleProblem Problem) ParseHandle(Platform platform, string? input)
+    {
+        // Невидимые знаки приходят при копировании из приложений (Telegram, Instagram): их не видно, но имя не совпадает.
+        var value = Invisible().Replace(input ?? string.Empty, string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            return (null, HandleProblem.Empty);
+        }
+
         var url = UrlPrefix().Match(value);
         if (url.Success)
         {
             var host = url.Groups["host"].Value.ToLowerInvariant();
             if (!HostMatches(platform, host))
             {
-                return null;
+                return (null, HandleProblem.ForeignHost);
             }
 
-            value = value[url.Length..];
-            var cut = value.IndexOfAny(['/', '?', '#']);
-            if (cut >= 0)
+            var segments = value[url.Length..].Split(['?', '#'], 2)[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
+            value = segments.FirstOrDefault() ?? string.Empty;
+
+            // t.me/s/name — веб-просмотр канала; youtube.com/c/name и /user/name — старые адреса с именем.
+            if ((platform == Platform.Telegram && value == "s") || (platform == Platform.YouTube && value is "c" or "user"))
             {
-                value = value[..cut];
+                value = segments.ElementAtOrDefault(1) ?? string.Empty;
+            }
+            else if (platform == Platform.YouTube && value == "channel")
+            {
+                // youtube.com/channel/UC… — служебный номер канала, а не имя.
+                return (null, HandleProblem.YouTubeChannelId);
             }
         }
 
         value = value.TrimStart('@').ToLowerInvariant();
+        if (value.Any(char.IsWhiteSpace))
+        {
+            return (null, HandleProblem.Spaces);
+        }
+
         var pattern = platform switch
         {
             Platform.Telegram => TelegramHandle(),
@@ -78,7 +140,7 @@ public static partial class PlatformRules
             _ => GenericHandle(),
         };
 
-        return pattern.IsMatch(value) ? value : null;
+        return pattern.IsMatch(value) ? (value, HandleProblem.None) : (null, HandleProblem.Pattern);
     }
 
     public static string ProfileUrl(Platform platform, string handle) => platform switch
@@ -110,6 +172,9 @@ public static partial class PlatformRules
         Platform.Telegram => host is "t.me" or "telegram.me",
         _ => false,
     };
+
+    [GeneratedRegex("[\u00AD\u200B-\u200F\u202A-\u202E\u2060\uFEFF]", RegexOptions.CultureInvariant)]
+    private static partial Regex Invisible();
 
     [GeneratedRegex(@"^(?:https?://)?(?<host>[a-z0-9.-]+\.[a-z]{2,})/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlPrefix();

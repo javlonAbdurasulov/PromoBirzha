@@ -74,6 +74,11 @@ export function CatalogPage() {
 
   const platformInfo = market.data?.platforms.find((p) => p.code === filters.platform);
   const formats = platformInfo?.formats ?? FALLBACK_FORMATS[filters.platform] ?? ['post'];
+  // Последний полученный список: при ошибке TanStack Query убирает прежние данные, а человек должен их видеть.
+  const [lastLoaded, setLastLoaded] = useState<Page | undefined>(undefined);
+  if (page.data && !page.isPlaceholderData && page.data !== lastLoaded) setLastLoaded(page.data);
+  const shown = page.data ?? (page.isError ? lastLoaded : undefined);
+
   const format = page.data?.format ?? filters.format ?? formats[0] ?? 'post';
   const allowedPlatforms = PLATFORMS.filter((code) => market.data?.platforms.find((p) => p.code === code)?.adsAllowed ?? true);
 
@@ -146,7 +151,7 @@ export function CatalogPage() {
         <section className="catalog__results" aria-labelledby="catalog-results" ref={listRef}>
           <div className="catalog__toolbar">
             <h2 id="catalog-results" className="catalog__count" aria-live="polite">
-              {page.data ? countText(page.data) : 'Ищем блогеров'}
+              {shown ? countText(shown) : 'Ищем блогеров'}
             </h2>
             <Select
               label="Порядок"
@@ -163,16 +168,16 @@ export function CatalogPage() {
           </p>
 
           <Results
-            page={page.data}
+            page={shown}
             isPending={page.isPending}
             error={page.error}
-            isFetching={page.isFetching}
+            isUpdating={page.isPlaceholderData && page.isFetching}
             onRetry={() => void page.refetch()}
             onClear={() => setParams(writeFilters(clearFilters(filters)), { replace: true })}
             hasFilters={active > 0}
           />
 
-          {page.data && <Pager page={page.data} onGo={goToPage} />}
+          {shown && <Pager page={shown} onGo={goToPage} />}
         </section>
       </div>
     </div>
@@ -187,14 +192,15 @@ function countText(page: Page): string {
 interface ResultsProps {
   page: Page | undefined;
   isPending: boolean;
-  isFetching: boolean;
+  /** На экране прежний список, новый по свежим фильтрам ещё грузится. */
+  isUpdating: boolean;
   error: Error | null;
   hasFilters: boolean;
   onRetry: () => void;
   onClear: () => void;
 }
 
-function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onClear }: ResultsProps) {
+function Results({ page, isPending, isUpdating, error, hasFilters, onRetry, onClear }: ResultsProps) {
   const back = useBackState('Каталог');
   if (error instanceof ApiError && error.status === 400) {
     return (
@@ -243,7 +249,24 @@ function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onCl
   }
 
   return (
-    <ol className="catalog__list" aria-busy={isFetching} data-stale={isFetching || undefined}>
+    <>
+      {/* Новый список не пришёл — показываем прежний, но честно говорим, что он не по новым фильтрам. */}
+      {error && (
+        <FormAlert>
+          <span>
+            {error instanceof ApiError ? error.message : 'Не удалось обновить список.'} Ниже — результаты по прежним фильтрам.
+          </span>
+          <Button variant="secondary" onClick={onRetry}>
+            Повторить
+          </Button>
+        </FormAlert>
+      )}
+      {isUpdating && (
+        <p className="catalog__updating" role="status">
+          Обновляем список…
+        </p>
+      )}
+    <ol className="catalog__list" aria-busy={isUpdating} data-stale={isUpdating || error ? true : undefined}>
       {page.items.map((item) => {
         const blogger = toSummary(item);
         return (
@@ -261,6 +284,7 @@ function Results({ page, isPending, isFetching, error, hasFilters, onRetry, onCl
         );
       })}
     </ol>
+    </>
   );
 }
 

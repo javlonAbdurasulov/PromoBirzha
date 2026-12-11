@@ -162,8 +162,18 @@
   gap: var(--space-3);
   transition: opacity var(--duration-fast) var(--ease-out);
 }
+/* Прежний список, пока грузится новый. Бледнеет не сразу: быстрый ответ не должен мигать. Нажимать можно всегда. */
+.catalog__list {
+  transition: opacity 0.2s ease;
+}
 .catalog__list[data-stale] {
   opacity: 0.6;
+  transition-delay: 0.3s;
+}
+.catalog__updating {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
 }
 
 .catalog__pager {

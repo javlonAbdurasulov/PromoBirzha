@@ -8,7 +8,7 @@ public static class OrderErrors
     public static readonly Error NotFound = Error.NotFound("order.not_found", "Заказ не найден.");
 
     public static readonly Error WrongStatus =
-        Error.Conflict("order.wrong_status", "Заказ уже в другом статусе. Обновите страницу.");
+        Error.Conflict("order.wrong_status", "Заказ уже изменился — на странице показано, что с ним сейчас.");
 
     public static readonly Error ResponseTimeOver =
         Error.Conflict("order.response_time_over", "Время на ответ вышло — деньги вернутся заказчику.");

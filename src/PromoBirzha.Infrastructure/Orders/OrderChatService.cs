@@ -220,7 +220,7 @@ internal sealed class OrderChatService(
                 $"""
                 Здравствуйте!
 
-                {from} — в переписке заказа на {order.PublishOn:dd.MM.yyyy}:
+                {from} — в переписке заказа на {OrderService.Day(order.PublishOn)}:
 
                 {preview}
 
