@@ -54,6 +54,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         // Сроки заказов тесты проверяют сами (IOrderService.SweepAsync), фоновая задача не мешает.
         ["Orders:BackgroundSweep"] = "false",
 
+        // Статистика считается по запросу и каждый раз заново: тест сразу видит свои сделки (ADR 0028).
+        ["Stats:BackgroundRefresh"] = "false",
+        ["Stats:RefreshMinutes"] = "0",
+
         // Без брокера: события копятся в outbox. Тесты очереди включают её сами (MessagingFixture).
         ["Messaging:Enabled"] = "false",
 

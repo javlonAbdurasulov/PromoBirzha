@@ -10,6 +10,7 @@ using PromoBirzha.Api.Orders;
 using PromoBirzha.Api.Payments;
 using PromoBirzha.Api.Profiles;
 using PromoBirzha.Api.Security;
+using PromoBirzha.Api.Stats;
 using PromoBirzha.Application;
 using PromoBirzha.Infrastructure;
 using PromoBirzha.Infrastructure.Logging;
@@ -102,6 +103,7 @@ app.MapProviderEndpoints();
 app.MapOrderTrustEndpoints();
 app.MapNotificationEndpoints();
 app.MapFileEndpoints();
+app.MapStatsEndpoints();
 app.MapHub<OrderHub>(OrderHub.Path);
 
 if (app.Environment.IsEnvironment("Testing"))

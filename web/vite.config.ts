@@ -30,6 +30,18 @@ export default defineConfig({
   build: {
     // Исходники не публикуются: source maps уйдут в Sentry в фазе 7, но не на сайт.
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        // Библиотеки меняются редко, код сайта — часто. Отдельные файлы с хэшем в имени: после выкладки
+        // браузер скачивает заново только код сайта, React и TanStack Query берёт из кэша (ADR 0028).
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 2 },
+            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/, priority: 1 },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

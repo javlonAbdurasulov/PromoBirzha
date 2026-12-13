@@ -1,6 +1,8 @@
 using PromoBirzha.Api.Http;
 using PromoBirzha.Api.Security;
+using PromoBirzha.Api.Stats;
 using PromoBirzha.Application.Catalog;
+using PromoBirzha.Application.Stats;
 
 namespace PromoBirzha.Api.Catalog;
 
@@ -27,27 +29,44 @@ public static class CatalogEndpoints
                     string? sort,
                     string? page,
                     string? pageSize,
+                    HttpContext http,
                     ICatalogService service,
+                    IStatsService stats,
                     CancellationToken ct) =>
-                (await service.SearchAsync(
-                    new CatalogQuery
+                {
+                    var result = await service.SearchAsync(
+                        new CatalogQuery
+                        {
+                            Platform = platform,
+                            Format = format,
+                            Q = q,
+                            Topic = topic,
+                            City = city,
+                            MinViews = minViews,
+                            MinSubscribers = minSubscribers,
+                            MaxPrice = maxPrice,
+                            FreeFrom = freeFrom,
+                            FreeTo = freeTo,
+                            VerifiedOnly = verifiedOnly,
+                            Sort = sort,
+                            Page = page,
+                            PageSize = pageSize,
+                        },
+                        ct);
+                    if (result.IsFailure)
                     {
-                        Platform = platform,
-                        Format = format,
-                        Q = q,
-                        Topic = topic,
-                        City = city,
-                        MinViews = minViews,
-                        MinSubscribers = minSubscribers,
-                        MaxPrice = maxPrice,
-                        FreeFrom = freeFrom,
-                        FreeTo = freeTo,
-                        VerifiedOnly = verifiedOnly,
-                        Sort = sort,
-                        Page = page,
-                        PageSize = pageSize,
-                    },
-                    ct)).ToOk())
+                        return result.ToOk();
+                    }
+
+                    // Значки — из снимка статистики; показ в поиске считаем, только если человек страницу видит (ADR 0028).
+                    var shown = await stats.WithBadgesAsync(result.Value, ct);
+                    if (!StatsEndpoints.IsPrefetch(http))
+                    {
+                        await stats.RecordCatalogShownAsync(shown, topic, ct);
+                    }
+
+                    return (IResult)Results.Ok(shown);
+                })
             .WithName("SearchBloggers")
             .WithSummary(
                 "Блогеры на одной площадке с ценой выбранного формата: один блогер — одна строка. " +

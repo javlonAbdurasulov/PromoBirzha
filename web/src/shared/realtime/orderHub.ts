@@ -1,4 +1,3 @@
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { useSyncExternalStore } from 'react';
 import { getAccessToken, refreshSession } from '@/shared/auth';
 import { env } from '@/shared/config/env';
@@ -33,7 +32,12 @@ const HUB_PATH = '/hubs/orders';
 /** Паузы между попытками подключиться заново, если сервер недоступен: потом — раз в минуту. */
 const RETRY_MS = [0, 2_000, 5_000, 10_000, 30_000, 60_000];
 
-function signalR(): HubLike {
+/**
+ * Библиотека SignalR (~50 КБ) грузится отдельным файлом и только когда человек вошёл (ADR 0028):
+ * гостю на главной и в каталоге она не нужна.
+ */
+async function signalR(): Promise<HubLike> {
+  const { HubConnectionBuilder, LogLevel } = await import('@microsoft/signalr');
   return new HubConnectionBuilder()
     .withUrl(HUB_PATH, {
       // Первая попытка — с текущим токеном; если не пустили, токен мог истечь — обновляем его перед повтором.
@@ -48,7 +52,7 @@ function signalR(): HubLike {
 }
 
 // В режиме заглушек бэкенда нет — подключаться некуда, работаем опросом.
-let factory: (() => HubLike) | null = env.useMocks ? null : signalR;
+let factory: (() => HubLike | Promise<HubLike>) | null = env.useMocks ? null : signalR;
 let hub: HubLike | null = null;
 let status: HubStatus = 'off';
 let wanted = false;
@@ -85,7 +89,17 @@ function scheduleRetry() {
 async function open() {
   if (!wanted || !factory) return;
   if (!hub) {
-    const connection = factory();
+    let connection: HubLike;
+    try {
+      connection = await factory();
+    } catch {
+      // Файл библиотеки не скачался (нет сети) — попробуем позже, экраны работают опросом.
+      setStatus('off');
+      scheduleRetry();
+      return;
+    }
+    // Пока библиотека грузилась, человек мог выйти.
+    if (!wanted) return;
     connection.on('messageAdded', (message: never) => handlers.messageAdded.forEach((handle) => handle(message)));
     connection.on('orderChanged', (orderId: never) => handlers.orderChanged.forEach((handle) => handle(orderId)));
     connection.on('notificationAdded', (notification: never) => handlers.notificationAdded.forEach((handle) => handle(notification)));

@@ -71,6 +71,7 @@ export const routes: RouteObject[] = [
                   { path: 'blogger', element: page(blogger, 'BloggerCabinetPage') },
                   { path: 'blogger/channels', element: page(blogger, 'BloggerChannelsPage') },
                   { path: 'blogger/calendar', element: page(blogger, 'BloggerCalendarPage') },
+                  { path: 'blogger/stats', element: page(() => import('@/pages/blogger/StatsPage'), 'BloggerStatsPage') },
                 ],
               },
               {

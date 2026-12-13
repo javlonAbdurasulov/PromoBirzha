@@ -22,7 +22,7 @@ public static class CorsSetup
             policy.WithOrigins(origins)
                 .AllowCredentials()
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .WithHeaders("Content-Type", "Authorization", CsrfProtection.HeaderName, "Idempotency-Key", "If-Match", "X-Requested-With", "X-SignalR-User-Agent")
+                .WithHeaders("Content-Type", "Authorization", CsrfProtection.HeaderName, "Idempotency-Key", "If-Match", "X-Requested-With", "X-SignalR-User-Agent", PromoBirzha.Api.Stats.StatsEndpoints.PrefetchHeader)
                 .WithExposedHeaders("Retry-After", "ETag");
         }));
 

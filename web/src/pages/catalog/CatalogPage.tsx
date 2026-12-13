@@ -84,7 +84,7 @@ export function CatalogPage() {
     const nextQuery = JSON.parse(nextKey) as CatalogApiQuery;
     void queryClient.prefetchQuery({
       queryKey: catalogKeys.search(nextQuery),
-      queryFn: ({ signal }) => catalogApi.search(nextQuery, signal),
+      queryFn: ({ signal }) => catalogApi.search(nextQuery, signal, true),
       staleTime: 30_000,
     });
   }, [nextKey, queryClient]);

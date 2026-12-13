@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { MonthCalendar, VerificationBadge } from '@/entities';
+import { BadgeChips, MonthCalendar, VerificationBadge } from '@/entities';
 import { findLoadedCatalogItem, type CatalogItem } from '@/features/catalog/catalogApi';
 import { topicLabels } from '@/features/catalog/topics';
 import { addDays, expandRanges } from '@/features/profile/calendar';
@@ -10,6 +10,7 @@ import { mainChannelOf } from '@/features/profile/mainChannel';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { freeDays, slotsFor, type DaySlots } from '@/features/profile/slots';
+import { statsApi } from '@/features/stats/statsApi';
 import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
@@ -39,6 +40,12 @@ export function BloggerPublicPage() {
     enabled: valid,
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
+
+  // Профиль открыли — отметка для «посетители профиля» в кабинете блогера (ADR 0028). Свой профиль сервер не считает,
+  // загрузку заранее при наведении — тоже: отметка уходит, только когда страница открыта.
+  useEffect(() => {
+    if (valid) statsApi.recordView(profileId);
+  }, [profileId, valid]);
 
   if (!valid || (profile.error instanceof ApiError && profile.error.status === 404)) {
     return (
@@ -115,6 +122,7 @@ export function BloggerPublicPage() {
           </ul>
         )}
         <TrustLine profile={data} />
+        <BadgeChips badges={data.badges ?? undefined} className="public__badges" />
         {data.hasVerifiedChannel && (
           <p className="public__trust">
             <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />

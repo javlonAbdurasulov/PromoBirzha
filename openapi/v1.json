@@ -546,6 +546,113 @@
         }
       }
     },
+    "/api/stats/home": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "\u0426\u0438\u0444\u0440\u044B \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0438 \u0438 \u043F\u043E\u0434\u0431\u043E\u0440\u043A\u0438 \u0434\u043B\u044F \u0433\u043B\u0430\u0432\u043D\u043E\u0439: \u043B\u0438\u0434\u0435\u0440\u044B \u0437\u0430 30 \u0434\u043D\u0435\u0439, \u0431\u044B\u0441\u0442\u0440\u043E \u043E\u0442\u0432\u0435\u0447\u0430\u044E\u0442, \u043D\u043E\u0432\u044B\u0435, \u0447\u0430\u0441\u0442\u044B\u0435 \u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0438. \u041F\u0435\u0440\u0435\u0441\u0447\u0451\u0442 \u0440\u0430\u0437 \u0432 \u0447\u0430\u0441.",
+        "operationId": "GetHomeStats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeStatsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bloggers/{profileId}/views": {
+      "post": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u043E\u0442\u043A\u0440\u044B\u043B\u0438. \u041E\u0434\u0438\u043D \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435\u043B\u044C \u0437\u0430 \u0434\u0435\u043D\u044C \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0441\u0432\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u2014 \u043D\u0435 \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F.",
+        "operationId": "RecordProfileView",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/insights": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "\u041A\u0430\u0431\u0438\u043D\u0435\u0442 \u0431\u043B\u043E\u0433\u0435\u0440\u0430: \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435\u043B\u0438 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u043F\u043E\u043A\u0430\u0437\u044B \u0432 \u043F\u043E\u0438\u0441\u043A\u0435 \u0437\u0430 7 \u0434\u043D\u0435\u0439, \u043C\u0435\u0441\u0442\u043E \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435, \u0437\u043D\u0430\u0447\u043A\u0438, \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0446\u0435\u043D\u044B \u0443 \u043F\u043E\u0445\u043E\u0436\u0438\u0445.",
+        "operationId": "GetBloggerInsights",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloggerInsightsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/register": {
       "post": {
         "tags": [
@@ -4917,6 +5024,168 @@
           }
         }
       },
+      "BadgeCode": {
+        "enum": [
+          "firstDeal",
+          "tenDeals",
+          "fiftyDeals",
+          "reliable",
+          "fastResponder",
+          "verifiedAccount"
+        ]
+      },
+      "BadgeResponse": {
+        "required": [
+          "code",
+          "earned",
+          "progress",
+          "goal"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/BadgeCode"
+          },
+          "earned": {
+            "type": "boolean"
+          },
+          "progress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "goal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "BloggerHighlightResponse": {
+        "required": [
+          "profileId",
+          "handle",
+          "platform",
+          "subscribers",
+          "topics",
+          "city",
+          "avatarUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "subscribers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicCode"
+            }
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "avatarUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BloggerInsightsResponse": {
+        "required": [
+          "periodDays",
+          "countersAvailable",
+          "profileVisitors",
+          "searchImpressions",
+          "place",
+          "badges",
+          "level",
+          "priceHints"
+        ],
+        "type": "object",
+        "properties": {
+          "periodDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "countersAvailable": {
+            "type": "boolean"
+          },
+          "profileVisitors": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "searchImpressions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "place": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SearchPlaceResponse"
+              }
+            ]
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BadgeResponse"
+            }
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelResponse"
+          },
+          "priceHints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceHintResponse"
+            }
+          }
+        }
+      },
       "BookedSlotsDto": {
         "required": [
           "channelId",
@@ -5099,6 +5368,15 @@
               "null",
               "string"
             ]
+          },
+          "badges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BadgeCode"
+            }
           }
         }
       },
@@ -5508,6 +5786,35 @@
           }
         }
       },
+      "FastResponderResponse": {
+        "required": [
+          "blogger",
+          "medianMinutes",
+          "answered"
+        ],
+        "type": "object",
+        "properties": {
+          "blogger": {
+            "$ref": "#/components/schemas/BloggerHighlightResponse"
+          },
+          "medianMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "answered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "FileLinkResponse": {
         "required": [
           "url",
@@ -5604,6 +5911,113 @@
           "rejected"
         ]
       },
+      "HomeStatsResponse": {
+        "required": [
+          "calculatedAt",
+          "counters",
+          "leadersPeriodDays",
+          "leaders",
+          "topicLeaders",
+          "responsePeriodDays",
+          "fastResponders",
+          "newcomersPeriodDays",
+          "newcomers",
+          "popularPeriodDays",
+          "popularTopics"
+        ],
+        "type": "object",
+        "properties": {
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/SiteCountersResponse"
+          },
+          "leadersPeriodDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "leaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderResponse"
+            }
+          },
+          "topicLeaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicLeadersResponse"
+            }
+          },
+          "responsePeriodDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fastResponders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FastResponderResponse"
+            }
+          },
+          "newcomersPeriodDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "newcomers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewcomerResponse"
+            }
+          },
+          "popularPeriodDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "popularTopics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PopularTopicResponse"
+            }
+          }
+        }
+      },
+      "LeaderResponse": {
+        "required": [
+          "blogger",
+          "deals"
+        ],
+        "type": "object",
+        "properties": {
+          "blogger": {
+            "$ref": "#/components/schemas/BloggerHighlightResponse"
+          },
+          "deals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "LedgerCheckResponse": {
         "required": [
           "balanced",
@@ -5678,6 +6092,94 @@
           },
           "privacyVersion": {
             "type": "string"
+          }
+        }
+      },
+      "LevelCode": {
+        "enum": [
+          "newcomer",
+          "experienced",
+          "pro",
+          null
+        ]
+      },
+      "LevelResponse": {
+        "required": [
+          "code",
+          "completedDeals",
+          "rating",
+          "reviews",
+          "next",
+          "dealsToNext",
+          "ratingForNext",
+          "reviewsForNext"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LevelCode"
+          },
+          "completedDeals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reviews": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LevelCode"
+              }
+            ]
+          },
+          "dealsToNext": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ratingForNext": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reviewsForNext": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5886,6 +6388,22 @@
           },
           "currency": {
             "type": "string"
+          }
+        }
+      },
+      "NewcomerResponse": {
+        "required": [
+          "blogger",
+          "joinedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "blogger": {
+            "$ref": "#/components/schemas/BloggerHighlightResponse"
+          },
+          "joinedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -6780,6 +7298,77 @@
           }
         }
       },
+      "PopularTopicResponse": {
+        "required": [
+          "topic",
+          "searches"
+        ],
+        "type": "object",
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/TopicCode"
+          },
+          "searches": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PriceHintResponse": {
+        "required": [
+          "channelId",
+          "format",
+          "from",
+          "to",
+          "bloggers",
+          "subscribersFrom",
+          "subscribersTo"
+        ],
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "from": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "to": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "bloggers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "subscribersFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "subscribersTo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "PriceItemRequest": {
         "required": [
           "format",
@@ -7044,6 +7633,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/BookedSlotsDto"
+            }
+          },
+          "badges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BadgeCode"
             }
           }
         }
@@ -7556,6 +8154,70 @@
           }
         }
       },
+      "SearchPlaceResponse": {
+        "required": [
+          "platform",
+          "format",
+          "place",
+          "total",
+          "topic",
+          "topicPlace",
+          "topicTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "place": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "topic": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TopicCode"
+              }
+            ]
+          },
+          "topicPlace": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "topicTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SendMessageRequest": {
         "required": [
           "clientId",
@@ -7649,6 +8311,35 @@
           "channelId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "SiteCountersResponse": {
+        "required": [
+          "bloggers",
+          "completedDeals",
+          "earnedOnline"
+        ],
+        "type": "object",
+        "properties": {
+          "bloggers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completedDeals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "earnedOnline": {
+            "$ref": "#/components/schemas/MoneyDto"
           }
         }
       },
@@ -8035,6 +8726,24 @@
           "cityNews"
         ]
       },
+      "TopicLeadersResponse": {
+        "required": [
+          "topic",
+          "leaders"
+        ],
+        "type": "object",
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/TopicCode"
+          },
+          "leaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderResponse"
+            }
+          }
+        }
+      },
       "TopUpResponse": {
         "required": [
           "id",
@@ -8264,6 +8973,9 @@
     },
     {
       "name": "Company profile"
+    },
+    {
+      "name": "Stats"
     },
     {
       "name": "Auth"

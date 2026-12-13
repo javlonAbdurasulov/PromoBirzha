@@ -161,6 +161,21 @@ describe('каталог блогеров', () => {
     expect(screen.getByLabelText('На странице')).toHaveValue('10');
   });
 
+  it('заранее загруженная страница помечена — сервер не считает её показом в поиске', async () => {
+    const user = userEvent.setup();
+    const seen: { page: string | null; prefetch: string | null }[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/api/catalog/bloggers')) {
+        seen.push({ page: new URL(request.url).searchParams.get('page'), prefetch: request.headers.get('X-Prefetch') });
+      }
+    });
+    await openCatalog();
+    await user.selectOptions(screen.getByLabelText('На странице'), 'по 5');
+
+    await waitFor(() => expect(seen.some((r) => r.page === '2' && r.prefetch === '1')).toBe(true));
+    expect(seen.filter((r) => r.page === null).every((r) => r.prefetch === null)).toBe(true);
+  });
+
   it('профиль начинает грузиться при наведении, а шапка видна сразу, пока остальное в пути', async () => {
     const user = userEvent.setup();
     const profiles: string[] = [];

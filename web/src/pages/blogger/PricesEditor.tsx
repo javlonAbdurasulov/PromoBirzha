@@ -1,11 +1,15 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/shared/api/problem';
 import { describeError } from '@/features/auth/serverErrors';
 import { formatLabel } from '@/features/profile/labels';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
 import { profileApi } from '@/features/profile/profileApi';
+import { statsApi, statsKeys } from '@/features/stats/statsApi';
 import { toNumber } from '@/shared/api/required';
-import type { AdFormatCode, OwnChannel, PriceItem } from '@/shared/api/types';
+import type { AdFormatCode, OwnChannel, PriceHint, PriceItem } from '@/shared/api/types';
+import { formatCompact, plural } from '@/shared/lib/format';
+import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Checkbox, FormAlert, TextField, useToast } from '@/shared/ui';
 import { useProfileCache } from './useProfileCache';
 
@@ -40,6 +44,12 @@ function onlineHint(row: Row): string | null {
  */
 export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel; formats: readonly AdFormatCode[]; onDone: () => void }) {
   const toast = useToast();
+  // Цены у похожих блогеров — подсказка под полем цены (ADR 0028). Нет похожих — подсказки нет.
+  const insights = useQuery({ queryKey: statsKeys.insights, queryFn: ({ signal }) => statsApi.insights(signal), staleTime: 5 * 60_000 });
+  const hintFor = (format: AdFormatCode): { hint: string } | null => {
+    const hint = insights.data?.priceHints.find((h) => h.channelId === channel.id && h.format === format);
+    return hint ? { hint: priceHintText(hint) } : null;
+  };
   const cache = useProfileCache();
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -152,6 +162,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
                 <TextField
                   label="Цена, сум"
                   inputMode="numeric"
+                  {...hintFor(row.format)}
                   value={row.sums}
                   error={invalid.has(row.format) ? 'Целое число сумов' : undefined}
                   onChange={(event) => update(row.format, { sums: groupDigits(event.target.value) })}
@@ -219,4 +230,13 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
       </div>
     </form>
   );
+}
+
+const BLOGGERS = { one: 'блогер', few: 'блогера', many: 'блогеров' };
+
+/** «У похожих блогеров обычно 800 000 – 1 500 000 сум (12 блогеров, 24–96 тыс. подписчиков)». */
+function priceHintText(hint: PriceHint): string {
+  const from = formatCompact(toNumber(hint.subscribersFrom) ?? 0, 0);
+  const to = formatCompact(toNumber(hint.subscribersTo) ?? 0, 0);
+  return `У похожих блогеров обычно ${formatMoney(hint.from)} – ${formatMoney(hint.to)} (${plural(toNumber(hint.bloggers) ?? 0, BLOGGERS)}, ${from}–${to} подписчиков)`;
 }

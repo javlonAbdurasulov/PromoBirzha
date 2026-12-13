@@ -7,6 +7,7 @@ import {
   Megaphone,
   ShieldCheck,
   ShieldHalf,
+  TrendingUp,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ export function sectionsFor(role: AccountRole): { own: Section[]; account: Secti
           { to: '/blogger', label: 'Профиль', icon: UserRound, end: true },
           { to: '/blogger/channels', label: 'Площадки и цены', icon: Megaphone },
           { to: '/blogger/calendar', label: 'Свободные даты', icon: CalendarDays },
+          { to: '/blogger/stats', label: 'Статистика', icon: TrendingUp },
         ],
         account: [notifications, ...account],
       };

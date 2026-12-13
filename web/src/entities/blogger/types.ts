@@ -1,3 +1,4 @@
+import type { BadgeCode } from '@/shared/api/types';
 import type { Money } from '@/shared/money/formatMoney';
 
 /**
@@ -33,4 +34,6 @@ export interface BloggerSummary {
   nearestFreeDate: string | null;
   /** Фото профиля. Нет — показываем инициалы. */
   avatarUrl?: string | null;
+  /** Значки для заказчика: «Надёжный», «Быстро отвечает» (ADR 0028). */
+  badges?: readonly BadgeCode[];
 }

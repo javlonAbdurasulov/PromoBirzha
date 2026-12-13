@@ -10,6 +10,7 @@ import { PLATFORMS, type CatalogApiQuery } from '@/features/catalog/catalogFilte
 import { TOPICS } from '@/features/catalog/topics';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { ProfileLink } from '@/features/profile/ProfileLink';
+import { Picks, PopularTopics, SiteCounters } from './Picks';
 import { useSession } from '@/shared/auth';
 import type { PlatformCode, TopicCode } from '@/shared/api/types';
 import { parseDateOnly, toDateOnly, todayInTashkent } from '@/shared/lib/date';
@@ -30,9 +31,12 @@ export function HomePage() {
 }
 
 function Landing() {
+  const [week] = useState(weekAhead);
   return (
     <div className="home">
       <Hero />
+      <SiteCounters />
+      <Picks freeWeek={week} />
       <Featured />
       <Steps />
       <Audiences />
@@ -137,6 +141,7 @@ function Hero() {
         <button type="button" className="home-topics__more" aria-expanded={allTopics} onClick={() => setAllTopics((open) => !open)}>
           {allTopics ? 'Свернуть' : `Все тематики (${TOPICS.length})`}
         </button>
+        <PopularTopics linkFor={(code) => catalogLink({ topic: code })} />
       </div>
     </section>
   );

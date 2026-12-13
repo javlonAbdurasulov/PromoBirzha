@@ -2,6 +2,7 @@ using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Http;
 using PromoBirzha.Api.Security;
 using PromoBirzha.Application.Profiles;
+using PromoBirzha.Application.Stats;
 
 namespace PromoBirzha.Api.Profiles;
 
@@ -19,8 +20,13 @@ public static class ProfileEndpoints
             .WithSummary("Рынок: валюта, площадки, разрешена ли на них реклама, какие форматы есть.")
             .Produces<MarketResponse>();
 
-        app.MapGet("/api/bloggers/{profileId:guid}", async (Guid profileId, IBloggerProfileService service, CancellationToken ct) =>
-                (await service.GetPublicAsync(profileId, ct)).ToOk())
+        app.MapGet("/api/bloggers/{profileId:guid}", async (Guid profileId, IBloggerProfileService service, IStatsService stats, CancellationToken ct) =>
+            {
+                var result = await service.GetPublicAsync(profileId, ct);
+                return result.IsSuccess
+                    ? Results.Ok(result.Value with { Badges = await stats.PublicBadgesAsync(profileId, ct) })
+                    : result.ToOk();
+            })
             .WithTags("Profiles")
             .WithName("GetBloggerProfile")
             .WithSummary("Профиль блогера для заказчика: площадки, охваты с уровнем проверки, цены, свободные даты на 90 дней.")

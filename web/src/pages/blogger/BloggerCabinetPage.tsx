@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AtSign, ExternalLink, UserRoundPen } from 'lucide-react';
+import { AtSign, ExternalLink, TrendingUp, UserRoundPen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
+import { profileCompleteness } from '@/features/profile/completeness';
 import { mainChannelOf } from '@/features/profile/mainChannel';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
@@ -89,6 +90,7 @@ export function BloggerCabinetPage() {
             )}
           </div>
           {data && <MainAccountHint profile={data} />}
+          {data && <CompletenessHint profile={data} />}
           <ProfileForm profile={data} />
           {data && <MediaSection profile={data} />}
           <TwoFactorNudge />
@@ -159,6 +161,31 @@ function MainAccountHint({ profile }: { profile: OwnBloggerProfile }) {
       </div>
       <Link className="btn btn--secondary" to="/blogger/channels">
         <span className="btn__label">Выбрать аккаунт</span>
+      </Link>
+    </aside>
+  );
+}
+
+/** Профиль заполнен не полностью — короткая подсказка со ссылкой на «Статистику», где видно, что добавить (ADR 0028). */
+function CompletenessHint({ profile }: { profile: OwnBloggerProfile }) {
+  const { percent, items } = profileCompleteness(profile);
+  if (percent >= 100) return null;
+  const next = items.find((item) => !item.done);
+  return (
+    <aside className="cabinet-hint" aria-labelledby="complete-hint">
+      <TrendingUp className="cabinet-hint__icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+      <div className="cabinet-hint__body">
+        <h2 id="complete-hint" className="cabinet-hint__title">
+          Профиль заполнен на {percent}%
+        </h2>
+        {next && (
+          <p className="cabinet__text">
+            Дальше: {next.label.toLowerCase()} — {next.why.charAt(0).toLowerCase() + next.why.slice(1)}
+          </p>
+        )}
+      </div>
+      <Link className="btn btn--secondary" to="/blogger/stats">
+        <span className="btn__label">Что добавить</span>
       </Link>
     </aside>
   );

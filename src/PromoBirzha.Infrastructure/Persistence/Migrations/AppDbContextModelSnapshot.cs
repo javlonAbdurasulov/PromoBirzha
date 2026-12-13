@@ -414,6 +414,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BloggerUserId");
 
+                    b.HasIndex("BloggerProfileId", "Status");
+
                     b.HasIndex("CompanyUserId", "RequestId")
                         .IsUnique();
 

@@ -142,3 +142,32 @@
     margin-top: var(--space-2);
   }
 }
+
+/* Значки для заказчика (ADR 0028): маленькие, рядом с доверием, правило — в подсказке */
+.badge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blogger-row__badges {
+  margin-top: var(--space-1);
+}
+.badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.badge-chip--fastResponder {
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
+  color: var(--saffron-deep);
+}

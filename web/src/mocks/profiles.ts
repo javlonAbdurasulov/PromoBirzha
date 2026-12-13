@@ -269,6 +269,8 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   avatarUrl: profile.avatarUrl ?? null,
   coverUrl: profile.coverUrl ?? null,
   booked: [],
+  // У демо-блогера — оба значка для заказчика (ADR 0028).
+  badges: profile.id === DEMO_BLOGGER_ID ? ['reliable', 'fastResponder'] : [],
 });
 
 /** Фото профиля или обложка: проверенный файл нужного назначения или null — убрать. */
@@ -313,6 +315,13 @@ function pendingReviews(): S['PendingStatsReviewResponse'][] {
 }
 
 export const allProfiles = () => [demo, ...own.values()];
+
+/** Профиль вошедшего блогера — для других заглушек (статистика кабинета). */
+export function ownBloggerFor(request: Request): { error: Response } | { profile: ReturnType<typeof allProfiles>[number] | null } {
+  const who = withRole(request, 'blogger');
+  if (who.error) return { error: who.error };
+  return { profile: own.get(who.userId) ?? null };
+}
 
 /** Для заглушки заказов: чей канал. Демо-профиль Дилнозы «принадлежит» blogger@example.com. */
 export function findChannelOwner(channelId: string): { profile: OwnProfile; channel: OwnChannel; userId: string } | null {

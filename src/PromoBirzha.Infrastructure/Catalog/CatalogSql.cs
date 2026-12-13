@@ -70,20 +70,59 @@ internal static class CatalogSql
 
     public static (string Sql, NpgsqlParameter[] Parameters) Search(CatalogFilter filter, string currency, DateOnly today)
     {
-        var parameters = new List<NpgsqlParameter>
-        {
-            new NpgsqlParameter<string>("platform", filter.Platform.ToString()),
-            new NpgsqlParameter<string>("format", filter.Format.ToString()),
-            new NpgsqlParameter<string>("currency", currency),
-            new NpgsqlParameter<DateOnly>("today", today),
-            new NpgsqlParameter<int>("limit", filter.PageSize),
-            new NpgsqlParameter<int>("offset", filter.Offset),
-        };
+        var parameters = BaseParameters(filter, currency, today);
+        parameters.Add(new NpgsqlParameter<int>("limit", filter.PageSize));
+        parameters.Add(new NpgsqlParameter<int>("offset", filter.Offset));
 
+        var sql = $"""
+            {Candidates(filter, parameters)}
+            SELECT *, count(*) OVER () AS "Total"
+            FROM candidates
+            ORDER BY {OrderBy(filter.Sort)}
+            LIMIT @limit OFFSET @offset
+            """;
+
+        return (sql, parameters.ToArray());
+    }
+
+    /// <summary>
+    /// Место блогера в той же выборке и том же порядке, что видит заказчик (ADR 0028). Нет строки — блогера в выборке нет.
+    /// Столбцы: Place (с 1), Total.
+    /// </summary>
+    public static (string Sql, NpgsqlParameter[] Parameters) Place(CatalogFilter filter, string currency, DateOnly today, Guid profileId)
+    {
+        var parameters = BaseParameters(filter, currency, today);
+        parameters.Add(new NpgsqlParameter<Guid>("me", profileId));
+
+        var sql = $"""
+            {Candidates(filter, parameters)},
+            ranked AS (
+                SELECT "ProfileId",
+                       row_number() OVER (ORDER BY {OrderBy(filter.Sort)})::int AS "Place",
+                       count(*) OVER ()::int AS "Total"
+                FROM candidates
+            )
+            SELECT "Place", "Total" FROM ranked WHERE "ProfileId" = @me
+            """;
+
+        return (sql, parameters.ToArray());
+    }
+
+    private static List<NpgsqlParameter> BaseParameters(CatalogFilter filter, string currency, DateOnly today) =>
+    [
+        new NpgsqlParameter<string>("platform", filter.Platform.ToString()),
+        new NpgsqlParameter<string>("format", filter.Format.ToString()),
+        new NpgsqlParameter<string>("currency", currency),
+        new NpgsqlParameter<DateOnly>("today", today),
+    ];
+
+    /// <summary>«WITH candidates AS (…)»: один блогер — одна строка с ценой формата, охватом, доверием и ближайшей датой.</summary>
+    private static string Candidates(CatalogFilter filter, List<NpgsqlParameter> parameters)
+    {
         var where = new StringBuilder();
         AppendFilters(filter, where, parameters);
 
-        var sql = $"""
+        return $"""
             WITH candidates AS (
                 SELECT DISTINCT ON (p."Id")
                     p."Id" AS "ProfileId",
@@ -120,13 +159,7 @@ internal static class CatalogSql
                 WHERE c."Platform" = @platform{where}
                 ORDER BY p."Id", c."OwnershipStatus" = 'Verified' DESC, c."AverageViews" DESC NULLS LAST, c."Id"
             )
-            SELECT *, count(*) OVER () AS "Total"
-            FROM candidates
-            ORDER BY {OrderBy(filter.Sort)}
-            LIMIT @limit OFFSET @offset
             """;
-
-        return (sql, parameters.ToArray());
     }
 
     /// <summary>Города или тематики блогеров, у которых на площадке есть хоть одна цена. Регистр не различаем.</summary>

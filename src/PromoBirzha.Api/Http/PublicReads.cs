@@ -6,7 +6,7 @@ using Microsoft.Net.Http.Headers;
 namespace PromoBirzha.Api.Http;
 
 /// <summary>
-/// Публичные ответы — каталог, его фильтры, профиль блогера, отзывы, правила рынка — одинаковы для всех,
+/// Публичные ответы — каталог, его фильтры, профиль блогера, отзывы, правила рынка, подборки главной — одинаковы для всех,
 /// поэтому их сжимаем (Brotli или gzip) и отдаём «304, не менялось» по ETag (ADR 0027).
 /// Ответы кабинета не трогаем: сжатие ответов с личными данными по HTTPS открывает атаки вида BREACH.
 /// </summary>
@@ -49,7 +49,8 @@ public static class PublicReads
         var path = context.Request.Path;
         return path.StartsWithSegments("/api/catalog", StringComparison.OrdinalIgnoreCase)
             || path.StartsWithSegments("/api/bloggers", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWithSegments("/api/market", StringComparison.OrdinalIgnoreCase);
+            || path.StartsWithSegments("/api/market", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/api/stats", StringComparison.OrdinalIgnoreCase);
     }
 }
 

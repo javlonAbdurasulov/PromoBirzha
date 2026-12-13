@@ -20,8 +20,12 @@ export const catalogKeys = {
 };
 
 export const catalogApi = {
-  search: async (query: CatalogApiQuery, signal?: AbortSignal): Promise<CatalogPage> =>
-    required((await api.GET('/api/catalog/bloggers', { params: { query }, signal: signal ?? null })).data),
+  /** prefetch — страницу грузим заранее, человек её ещё не видит: сервер не считает это показом в поиске (ADR 0028). */
+  search: async (query: CatalogApiQuery, signal?: AbortSignal, prefetch = false): Promise<CatalogPage> =>
+    required(
+      (await api.GET('/api/catalog/bloggers', { params: { query }, signal: signal ?? null, ...(prefetch && { headers: { 'X-Prefetch': '1' } }) }))
+        .data,
+    ),
 
   facets: async (platform: string, signal?: AbortSignal): Promise<CatalogFacets> =>
     required((await api.GET('/api/catalog/facets', { params: { query: { platform } }, signal: signal ?? null })).data),
@@ -51,6 +55,7 @@ export function toSummary(item: CatalogItem): BloggerSummary {
     priceTerms: terms || null,
     nearestFreeDate: item.nextFreeDate,
     avatarUrl: item.avatarUrl ?? null,
+    badges: item.badges ?? [],
   };
 }
 

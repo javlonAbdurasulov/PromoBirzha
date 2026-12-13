@@ -135,6 +135,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => new { o.CompanyUserId, o.RequestId }).IsUnique();
         builder.HasIndex(o => o.BloggerUserId);
 
+        // Сделки блогера по статусу: «Сделок» в каждой строке каталога и статистика (ADR 0028).
+        builder.HasIndex(o => new { o.BloggerProfileId, o.Status });
+
         // Фоновый обход сроков.
         builder.HasIndex(o => new { o.Status, o.RespondBy });
         builder.HasIndex(o => new { o.Status, o.AutoCompleteAt });

@@ -30,7 +30,7 @@ const NAMES: readonly (readonly [string, string, string | null, readonly S['Topi
 
 const LEVELS: S['StatsLevel'][] = ['declared', 'screenshots', 'declared', 'deals', 'declared', 'verified'];
 
-function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): Item[] {
+export function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): Item[] {
   return NAMES.map(([name, niche, city, topics], i) => {
     const subscribers = 4_000 + ((i * 37_919) % 180_000);
     const views = i === 6 ? null : Math.round(subscribers * (0.12 + (i % 4) * 0.06));
@@ -62,6 +62,8 @@ function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): It
       nextFreeDate: i % 5 === 3 ? null : inDays(1 + (i % 6)),
       // Часть блогеров — новые на платформе: без сделок и отзывов.
       trust: i % 4 === 1 ? { rating: null, reviews: 0, completedDeals: 0 } : { rating: [4.9, 4.6, 5, 4.2][i % 4] ?? 4.8, reviews: 3 + (i % 9), completedDeals: 5 + (i % 13) },
+      // Значки для заказчика (ADR 0028): у части блогеров — «Надёжный» и «Быстро отвечает».
+      badges: [...(i % 4 === 0 ? (['reliable'] as const) : []), ...(i % 3 === 0 ? (['fastResponder'] as const) : [])],
     };
   });
 }
