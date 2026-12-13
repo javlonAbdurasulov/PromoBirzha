@@ -18,6 +18,12 @@ internal static class ProfileMapping
 
     public static AdFormat ToDomain(this AdFormatCode code) => (AdFormat)(int)code;
 
+    public static TopicCode ToCode(this BloggerTopic topic) => (TopicCode)(int)topic;
+
+    public static BloggerTopic ToDomain(this TopicCode code) => (BloggerTopic)(int)code;
+
+    public static IReadOnlyList<TopicCode> ToCodes(this IEnumerable<BloggerTopic> topics) => topics.Select(t => t.ToCode()).ToList();
+
     public static bool IsDefinedPlatform(PlatformCode code) => Enum.IsDefined(code);
 
     public static bool IsDefinedFormat(AdFormatCode code) => Enum.IsDefined(code);
@@ -73,6 +79,7 @@ internal static class ProfileMapping
         profile.Id,
         profile.DisplayName,
         profile.Niche,
+        profile.Topics.ToCodes(),
         profile.City,
         profile.About,
         profile.HasVerifiedChannel,
@@ -96,6 +103,7 @@ internal static class ProfileMapping
         profile.Id,
         profile.DisplayName,
         profile.Niche,
+        profile.Topics.ToCodes(),
         profile.City,
         profile.About,
         profile.HasVerifiedChannel,

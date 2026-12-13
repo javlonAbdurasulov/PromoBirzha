@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { components } from '@/shared/api/schema';
 import { groupDigits } from '@/features/profile/money';
 import type { CatalogFilters } from '@/features/catalog/catalogFilters';
+import { TOPICS } from '@/features/catalog/topics';
 import { toDateOnly } from '@/shared/lib/date';
 import { Button, Checkbox, Select, TextField } from '@/shared/ui';
 
@@ -43,10 +44,17 @@ export function FiltersPanel({ id, open, filters, cities, onChange, onClear }: F
     >
       <DebouncedField
         label="Поиск"
-        hint="Имя, тематика или @аккаунт"
+        hint="Имя, слова из профиля или @аккаунт"
         value={filters.q}
         onCommit={(q) => onChange({ q })}
         type="search"
+      />
+
+      <Select
+        label="Тематика"
+        value={filters.topic}
+        options={[{ value: '', label: 'Любая' }, ...TOPICS.map((t) => ({ value: t.code, label: t.label }))]}
+        onChange={(event) => onChange({ topic: event.target.value as CatalogFilters['topic'] })}
       />
 
       <Select label="Город" value={filters.city} options={cityOptions} onChange={(event) => onChange({ city: event.target.value })} />

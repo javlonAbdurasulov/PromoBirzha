@@ -39,7 +39,19 @@ describe('кабинет блогера', () => {
     expect(screen.queryByRole('heading', { name: 'Фото и обложка' })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Имя или название блога'), 'Азиз Рахимов');
-    await user.type(screen.getByLabelText('Тематика'), 'IT и гаджеты');
+    await user.type(screen.getByLabelText('Заголовок профиля'), 'Обзоры гаджетов');
+    // Без тематики профиль не создаётся: по ней блогера находят в поиске.
+    await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
+    expect(await screen.findByText('Выберите хотя бы одну тематику — без неё вас не найдут в поиске.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Технологии' }));
+    await user.click(screen.getByRole('button', { name: 'Игры' }));
+    await user.click(screen.getByRole('button', { name: 'Образование' }));
+    expect(screen.getByRole('button', { name: 'Технологии' })).toHaveAttribute('aria-pressed', 'true');
+    // Три выбраны — остальные недоступны, пока одну не снимут.
+    expect(screen.getByRole('button', { name: 'Авто' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Образование' }));
+    expect(screen.getByRole('button', { name: 'Авто' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
 
     expect(await screen.findByRole('heading', { name: 'Азиз Рахимов' })).toBeInTheDocument();

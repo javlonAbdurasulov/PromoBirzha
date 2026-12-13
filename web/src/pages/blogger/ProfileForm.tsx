@@ -1,18 +1,24 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
+import { MAX_TOPICS, TOPIC_CODES } from '@/features/catalog/topics';
 import { formatPhone } from '@/features/orders/orderText';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
-import type { OwnBloggerProfile } from '@/shared/api/types';
+import type { OwnBloggerProfile, TopicCode } from '@/shared/api/types';
 import { Button, Card, FormAlert, TextArea, TextField, useToast } from '@/shared/ui';
+import { TopicPicker } from './TopicPicker';
 import { useProfileCache } from './useProfileCache';
 
 const schema = z.object({
   displayName: z.string().trim().min(2, { error: 'От 2 до 80 символов.' }).max(80, { error: 'От 2 до 80 символов.' }),
-  niche: z.string().trim().min(2, { error: 'Например: еда и рестораны, путешествия, IT.' }).max(60, { error: 'Не длиннее 60 символов.' }),
+  niche: z.string().trim().min(2, { error: 'Например: обзоры ресторанов Ташкента.' }).max(60, { error: 'Не длиннее 60 символов.' }),
+  topics: z
+    .array(z.string().refine((code) => TOPIC_CODES.includes(code as TopicCode)))
+    .min(1, { error: 'Выберите хотя бы одну тематику — без неё вас не найдут в поиске.' })
+    .max(MAX_TOPICS, { error: `Не больше ${MAX_TOPICS} тематик.` }),
   city: z.string().trim().max(80, { error: 'Не длиннее 80 символов.' }),
   phone: z
     .string()
@@ -25,7 +31,7 @@ const schema = z.object({
 
 type Form = z.infer<typeof schema>;
 
-const FIELDS = ['displayName', 'niche', 'city', 'phone', 'about'] as const;
+const FIELDS = ['displayName', 'niche', 'topics', 'city', 'phone', 'about'] as const;
 
 /** Анкета. Сохраняется с версией профиля: правка из другой вкладки не перезапишется молча. */
 export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) {
@@ -34,6 +40,7 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
   const [formError, setFormError] = useState<{ text: string; conflict: boolean } | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     reset,
@@ -43,6 +50,7 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
     values: {
       displayName: profile?.displayName ?? '',
       niche: profile?.niche ?? '',
+      topics: profile?.topics ?? [],
       city: profile?.city ?? '',
       phone: profile?.phone ? formatPhone(profile.phone) : '',
       about: profile?.about ?? '',
@@ -56,6 +64,7 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
       const saved = await profileApi.saveBlogger({
         displayName: form.displayName,
         niche: form.niche,
+        topics: form.topics as TopicCode[],
         city: form.city || null,
         phone: form.phone || null,
         about: form.about || null,
@@ -98,7 +107,12 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
       <form className="cabinet__form" onSubmit={onSubmit} noValidate>
         <div className="cabinet__grid">
           <TextField label="Имя или название блога" autoComplete="nickname" error={errors.displayName?.message} {...register('displayName')} />
-          <TextField label="Тематика" hint="Коротко, как в каталоге: «еда и рестораны»" error={errors.niche?.message} {...register('niche')} />
+          <TextField
+            label="Заголовок профиля"
+            hint="Своими словами и конкретно: «Обзоры ресторанов Ташкента» находят чаще, чем «Фуд-блогер»"
+            error={errors.niche?.message}
+            {...register('niche')}
+          />
           <TextField label="Город" autoComplete="address-level2" error={errors.city?.message} {...register('city')} />
           <TextField
             label="Телефон для связи"
@@ -111,6 +125,13 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
             {...register('phone')}
           />
         </div>
+        <Controller
+          control={control}
+          name="topics"
+          render={({ field, fieldState }) => (
+            <TopicPicker value={field.value as TopicCode[]} onChange={field.onChange} error={fieldState.error?.message} />
+          )}
+        />
         <TextArea
           label="О себе"
           hint="Кто ваша аудитория и какие рекламные интеграции у вас лучше всего работают"

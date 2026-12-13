@@ -1041,6 +1041,12 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PrimaryChannelId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("Topics")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character varying(16)[]")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1070,6 +1076,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Niche"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Niche"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Topics")
+                        .HasDatabaseName("ix_blogger_profiles_topics");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Topics"), "gin");
 
                     b.HasIndex("UserId")
                         .IsUnique();

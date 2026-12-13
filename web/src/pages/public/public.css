@@ -67,6 +67,22 @@
   font-size: var(--text-md);
   color: var(--color-text-2);
 }
+.public__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public__topics li {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
 .public__trust {
   display: inline-flex;
   align-items: center;

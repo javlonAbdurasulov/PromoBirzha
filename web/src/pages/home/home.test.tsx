@@ -1,17 +1,27 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { mockSignedIn } from '@/mocks/auth';
 import { startSession } from '@/shared/auth';
 import { renderApp } from '@/test/renderApp';
 
 describe('главная', () => {
-  it('гость видит, что это и как проходит сделка, и блогеров из каталога', async () => {
+  it('гость видит поиск, подборки, тематики, как проходит сделка и блогеров из каталога', async () => {
     await startSession();
     renderApp('/');
 
     expect(await screen.findByRole('heading', { level: 1, name: /Реклама у.блогеров Узбекистана/ })).toBeInTheDocument();
+    expect(screen.getByRole('search', { name: 'Поиск блогеров' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Найти блогера' })).toHaveAttribute('href', '/catalog');
     expect(screen.getByRole('link', { name: 'Я блогер' })).toHaveAttribute('href', '/register?as=blogger');
     expect(screen.getByRole('link', { name: 'Зарегистрировать компанию' })).toHaveAttribute('href', '/register?as=company');
+
+    const quick = screen.getByRole('navigation', { name: 'Быстрый подбор' });
+    expect(within(quick).getByRole('link', { name: 'Ташкент' })).toHaveAttribute('href', '/catalog?city=%D0%A2%D0%B0%D1%88%D0%BA%D0%B5%D0%BD%D1%82');
+    expect(within(quick).getByRole('link', { name: 'Только подтверждённые' })).toHaveAttribute('href', '/catalog?verifiedOnly=true');
+
+    const topics = screen.getByRole('list', { name: 'Тематики' });
+    expect(within(topics).getByRole('link', { name: 'Еда и рестораны' })).toHaveAttribute('href', '/catalog?topic=food');
+    expect(within(topics).getAllByRole('listitem')).toHaveLength(10);
 
     const steps = screen.getByRole('region', { name: 'Как проходит сделка' });
     expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
@@ -19,6 +29,26 @@ describe('главная', () => {
     const featured = await screen.findByRole('region', { name: 'Сейчас в каталоге' });
     expect(within(featured).getAllByRole('article').length).toBeGreaterThan(0);
     expect(screen.queryByText('Все сервисы работают')).not.toBeInTheDocument();
+  });
+
+  it('поиск с главной открывает каталог с площадкой и тематикой, «Все тематики» раскрывает список', async () => {
+    const user = userEvent.setup();
+    await startSession();
+    const { router } = renderApp('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Все тематики (20)' }));
+    expect(within(screen.getByRole('list', { name: 'Тематики' })).getAllByRole('listitem')).toHaveLength(20);
+    expect(screen.getByRole('button', { name: 'Свернуть' })).toHaveAttribute('aria-expanded', 'true');
+
+    const search = screen.getByRole('search', { name: 'Поиск блогеров' });
+    await user.selectOptions(within(search).getByLabelText('Площадка'), 'Instagram');
+    await user.selectOptions(within(search).getByLabelText('Тематика'), 'Красота');
+    await user.click(within(search).getByRole('button', { name: 'Найти блогеров' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalog'));
+    expect(router.state.location.search).toBe('?platform=instagram&topic=beauty');
+    expect(await screen.findByRole('heading', { name: /^Нашли/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Тематика')).toHaveValue('beauty');
   });
 
   it('вошедшего сразу ведёт в кабинет, в шапке — название компании, а не почта', async () => {

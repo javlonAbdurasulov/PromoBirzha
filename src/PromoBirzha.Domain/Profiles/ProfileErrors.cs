@@ -14,6 +14,9 @@ public static class ProfileErrors
     public static readonly Error VersionConflict =
         Error.Conflict("profile.version_conflict", "Профиль изменили в другой вкладке. Обновите страницу и повторите.");
 
+    public static readonly Error TopicsInvalid =
+        Error.Validation("profile.topics_invalid", $"Выберите от 1 до {BloggerProfile.MaxTopics} тематик из списка.");
+
     public static readonly Error TooManyChannels =
         Error.Validation("channel.too_many", $"Можно добавить не больше {BloggerProfile.MaxChannels} площадок.");
 

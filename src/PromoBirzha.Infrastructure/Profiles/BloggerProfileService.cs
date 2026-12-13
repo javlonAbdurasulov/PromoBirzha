@@ -38,6 +38,7 @@ internal sealed class BloggerProfileService(
         var city = ProfileValidation.Text(errors, "city", request.City, BloggerProfile.CityMaxLength, required: false);
         var about = ProfileValidation.Text(errors, "about", request.About, BloggerProfile.AboutMaxLength, required: false);
         var phone = ProfileValidation.UzPhone(errors, "phone", request.Phone);
+        var topics = ValidateTopics(errors, request.Topics);
         if (errors.HasErrors)
         {
             return Result.Failure<OwnBloggerProfileResponse>(errors.ToError());
@@ -56,7 +57,37 @@ internal sealed class BloggerProfileService(
         }
 
         profile.UpdateDetails(displayName!, niche!, city, about, now, phone);
+        if (topics is not null)
+        {
+            // Список уже проверен выше, домен проверяет то же самое ещё раз.
+            var set = profile.SetTopics(topics, now);
+            if (set.IsFailure)
+            {
+                return Result.Failure<OwnBloggerProfileResponse>(set.Error);
+            }
+        }
+
         return await SaveAndMapAsync(profile, cancellationToken);
+    }
+
+    /// <summary>
+    /// Тематики анкеты: null — не меняем (старый клиент не присылает поле). Иначе 1–3 известные, без повторов.
+    /// </summary>
+    private static List<BloggerTopic>? ValidateTopics(FieldErrors errors, IReadOnlyList<TopicCode>? codes)
+    {
+        if (codes is null)
+        {
+            return null;
+        }
+
+        var topics = codes.Select(c => c.ToDomain()).Distinct().ToList();
+        if (topics.Count == 0 || topics.Count > BloggerProfile.MaxTopics || !topics.TrueForAll(t => Enum.IsDefined(t)))
+        {
+            errors.Add("topics", $"Выберите от 1 до {BloggerProfile.MaxTopics} тематик из списка.");
+            return null;
+        }
+
+        return topics;
     }
 
     public async Task<Result<OwnChannelResponse>> AddChannelAsync(Guid userId, SaveChannelRequest request, CancellationToken cancellationToken)

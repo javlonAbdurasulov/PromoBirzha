@@ -13,6 +13,7 @@ internal sealed record CatalogFilter(
     Platform Platform,
     AdFormat Format,
     string? Search,
+    BloggerTopic? Topic,
     string? City,
     long? MinViews,
     long? MinSubscribers,
@@ -50,6 +51,8 @@ internal sealed record CatalogFilter(
             errors.Add("q", $"Не длиннее {SearchMaxLength} символов.");
         }
 
+        var topic = ParseTopic(query.Topic, errors);
+
         var city = Clean(query.City);
         if (city is { Length: > BloggerProfile.CityMaxLength })
         {
@@ -80,7 +83,7 @@ internal sealed record CatalogFilter(
         }
 
         return Result.Success(new CatalogFilter(
-            platform, format, search, city, minViews, minSubscribers, maxPrice, freeFrom, freeTo, verifiedOnly, sort, page, pageSize));
+            platform, format, search, topic, city, minViews, minSubscribers, maxPrice, freeFrom, freeTo, verifiedOnly, sort, page, pageSize));
     }
 
     /// <summary>
@@ -94,6 +97,7 @@ internal sealed record CatalogFilter(
             Platform,
             Format,
             Search?.ToLowerInvariant(),
+            Topic,
             City?.ToLowerInvariant(),
             MinViews,
             MinSubscribers,
@@ -123,6 +127,24 @@ internal sealed record CatalogFilter(
 
         errors.Add("platform", "Площадка: telegram, instagram, tikTok или youTube.");
         return Platform.Telegram;
+    }
+
+    /// <summary>Тематика — имя из общего списка (camelCase, как в контракте); регистр не важен.</summary>
+    private static BloggerTopic? ParseTopic(string? value, FieldErrors errors)
+    {
+        var text = Clean(value);
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (Enum.TryParse<BloggerTopic>(text, ignoreCase: true, out var topic) && Enum.IsDefined(topic) && IsName(text))
+        {
+            return topic;
+        }
+
+        errors.Add("topic", "Такой тематики нет в списке.");
+        return null;
     }
 
     private static AdFormat ParseFormat(string? value, Platform platform, FieldErrors errors)

@@ -24,7 +24,8 @@ internal static class CatalogTestKit
         string platform = "telegram",
         string format = "post",
         string city = "Ташкент",
-        DateOnly? freeDay = null)
+        DateOnly? freeDay = null,
+        string[]? topics = null)
     {
         var token = await SignInAsync(client);
         var saved = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, new
@@ -33,6 +34,7 @@ internal static class CatalogTestKit
             niche = "Еда и рестораны",
             city,
             about = (string?)null,
+            topics,
         });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var profileId = (await JsonAsync(saved)).GetProperty("id").GetString()!;

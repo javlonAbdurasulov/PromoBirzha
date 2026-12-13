@@ -265,4 +265,22 @@ public sealed class ProfileDomainTests
         Assert.Empty(profile.Availability);
         Assert.Empty(Assert.Single(profile.Channels).Prices);
     }
+
+    [Fact]
+    public void Topics_are_one_to_three_known_without_repeats()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+
+        Assert.True(profile.SetTopics([BloggerTopic.Food, BloggerTopic.Travel, BloggerTopic.Food], Now).IsSuccess);
+        Assert.Equal(new[] { BloggerTopic.Food, BloggerTopic.Travel }, profile.Topics);
+
+        Assert.Equal(ProfileErrors.TopicsInvalid.Code, profile.SetTopics([], Now).Error.Code);
+        Assert.Equal(ProfileErrors.TopicsInvalid.Code, profile.SetTopics([BloggerTopic.Food, BloggerTopic.Tech, BloggerTopic.Auto, BloggerTopic.Pets], Now).Error.Code);
+        Assert.Equal(ProfileErrors.TopicsInvalid.Code, profile.SetTopics([(BloggerTopic)99], Now).Error.Code);
+
+        // Неудачная попытка прежний выбор не трогает; удаление аккаунта стирает.
+        Assert.Equal(new[] { BloggerTopic.Food, BloggerTopic.Travel }, profile.Topics);
+        profile.Anonymize(Now);
+        Assert.Empty(profile.Topics);
+    }
 }

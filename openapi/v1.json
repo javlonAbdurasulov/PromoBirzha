@@ -2423,6 +2423,13 @@
             }
           },
           {
+            "name": "topic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "city",
             "in": "query",
             "schema": {
@@ -5040,6 +5047,7 @@
           "profileId",
           "displayName",
           "niche",
+          "topics",
           "city",
           "channel",
           "price",
@@ -5057,6 +5065,12 @@
           },
           "niche": {
             "type": "string"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicCode"
+            }
           },
           "city": {
             "type": [
@@ -6368,6 +6382,7 @@
           "id",
           "displayName",
           "niche",
+          "topics",
           "city",
           "about",
           "hasVerifiedChannel",
@@ -6386,6 +6401,12 @@
           },
           "niche": {
             "type": "string"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicCode"
+            }
           },
           "city": {
             "type": [
@@ -6934,6 +6955,7 @@
           "id",
           "displayName",
           "niche",
+          "topics",
           "city",
           "about",
           "hasVerifiedChannel",
@@ -6953,6 +6975,12 @@
           },
           "niche": {
             "type": "string"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicCode"
+            }
           },
           "city": {
             "type": [
@@ -7379,6 +7407,15 @@
               "null",
               "string"
             ]
+          },
+          "topics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TopicCode"
+            }
           }
         }
       },
@@ -7973,6 +8010,30 @@
             "type": "string"
           }
         }
+      },
+      "TopicCode": {
+        "enum": [
+          "lifestyle",
+          "beauty",
+          "fashion",
+          "food",
+          "travel",
+          "family",
+          "fitness",
+          "health",
+          "humor",
+          "music",
+          "movies",
+          "education",
+          "business",
+          "tech",
+          "auto",
+          "gaming",
+          "pets",
+          "home",
+          "realEstate",
+          "cityNews"
+        ]
       },
       "TopUpResponse": {
         "required": [

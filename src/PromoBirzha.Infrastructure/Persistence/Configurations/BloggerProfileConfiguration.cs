@@ -23,6 +23,13 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(p => p.About).HasMaxLength(BloggerProfile.AboutMaxLength);
         builder.Property(p => p.Phone).HasMaxLength(13);
 
+        // Тематики из общего списка (ADR 0026) — массив text[] с именами членов enum, как и другие перечисления.
+        // Каталог ищет «содержит тематику» (@>), для этого GIN-индекс по массиву.
+        var topics = builder.PrimitiveCollection(p => p.Topics);
+        topics.IsRequired().HasDefaultValueSql("'{}'");
+        topics.ElementType().HasConversion<string>().HasMaxLength(16);
+        builder.HasIndex(p => p.Topics).HasMethod("gin").HasDatabaseName("ix_blogger_profiles_topics");
+
         // xmin: PostgreSQL меняет его при каждом обновлении строки — оптимистическая блокировка без своего столбца.
         builder.Property(p => p.Version).IsRowVersion();
 
@@ -42,7 +49,7 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.AvatarFileId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.CoverFileId).OnDelete(DeleteBehavior.SetNull);
 
-        // Поиск в каталоге: ILIKE '%…%' по имени и тематике использует GIN-индекс на триграммах.
+        // Поиск в каталоге: ILIKE '%…%' по имени и заголовку профиля использует GIN-индекс на триграммах.
         builder.HasIndex(p => p.DisplayName)
             .HasMethod("gin")
             .HasOperators("gin_trgm_ops")

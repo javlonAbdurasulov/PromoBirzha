@@ -1,5 +1,6 @@
-import type { AdFormatCode, PlatformCode } from '@/shared/api/types';
+import type { AdFormatCode, PlatformCode, TopicCode } from '@/shared/api/types';
 import { sumsToMinor } from '@/features/profile/money';
+import { isTopicCode } from './topics';
 
 export type CatalogSort = 'recommended' | 'priceAsc' | 'viewsDesc' | 'subscribersDesc';
 
@@ -12,6 +13,8 @@ export interface CatalogFilters {
   /** null — первый формат площадки (решает сервер). */
   format: AdFormatCode | null;
   q: string;
+  /** Тематика из общего списка; '' — любая. */
+  topic: TopicCode | '';
   city: string;
   minViews: string;
   minSubscribers: string;
@@ -51,6 +54,7 @@ export function readFilters(params: URLSearchParams): CatalogFilters {
     platform: pick(params.get('platform'), PLATFORMS, 'telegram'),
     format: FORMATS.includes(params.get('format') as AdFormatCode) ? (params.get('format') as AdFormatCode) : null,
     q: (params.get('q') ?? '').slice(0, 60),
+    topic: isTopicCode(params.get('topic')) ? (params.get('topic') as TopicCode) : '',
     city: (params.get('city') ?? '').slice(0, 80),
     minViews: digits(params.get('minViews')),
     minSubscribers: digits(params.get('minSubscribers')),
@@ -69,6 +73,7 @@ export function writeFilters(filters: CatalogFilters): URLSearchParams {
   if (filters.platform !== 'telegram') params.set('platform', filters.platform);
   if (filters.format) params.set('format', filters.format);
   if (filters.q.trim()) params.set('q', filters.q.trim());
+  if (filters.topic) params.set('topic', filters.topic);
   if (filters.city) params.set('city', filters.city);
   if (filters.minViews) params.set('minViews', filters.minViews);
   if (filters.minSubscribers) params.set('minSubscribers', filters.minSubscribers);
@@ -85,6 +90,7 @@ export interface CatalogApiQuery {
   platform: PlatformCode;
   format?: AdFormatCode;
   q?: string;
+  topic?: TopicCode;
   city?: string;
   minViews?: string;
   minSubscribers?: string;
@@ -102,6 +108,7 @@ export function toApiQuery(filters: CatalogFilters): CatalogApiQuery {
   const query: CatalogApiQuery = { platform: filters.platform, pageSize: String(PAGE_SIZE) };
   if (filters.format) query.format = filters.format;
   if (filters.q.trim()) query.q = filters.q.trim();
+  if (filters.topic) query.topic = filters.topic;
   if (filters.city) query.city = filters.city;
   if (filters.minViews) query.minViews = filters.minViews;
   if (filters.minSubscribers) query.minSubscribers = filters.minSubscribers;
@@ -119,6 +126,7 @@ export function toApiQuery(filters: CatalogFilters): CatalogApiQuery {
 export function activeFilterCount(filters: CatalogFilters): number {
   return [
     filters.q.trim(),
+    filters.topic,
     filters.city,
     filters.minViews,
     filters.minSubscribers,
@@ -133,6 +141,7 @@ export function clearFilters(filters: CatalogFilters): CatalogFilters {
   return {
     ...filters,
     q: '',
+    topic: '',
     city: '',
     minViews: '',
     minSubscribers: '',

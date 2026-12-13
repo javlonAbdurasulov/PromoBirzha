@@ -1570,6 +1570,7 @@ export interface components {
             profileId: string;
             displayName: string;
             niche: string;
+            topics: components["schemas"]["TopicCode"][];
             city: null | string;
             channel: components["schemas"]["CatalogChannelResponse"];
             price: components["schemas"]["PriceResponse"];
@@ -1894,6 +1895,7 @@ export interface components {
             id: string;
             displayName: string;
             niche: string;
+            topics: components["schemas"]["TopicCode"][];
             city: null | string;
             about: null | string;
             hasVerifiedChannel: boolean;
@@ -2031,6 +2033,7 @@ export interface components {
             id: string;
             displayName: string;
             niche: string;
+            topics: components["schemas"]["TopicCode"][];
             city: null | string;
             about: null | string;
             hasVerifiedChannel: boolean;
@@ -2133,6 +2136,7 @@ export interface components {
             /** Format: uint32 */
             version?: null | number | string;
             phone?: null | string;
+            topics?: null | components["schemas"]["TopicCode"][];
         };
         SaveChannelRequest: {
             platform: components["schemas"]["PlatformCode"];
@@ -2275,6 +2279,8 @@ export interface components {
         TokenRequest: {
             token: string;
         };
+        /** @enum {unknown} */
+        TopicCode: "lifestyle" | "beauty" | "fashion" | "food" | "travel" | "family" | "fitness" | "health" | "humor" | "music" | "movies" | "education" | "business" | "tech" | "auto" | "gaming" | "pets" | "home" | "realEstate" | "cityNews";
         TopUpResponse: {
             /** Format: uuid */
             id: string;
@@ -4352,6 +4358,7 @@ export interface operations {
                 platform?: string;
                 format?: string;
                 q?: string;
+                topic?: string;
                 city?: string;
                 minViews?: string;
                 minSubscribers?: string;

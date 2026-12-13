@@ -1,24 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, FileCheck2, Megaphone, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { Link, Navigate } from 'react-router';
-import { AvailabilityPicker, BloggerRow } from '@/entities';
+import { BadgeCheck, FileCheck2, Megaphone, Search, ShieldCheck } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { BloggerRow } from '@/entities';
 import { PageLoader } from '@/app/guards';
 import { homeFor } from '@/features/auth/homeFor';
 import { catalogApi, catalogKeys, toSummary } from '@/features/catalog/catalogApi';
-import type { CatalogApiQuery } from '@/features/catalog/catalogFilters';
+import { PLATFORMS, type CatalogApiQuery } from '@/features/catalog/catalogFilters';
+import { TOPICS } from '@/features/catalog/topics';
+import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { useSession } from '@/shared/auth';
-import { formatOnDate } from '@/shared/lib/date';
-import { formatMoney } from '@/shared/money/formatMoney';
-import { Card, useBackState } from '@/shared/ui';
-import { demoWeek } from '../demoCatalog';
+import type { PlatformCode, TopicCode } from '@/shared/api/types';
+import { parseDateOnly, toDateOnly, todayInTashkent } from '@/shared/lib/date';
+import { Select, useBackState } from '@/shared/ui';
 import './home.css';
 
-const NB = ' ';
-const SAMPLE_PRICE = { amount: '120000000', currency: 'UZS' };
-const FEATURED: CatalogApiQuery = { platform: 'telegram', format: 'post', pageSize: '3' };
+const NB = ' ';
+const FEATURED: CatalogApiQuery = { platform: 'telegram', format: 'post', pageSize: '4' };
+/** Сколько тематик видно сразу; остальные — по кнопке. */
+const TOPICS_SHOWN = 10;
 
-/** Главная: гостю — что это и как работает, вошедшему — сразу его кабинет. */
+/** Главная: гостю — поиск блогеров и как это работает, вошедшему — сразу его кабинет. */
 export function HomePage() {
   const session = useSession();
   if (session.status === 'loading') return <PageLoader />;
@@ -30,62 +32,155 @@ function Landing() {
   return (
     <div className="home">
       <Hero />
+      <Featured />
       <Steps />
       <Audiences />
-      <Featured />
       <Guarantees />
+      <Closing />
     </div>
   );
 }
 
+/** Ссылка в каталог с фильтрами — тот же адрес, что каталог пишет сам (features/catalog/catalogFilters). */
+function catalogLink(params: Record<string, string>): string {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '')).toString();
+  return query ? `/catalog?${query}` : '/catalog';
+}
+
+function weekAhead(): { from: string; to: string } {
+  const from = todayInTashkent();
+  const end = parseDateOnly(from);
+  end.setDate(end.getDate() + 6);
+  return { from, to: toDateOnly(end) };
+}
+
+/** Первый экран как у больших бирж: обещание, в центре поиск «площадка + тематика», под ним быстрые подборки и тематики. */
 function Hero() {
-  const [week] = useState(() => demoWeek());
-  const [day, setDay] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [platform, setPlatform] = useState<PlatformCode>('telegram');
+  const [topic, setTopic] = useState<TopicCode | ''>('');
+  const [allTopics, setAllTopics] = useState(false);
+  const [week] = useState(weekAhead);
+
+  const search = (event: FormEvent) => {
+    event.preventDefault();
+    void navigate(catalogLink({ platform: platform === 'telegram' ? '' : platform, topic }));
+  };
+
+  const quick = [
+    { label: 'Telegram-каналы', to: '/catalog' },
+    { label: 'Instagram', to: catalogLink({ platform: 'instagram' }) },
+    { label: 'Ташкент', to: catalogLink({ city: 'Ташкент' }) },
+    { label: 'Свободны на этой неделе', to: catalogLink({ freeFrom: week.from, freeTo: week.to }) },
+    { label: `До${NB}500${NB}000${NB}сум`, to: catalogLink({ maxPrice: '500000', sort: 'priceAsc' }) },
+    { label: 'Только подтверждённые', to: catalogLink({ verifiedOnly: 'true' }) },
+  ];
+  const topics = allTopics ? TOPICS : TOPICS.slice(0, TOPICS_SHOWN);
 
   return (
     <section className="home-hero" aria-labelledby="home-title">
-      <div className="home-hero__text">
-        <h1 id="home-title" className="home-hero__title">
-          {`Реклама у${NB}блогеров Узбекистана с${NB}оплатой после выхода поста`}
-        </h1>
-        <p className="home-hero__lead">
-          {`Выберите блогера и${NB}свободный день. Деньги ждут на${NB}площадке и${NB}уходят блогеру, только когда вы подтвердили публикацию.`}
-        </p>
-        <div className="home-hero__actions">
-          <Link className="btn btn--primary" to="/catalog">
-            <span className="btn__label">Найти блогера</span>
-          </Link>
-          <Link className="btn btn--secondary" to="/register?as=blogger">
-            <span className="btn__label">Я блогер</span>
-          </Link>
-        </div>
-      </div>
+      <h1 id="home-title" className="home-hero__title">
+        {`Реклама у${NB}блогеров Узбекистана с${NB}оплатой после выхода поста`}
+      </h1>
+      <p className="home-hero__lead">
+        {`Найдите блогера, отправьте заявку — деньги ждут на${NB}площадке и${NB}уходят блогеру, только когда реклама вышла.`}
+      </p>
 
-      <Card level="panel" className="home-deal" aria-label="Как выглядит заказ">
-        <div className="home-deal__head">
-          <div>
-            <p className="home-deal__who">@tashkent_eats</p>
-            <p className="home-deal__format">{`Пост в${NB}Telegram-канале, закреп на${NB}24${NB}часа`}</p>
-          </div>
-          <p className="home-deal__price">{formatMoney(SAMPLE_PRICE)}</p>
-        </div>
-        <AvailabilityPicker days={week} value={day} onChange={setDay} legend="Свободные дни блогера" />
-        <p className="home-deal__note">
-          <ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />
-          {day
-            ? `Выход ${formatOnDate(day)}. Блогер получит деньги после вашего подтверждения.`
-            : `Так выглядит заказ: блогер, формат, цена и${NB}его свободные дни. Выберите день.`}
-        </p>
-      </Card>
+      <form className="home-search" role="search" aria-label="Поиск блогеров" onSubmit={search}>
+        <Select
+          label="Площадка"
+          className="home-search__field"
+          value={platform}
+          options={PLATFORMS.map((code) => ({ value: code, label: PLATFORM_LABEL[code] }))}
+          onChange={(event) => setPlatform(event.target.value as PlatformCode)}
+        />
+        <Select
+          label="Тематика"
+          className="home-search__field"
+          value={topic}
+          options={[{ value: '', label: 'Любая' }, ...TOPICS.map((t) => ({ value: t.code, label: t.label }))]}
+          onChange={(event) => setTopic(event.target.value as TopicCode | '')}
+        />
+        <button type="submit" className="btn btn--primary home-search__submit">
+          <Search size={18} strokeWidth={2} aria-hidden="true" />
+          <span className="btn__label">Найти блогеров</span>
+        </button>
+      </form>
+
+      <nav className="home-quick" aria-label="Быстрый подбор">
+        <ul>
+          {quick.map((item) => (
+            <li key={item.label}>
+              <Link className="home-quick__link" to={item.to}>
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="home-topics">
+        <h2 className="home-topics__title" id="topics-title">
+          Тематики
+        </h2>
+        <ul className="home-topics__list" aria-labelledby="topics-title">
+          {topics.map(({ code, label, icon: Icon }) => (
+            <li key={code}>
+              <Link className="home-topic" to={catalogLink({ topic: code })}>
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="home-topics__more" aria-expanded={allTopics} onClick={() => setAllTopics((open) => !open)}>
+          {allTopics ? 'Свернуть' : `Все тематики (${TOPICS.length})`}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Несколько блогеров из настоящего каталога; каталог пуст или не ответил — раздела нет. */
+function Featured() {
+  const back = useBackState('Главная');
+  const page = useQuery({ queryKey: catalogKeys.search(FEATURED), queryFn: ({ signal }) => catalogApi.search(FEATURED, signal), staleTime: 60_000 });
+  if (!page.data || page.data.items.length === 0) return null;
+
+  return (
+    <section className="home-row" aria-labelledby="featured-title">
+      <h2 id="featured-title" className="home-row__title">
+        Сейчас в каталоге
+      </h2>
+      <div className="home-featured">
+        <ol className="home-featured__list">
+          {page.data.items.map((item) => (
+            <li key={item.profileId}>
+              <BloggerRow
+                blogger={toSummary(item)}
+                headingLevel={3}
+                action={
+                  <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
+                    <span className="btn__label">Профиль</span>
+                  </Link>
+                }
+              />
+            </li>
+          ))}
+        </ol>
+        <Link className="home-featured__all" to="/catalog">
+          Весь каталог
+        </Link>
+      </div>
     </section>
   );
 }
 
 const STEPS = [
-  { title: 'Выбираете блогера и день', text: 'Каталог показывает охваты, уровень их проверки, цену формата и свободные даты.' },
-  { title: 'Оплачиваете через Payme или Click', text: 'Деньги замораживаются на площадке, на каждую оплату приходит чек.' },
-  { title: 'Блогер публикует рекламу', text: 'Задача, пометка «Реклама» и переписка — в карточке заказа.' },
-  { title: 'Вы подтверждаете — блогер получает деньги', text: 'Не согласны с постом — открываете спор, решает модератор.' },
+  { title: 'Находите блогера', text: 'Подписчики и просмотры с пометкой, кто их проверил, цена формата и свободные дни.' },
+  { title: 'Отправляете заявку', text: 'Что рекламируете и задача. Денег за заявку не берём.' },
+  { title: 'Блогер принял — деньги в эскроу', text: 'Сумма замораживается на площадке и ждёт выхода рекламы.' },
+  { title: 'Реклама вышла — блогер получает деньги', text: 'Не согласны с постом — открываете спор, решает модератор.' },
 ];
 
 function Steps() {
@@ -127,7 +222,7 @@ function Audiences() {
         <div className="home-audience">
           <h3>Блогерам</h3>
           <ul>
-            <li>Заказы приходят с готовой задачей и оплатой — без переписки о предоплате.</li>
+            <li>Заявки приходят с готовой задачей, деньги замораживаются, как только вы приняли заявку.</li>
             <li>Вы сами задаёте цены по форматам и дни, когда готовы выпустить рекламу.</li>
             <li>Деньги выводятся на банковский счёт.</li>
           </ul>
@@ -140,43 +235,8 @@ function Audiences() {
   );
 }
 
-/** Несколько блогеров из настоящего каталога; каталог пуст или не ответил — раздела нет. */
-function Featured() {
-  const back = useBackState('Главная');
-  const page = useQuery({ queryKey: catalogKeys.search(FEATURED), queryFn: ({ signal }) => catalogApi.search(FEATURED, signal), staleTime: 60_000 });
-  if (!page.data || page.data.items.length === 0) return null;
-
-  return (
-    <section className="home-row" aria-labelledby="featured-title">
-      <h2 id="featured-title" className="home-row__title">
-        Сейчас в каталоге
-      </h2>
-      <div className="home-featured">
-        <ol className="home-featured__list">
-          {page.data.items.map((item) => (
-            <li key={item.profileId}>
-              <BloggerRow
-                blogger={toSummary(item)}
-                headingLevel={3}
-                action={
-                  <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
-                    <span className="btn__label">Профиль</span>
-                  </Link>
-                }
-              />
-            </li>
-          ))}
-        </ol>
-        <Link className="home-featured__all" to="/catalog">
-          Весь каталог
-        </Link>
-      </div>
-    </section>
-  );
-}
-
 const GUARANTEES = [
-  { icon: ShieldCheck, title: 'Безопасная сделка', text: 'Деньги у площадки, пока вы не подтвердили пост.' },
+  { icon: ShieldCheck, title: 'Безопасная сделка', text: 'Деньги у площадки, пока реклама не вышла.' },
   { icon: FileCheck2, title: 'Чеки на каждую оплату', text: 'Электронный чек Payme или Click — для бухгалтерии.' },
   { icon: BadgeCheck, title: 'Проверка аккаунтов', text: 'Модератор подтверждает, что аккаунт принадлежит блогеру.' },
   { icon: Megaphone, title: 'Пометка «Реклама»', text: 'Напоминаем блогеру отметить публикацию, как требует закон.' },
@@ -199,6 +259,25 @@ function Guarantees() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function Closing() {
+  return (
+    <section className="home-closing" aria-labelledby="closing-title">
+      <h2 id="closing-title" className="home-closing__title">
+        {`Первая заявка блогеру — за${NB}пару минут`}
+      </h2>
+      <p className="home-closing__lead">Регистрация бесплатная. Деньги замораживаются, только когда блогер принял заявку.</p>
+      <div className="home-closing__actions">
+        <Link className="btn btn--primary" to="/catalog">
+          <span className="btn__label">Найти блогера</span>
+        </Link>
+        <Link className="btn btn--secondary" to="/register?as=blogger">
+          <span className="btn__label">Я блогер</span>
+        </Link>
+      </div>
     </section>
   );
 }

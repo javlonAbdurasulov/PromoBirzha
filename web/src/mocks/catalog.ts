@@ -15,23 +15,23 @@ type Item = S['CatalogItemResponse'];
 const DAY = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 
-const NAMES = [
-  ['Азиз Рахимов', 'IT и гаджеты', 'Ташкент'],
-  ['Мадина Алиева', 'Красота и уход', 'Самарканд'],
-  ['Жасур Турсунов', 'Авто', 'Ташкент'],
-  ['Нигора Саидова', 'Мама и дети', 'Бухара'],
-  ['Отабек Хамидов', 'Финансы и бизнес', 'Ташкент'],
-  ['Гульноза Эргашева', 'Путешествия', null],
-  ['Санжар Мирзаев', 'Юмор', 'Наманган'],
-  ['Камола Исмоилова', 'Мода и стиль', 'Ташкент'],
-  ['Бехзод Назаров', 'Спорт и здоровье', 'Фергана'],
-  ['Севара Убайдуллаева', 'Образование', 'Ташкент'],
-] as const;
+const NAMES: readonly (readonly [string, string, string | null, readonly S['TopicCode'][]])[] = [
+  ['Азиз Рахимов', 'IT и гаджеты', 'Ташкент', ['tech']],
+  ['Мадина Алиева', 'Красота и уход', 'Самарканд', ['beauty', 'lifestyle']],
+  ['Жасур Турсунов', 'Авто', 'Ташкент', ['auto']],
+  ['Нигора Саидова', 'Мама и дети', 'Бухара', ['family']],
+  ['Отабек Хамидов', 'Финансы и бизнес', 'Ташкент', ['business']],
+  ['Гульноза Эргашева', 'Путешествия', null, ['travel', 'food']],
+  ['Санжар Мирзаев', 'Юмор', 'Наманган', ['humor']],
+  ['Камола Исмоилова', 'Мода и стиль', 'Ташкент', ['fashion', 'beauty']],
+  ['Бехзод Назаров', 'Спорт и здоровье', 'Фергана', ['fitness', 'health']],
+  ['Севара Убайдуллаева', 'Образование', 'Ташкент', ['education']],
+];
 
 const LEVELS: S['StatsLevel'][] = ['declared', 'screenshots', 'declared', 'deals', 'declared', 'verified'];
 
 function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): Item[] {
-  return NAMES.map(([name, niche, city], i) => {
+  return NAMES.map(([name, niche, city, topics], i) => {
     const subscribers = 4_000 + ((i * 37_919) % 180_000);
     const views = i === 6 ? null : Math.round(subscribers * (0.12 + (i % 4) * 0.06));
     const handle = `blogger_${i + 1}`;
@@ -39,6 +39,7 @@ function staticItems(platform: S['PlatformCode'], format: S['AdFormatCode']): It
       profileId: `0190f7a4-4444-7000-8000-${String(i + 1).padStart(12, '0')}`,
       displayName: name,
       niche,
+      topics: [...topics],
       city,
       channel: {
         platform,
@@ -79,6 +80,7 @@ function profileItems(platform: S['PlatformCode'], format: S['AdFormatCode']): I
         profileId: profile.id,
         displayName: profile.displayName,
         niche: profile.niche,
+        topics: profile.topics,
         city: profile.city,
         channel: {
           platform,
@@ -122,6 +124,7 @@ export const catalogHandlers = [
 
     const q = get('q')?.toLowerCase();
     const city = get('city')?.toLowerCase();
+    const topic = get('topic');
     const minViews = get('minViews');
     const minSubscribers = get('minSubscribers');
     const maxPrice = get('maxPrice');
@@ -133,6 +136,7 @@ export const catalogHandlers = [
       (item) =>
         (!q || `${item.displayName} ${item.niche} ${item.channel.handle}`.toLowerCase().includes(q)) &&
         (!city || item.city?.toLowerCase() === city) &&
+        (!topic || item.topics.some((t) => t.toLowerCase() === topic.toLowerCase())) &&
         (!minViews || (num(item.channel.averageViews) ?? -1) >= Number(minViews)) &&
         (!minSubscribers || Number(item.channel.subscribers) >= Number(minSubscribers)) &&
         (!maxPrice || BigInt(item.price.price.amount) <= BigInt(maxPrice)) &&

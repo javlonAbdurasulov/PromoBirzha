@@ -18,6 +18,7 @@ export type Market = Schemas['MarketResponse'];
 export type PlatformInfo = Schemas['PlatformResponse'];
 export type PlatformCode = Schemas['PlatformCode'];
 export type AdFormatCode = Schemas['AdFormatCode'];
+export type TopicCode = Schemas['TopicCode'];
 export type StatsLevel = Schemas['StatsLevel'];
 export type OwnershipState = Schemas['OwnershipState'];
 export type MoneyDto = Schemas['MoneyDto'];

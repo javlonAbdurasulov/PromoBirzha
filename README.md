@@ -43,7 +43,7 @@ dotnet run --project src/PromoBirzha.Api   # в Development миграции п�
 | Контракт OpenAPI | http://localhost:5080/openapi/v1.json |
 | Логи (Seq) | http://localhost:8081 |
 | RabbitMQ | http://localhost:15672 (promobirzha / promobirzha_dev) |
-| MinIO (S3 API, без веб-консоли) | http://localhost:9000 (promobirzha / promobirzha_dev) |
+| Файлы: MinIO через files-proxy (S3 API, без веб-консоли) | http://localhost:9000 (API: promobirzha-api / promobirzha_api_dev; root promobirzha / promobirzha_dev — только для minio-setup) |
 | Письма (Mailpit): подтверждение почты, сброс пароля | http://localhost:8025 |
 
 Пароли выше — только для локального Docker, порты открыты лишь на 127.0.0.1.
@@ -144,7 +144,15 @@ Telegram локально: создайте бота у @BotFather и задай
 из очереди: тип по содержимому, удаление EXIF и других метаданных из фото, антивирус ClamAV. Показывается только
 проверенный — через `GET /api/files/{id}/content` с проверкой доступа.
 
-Локально: `docker compose up -d` поднимает MinIO (http://localhost:9000) и ClamAV (порт 3310, первый старт — пара минут,
+Изоляция хранилища (ADR 0026): MinIO живёт в закрытой сети `storage` — без выхода в интернет и без доступа к базе,
+Redis и RabbitMQ; своего порта наружу у него нет. Браузер и API ходят к нему через `files-proxy` (nginx) на
+http://localhost:9000: тот пропускает только чтение, загрузку и удаление объектов, режет тело больше 110 МБ, прячет
+админку MinIO и добавляет `nosniff` и CSP `sandbox`. API работает не под root, а под пользователем `promobirzha-api`
+с политикой `files-only` (`deploy/minio/app-policy.json`): только объекты бакета `promobirzha`. Бакет и пользователя
+при каждом `docker compose up` создаёт `minio-setup` (`deploy/minio/setup.sh`). Контейнеры MinIO и прокси — с файловой
+системой только для чтения, без прав Linux и с лимитами памяти и процессов. Тесты (Testcontainers) поднимают свой MinIO под root.
+
+Локально: `docker compose up -d` поднимает MinIO (http://localhost:9000 через files-proxy) и ClamAV (порт 3310, первый старт — пара минут,
 нужно ~1,5 ГБ памяти). Если ClamAV не помещается, в `appsettings.Development.json` поставь `Antivirus:Mode` = `Off` —
 только для своей машины.
 
@@ -231,6 +239,17 @@ npm run build          # продовая сборка в web/dist
 | Вложение в переписке: без текста, до 5 файлов, пока грузится — не отправить; модератор файлы не прикладывает | `pages/orders/attachments.test.tsx` |
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
+
+## Definition of Done правок интерфейса, партия 7 (ADR 0026)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| MinIO в закрытой сети без выхода наружу, снаружи только прокси; API не под root | `docker-compose.yml`, `deploy/minio/*`, `deploy/files-proxy/nginx.conf`; прогон прокси: GET/PUT/DELETE — 200, POST — 403, `/minio/admin` — 404, 120 МБ — 413, заголовки `nosniff` и CSP `sandbox` |
+| Загрузка и показ файлов работают под пользователем `promobirzha-api` | ручная проверка владельцем: `docker compose up -d`, загрузить фото профиля |
+| Тематики: 1–3 из списка, без повторов; без поля не меняются; неверные — 400 | `ProfileDomainTests.Topics_are_one_to_three_known_without_repeats`, `BloggerProfileTests.Topics_are_chosen_from_the_list_and_kept_when_not_sent` |
+| Каталог фильтрует по тематике, отдаёт `topics`; неизвестная тематика — 400 | `CatalogFilterTests` (тематика), `CatalogTests.Topic_filter_finds_bloggers_who_chose_it`, `catalogFilters.test.ts`, `catalog.test.tsx` → «тематика из списка» |
+| Главная: поиск «площадка + тематика» ведёт в каталог с фильтрами; подборки и тематики — ссылки в каталог | `home.test.tsx` |
+| Анкета: без тематики не сохраняется, больше трёх не выбрать | `cabinet.test.tsx` → «без профиля — анкета» |
 
 ## Definition of Done правок интерфейса, партия 6 (ADR 0025)
 

@@ -35,10 +35,13 @@ public sealed partial class DemoDataSeeder(
         "Бобур Жураев", "Наргиза Валиева", "Сардор Ибрагимов", "Юлдуз Олимова", "Жахонгир Каримов", "Гулчехра Пулатова",
     ];
 
-    private static readonly string[] Niches =
+    /// <summary>Заголовок профиля и тематика из общего списка (ADR 0026).</summary>
+    private static readonly (string Title, BloggerTopic Topic)[] Niches =
     [
-        "Еда и рестораны", "IT и гаджеты", "Мода и стиль", "Красота и уход", "Путешествия", "Спорт и здоровье",
-        "Авто", "Финансы и бизнес", "Образование", "Юмор", "Мама и дети", "Недвижимость",
+        ("Еда и рестораны", BloggerTopic.Food), ("IT и гаджеты", BloggerTopic.Tech), ("Мода и стиль", BloggerTopic.Fashion),
+        ("Красота и уход", BloggerTopic.Beauty), ("Путешествия", BloggerTopic.Travel), ("Спорт и здоровье", BloggerTopic.Fitness),
+        ("Авто", BloggerTopic.Auto), ("Финансы и бизнес", BloggerTopic.Business), ("Образование", BloggerTopic.Education),
+        ("Юмор", BloggerTopic.Humor), ("Мама и дети", BloggerTopic.Family), ("Недвижимость", BloggerTopic.RealEstate),
     ];
 
     private static readonly string[] Cities = ["Ташкент", "Ташкент", "Ташкент", "Самарканд", "Бухара", "Наманган", "Андижан", "Фергана", "Нукус"];
@@ -75,7 +78,7 @@ public sealed partial class DemoDataSeeder(
             user.ConfirmEmail(now);
             db.Users.Add(user);
 
-            var niche = Niches[random.Next(Niches.Length)];
+            var (niche, topic) = Niches[random.Next(Niches.Length)];
             var profile = BloggerProfile.Create(user.Id, now);
             profile.UpdateDetails(
                 Names[i],
@@ -83,6 +86,7 @@ public sealed partial class DemoDataSeeder(
                 random.Next(10) == 0 ? null : Cities[random.Next(Cities.Length)],
                 $"Демо-профиль для разработки. Тематика: {niche.ToLowerInvariant()}.",
                 now);
+            profile.SetTopics(random.Next(3) == 0 ? [topic, BloggerTopic.Lifestyle] : [topic], now);
 
             AddChannels(profile, Latin[i], random, currency, now);
             profile.ReplaceAvailability(RandomRanges(random, today), today, now);
