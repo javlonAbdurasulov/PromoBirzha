@@ -2,7 +2,7 @@ import { ShieldCheck, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatDayMonthShort } from '@/shared/lib/date';
 import { formatCompact, formatRating, initials, plural, pluralWord } from '@/shared/lib/format';
-import { formatMoney } from '@/shared/money/formatMoney';
+import { formatPrice } from '@/shared/money/formatMoney';
 import { BadgeChips } from './BadgeChips';
 import type { BloggerSummary } from './types';
 import { VerificationBadge } from './VerificationBadge';
@@ -88,7 +88,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
       </div>
 
       <div className="blogger-row__offer">
-        <p className="blogger-row__price">{formatMoney(blogger.price)}</p>
+        <p className="blogger-row__price">{formatPrice(blogger.price)}</p>
         {blogger.priceTerms && <p className="blogger-row__terms">{blogger.priceTerms}</p>}
         <p className="blogger-row__date">
           {blogger.nearestFreeDate ? `свободно с ${formatDayMonthShort(blogger.nearestFreeDate)}` : 'нет свободных дат'}

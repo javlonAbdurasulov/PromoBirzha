@@ -39,7 +39,7 @@ describe('каталог блогеров', () => {
     const dilnoza = screen.getByRole('heading', { name: '@dilnoza_eats, аккаунт подтверждён' }).closest('article') as HTMLElement;
     expect(within(dilnoza).getByText(/≈\s12\sтыс\.\sпросмотров/)).toBeInTheDocument();
     expect(within(dilnoza).getByText('по скриншотам')).toBeInTheDocument();
-    expect(within(dilnoza).getByText('1 200 000 сум')).toBeInTheDocument();
+    expect(within(dilnoza).getByText('1,2 млн сум')).toBeInTheDocument();
     expect(within(dilnoza).getByText('закреп 24 ч, не удалять 7 дней')).toBeInTheDocument();
     expect(within(dilnoza).getByText('Новый на платформе, 0 сделок')).toBeInTheDocument();
     expect(within(dilnoza).getByRole('link', { name: 'Профиль: @dilnoza_eats' })).toHaveAttribute(

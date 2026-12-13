@@ -1,4 +1,4 @@
-import { formatMoney, formatMoneyCompact, minorUnitDigits, toDecimalString } from './formatMoney';
+import { formatMoney, formatMoneyCompact, formatPrice, minorUnitDigits, toDecimalString } from './formatMoney';
 
 /** Intl ставит неразрывные пробелы; для сравнения приводим к обычным. */
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -57,3 +57,21 @@ describe('formatMoneyCompact', () => {
     expect(plain(formatMoneyCompact({ amount: '120000000', currency: 'UZS' }))).toBe('1,2 млн сум');
   });
 });
+
+describe('formatPrice', () => {
+  const sums = (value: number) => ({ amount: String(value * 100), currency: 'UZS' });
+  const plain = (text: string) => text.replace(/\u00a0/g, ' ');
+
+  it('круглые цены — коротко: млн и тыс.', () => {
+    expect(plain(formatPrice(sums(1_200_000)))).toBe('1,2 млн сум');
+    expect(plain(formatPrice(sums(1_250_000)))).toBe('1,25 млн сум');
+    expect(plain(formatPrice(sums(850_000)))).toBe('850 тыс. сум');
+    expect(plain(formatPrice(sums(950)))).toBe('950 сум');
+  });
+
+  it('если коротко неточно — полная сумма, чтобы не обманывать', () => {
+    expect(plain(formatPrice(sums(1_249_000)))).toBe('1 249 000 сум');
+    expect(plain(formatPrice({ amount: '100050', currency: 'UZS' }))).toBe('1 000,5 сум');
+  });
+});
+

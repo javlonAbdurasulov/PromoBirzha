@@ -18,7 +18,7 @@ describe('публичный профиль блогера', () => {
     const telegram = screen.getByRole('link', { name: /@dilnoza_eats/ }).closest('li') as HTMLElement;
     expect(within(telegram).getByText('≈ 12,4 тыс. просмотров')).toBeInTheDocument();
     expect(within(telegram).getByText('по скриншотам')).toBeInTheDocument();
-    expect(within(telegram).getByText(/1 200 000/)).toBeInTheDocument();
+    expect(within(telegram).getByText(/1,2\sмлн\sсум/)).toBeInTheDocument();
 
     const instagram = screen.getByRole('link', { name: /@dilnoza\.eats/ }).closest('li') as HTMLElement;
     expect(within(instagram).getByText('Владение аккаунтом ещё не подтверждено')).toBeInTheDocument();

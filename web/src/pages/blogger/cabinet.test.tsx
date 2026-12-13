@@ -195,7 +195,7 @@ describe('кабинет блогера', () => {
     await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
 
     expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
-    expect(screen.getByText(/из цены 4\s000\s000\sсум наличными/)).toBeInTheDocument();
+    expect(screen.getByText(/из цены 4\sмлн\sсум наличными/)).toBeInTheDocument();
     expect(sent).toEqual({
       prices: [
         {
