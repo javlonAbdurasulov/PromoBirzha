@@ -76,3 +76,23 @@ export function formatMoneyCompact(money: Money, locale = 'ru-RU'): string {
   const label = CURRENCY_LABELS[money.currency] ?? money.currency;
   return `${formatted}${NO_BREAK_SPACE}${label}`;
 }
+
+/**
+ * Цена для витрины: «1,2 млн сум», «850 тыс. сум», «950 сум» (меньше тысячи — как есть).
+ * Только если короткая запись точная: 1 249 000 так и пишем — «1 249 000 сум», чтобы «1,2 млн» не обманывало.
+ * Там, где человек платит или видит баланс (окно заказа, кошелёк, заказ), — всегда полная сумма: formatMoney.
+ */
+export function formatPrice(money: Money, locale = 'ru-RU'): string {
+  const digits = minorUnitDigits(money.currency);
+  const minor = BigInt(toDecimalString(money.amount, 0));
+  const unit = 10n ** BigInt(digits);
+  if (minor % unit !== 0n) return formatMoney(money, { locale });
+  const major = minor / unit;
+  const absolute = major < 0n ? -major : major;
+  const step = absolute >= 1_000_000n ? 1_000_000n : absolute >= 1_000n ? 1_000n : 0n;
+  // До двух знаков после запятой: 1,25 млн — точно, 1,249 млн — уже нет.
+  if (step === 0n || (absolute * 100n) % step !== 0n) return formatMoney(money, { locale });
+  const formatted = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }).format(Number(major));
+  const label = CURRENCY_LABELS[money.currency] ?? money.currency;
+  return `${formatted}${NO_BREAK_SPACE}${label}`;
+}

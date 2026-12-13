@@ -51,7 +51,7 @@ describe('заказы', () => {
     await signIn('company@example.com');
     renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
 
-    await user.click(await screen.findByRole('button', { name: /^Заказать: Reels, .*из цены 1\s000\s000\sсум наличными/ }));
+    await user.click(await screen.findByRole('button', { name: /^Заказать: Reels, .*из цены 1\sмлн\sсум наличными/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Заявка на размещение' });
     expect(within(dialog).getByText(/платформа эту часть не гарантирует/)).toBeInTheDocument();
     expect(within(dialog).getByText(/1\s500\s000\sсум заморозятся/)).toBeInTheDocument();

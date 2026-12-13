@@ -2,7 +2,7 @@ import { toNumber } from '@/shared/api/required';
 import type { ChannelStats, PriceInfo, PlatformCode } from '@/shared/api/types';
 import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 import { formatCompact, plural, pluralWord } from '@/shared/lib/format';
-import { formatMoney } from '@/shared/money/formatMoney';
+import { formatPrice } from '@/shared/money/formatMoney';
 import { formatLabel } from './labels';
 
 const SUBSCRIBERS = { one: 'подписчик', few: 'подписчика', many: 'подписчиков' };
@@ -58,14 +58,14 @@ export function priceTerms(platform: PlatformCode, price: PriceInfo): string {
   if (price.note) parts.push(price.note);
   const daily = toNumber(price.dailyLimit) ?? 1;
   if (daily > 1) parts.push(`до ${daily} в день`);
-  if (price.cash) parts.push(`из цены ${formatMoney(price.cash)} наличными`);
+  if (price.cash) parts.push(`из цены ${formatPrice(price.cash)} наличными`);
   return parts.join(', ');
 }
 
 /** Сколько компания платит через сайт при заказе: полная цена без наличной части. */
 export const priceOnline = (price: PriceInfo) => price.online ?? price.price;
 
-export const priceAmount = (price: PriceInfo) => formatMoney(price.price);
+export const priceAmount = (price: PriceInfo) => formatPrice(price.price);
 
 /** «не удалять 7 дней» или, при 0, «не удалять никогда». */
 export function keepText(days: number): string {

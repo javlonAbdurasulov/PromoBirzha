@@ -61,6 +61,6 @@ describe('статистика блогера', () => {
 
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Изменить цены' }));
-    expect(await screen.findByText(/У похожих блогеров обычно 800 000 сум – 1 500 000 сум \(12 блогеров, 24 тыс\.–96 тыс\. подписчиков\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/У похожих блогеров обычно 800\sтыс\.\sсум – 1,5\sмлн\sсум \(12 блогеров, 24 тыс\.–96 тыс\. подписчиков\)/)).toBeInTheDocument();
   });
 });

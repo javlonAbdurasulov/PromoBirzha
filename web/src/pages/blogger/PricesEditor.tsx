@@ -9,7 +9,7 @@ import { statsApi, statsKeys } from '@/features/stats/statsApi';
 import { toNumber } from '@/shared/api/required';
 import type { AdFormatCode, OwnChannel, PriceHint, PriceItem } from '@/shared/api/types';
 import { formatCompact, plural } from '@/shared/lib/format';
-import { formatMoney } from '@/shared/money/formatMoney';
+import { formatPrice } from '@/shared/money/formatMoney';
 import { Button, Checkbox, FormAlert, TextField, useToast } from '@/shared/ui';
 import { useProfileCache } from './useProfileCache';
 
@@ -238,5 +238,5 @@ const BLOGGERS = { one: 'блогер', few: 'блогера', many: 'блоге
 function priceHintText(hint: PriceHint): string {
   const from = formatCompact(toNumber(hint.subscribersFrom) ?? 0, 0);
   const to = formatCompact(toNumber(hint.subscribersTo) ?? 0, 0);
-  return `У похожих блогеров обычно ${formatMoney(hint.from)} – ${formatMoney(hint.to)} (${plural(toNumber(hint.bloggers) ?? 0, BLOGGERS)}, ${from}–${to} подписчиков)`;
+  return `У похожих блогеров обычно ${formatPrice(hint.from)} – ${formatPrice(hint.to)} (${plural(toNumber(hint.bloggers) ?? 0, BLOGGERS)}, ${from}–${to} подписчиков)`;
 }

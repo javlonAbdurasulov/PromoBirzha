@@ -72,6 +72,6 @@ describe('условия цены', () => {
 
   it('наличная часть видна в условиях', () => {
     const withCash = { ...price(null, null), cash: { amount: '40000000', currency: 'UZS' } };
-    expect(priceTerms('telegram', withCash)).toMatch(/^Пост в канале, из цены 400\s000\sсум наличными$/);
+    expect(priceTerms('telegram', withCash)).toMatch(/^Пост в канале, из цены 400\sтыс\.\sсум наличными$/);
   });
 });
