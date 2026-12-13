@@ -91,6 +91,33 @@ public sealed class CatalogTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Topic_filter_finds_bloggers_who_chose_it()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var marker = NewMarker();
+
+        await BloggerAsync(client, $"Еда {marker}", $"{marker}_food", 20_000, 5_000, "50000000", topics: ["food"]);
+        await BloggerAsync(client, $"Гаджеты {marker}", $"{marker}_tech", 30_000, 6_000, "60000000", topics: ["tech", "food"]);
+        await BloggerAsync(client, $"Без тематик {marker}", $"{marker}_none", 40_000, 7_000, "70000000");
+
+        Assert.Equal(
+            new[] { $"Гаджеты {marker}", $"Еда {marker}" },
+            Names(await SearchAsync(client, $"q={marker}&topic=food&sort=subscribersDesc")));
+        Assert.Equal(new[] { $"Гаджеты {marker}" }, Names(await SearchAsync(client, $"q={marker}&topic=TECH")));
+        Assert.Empty(Names(await SearchAsync(client, $"q={marker}&topic=gaming")));
+
+        var row = (await SearchAsync(client, $"q={marker}&topic=tech")).GetProperty("items")[0];
+        Assert.Equal(new[] { "tech", "food" }, row.GetProperty("topics").EnumerateArray().Select(t => t.GetString()).ToArray());
+
+        var without = (await SearchAsync(client, $"q={marker}_none")).GetProperty("items")[0];
+        Assert.Empty(without.GetProperty("topics").EnumerateArray());
+
+        var invalid = await client.Http.GetAsync("/api/catalog/bloggers?topic=cooking");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Recommended_order_puts_confirmed_accounts_first_and_verified_only_filter_keeps_them()
     {
         await using var api = postgres.CreateApi();

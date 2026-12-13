@@ -29,8 +29,11 @@ public sealed class CatalogQuery
     /// <summary>Формат: post, story, video. По умолчанию — первый формат площадки.</summary>
     public string? Format { get; set; }
 
-    /// <summary>Поиск по имени, тематике и имени аккаунта.</summary>
+    /// <summary>Поиск по имени, заголовку профиля и имени аккаунта.</summary>
     public string? Q { get; set; }
+
+    /// <summary>Тематика из общего списка (lifestyle, food, …): блогеры, у которых она выбрана.</summary>
+    public string? Topic { get; set; }
 
     public string? City { get; set; }
 
@@ -79,6 +82,7 @@ public sealed record CatalogItemResponse(
     Guid ProfileId,
     string DisplayName,
     string Niche,
+    IReadOnlyList<TopicCode> Topics,
     string? City,
     CatalogChannelResponse Channel,
     PriceResponse Price,

@@ -263,6 +263,40 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Topics_are_chosen_from_the_list_and_kept_when_not_sent()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var token = await BloggerWithProfileAsync(client);
+
+        object Body(object? topics) => new { displayName = "Дилноза Каримова", niche = "Обзоры кафе Ташкента", topics };
+        static string?[] Topics(JsonElement profile) => profile.GetProperty("topics").EnumerateArray().Select(t => t.GetString()).ToArray();
+
+        // Повтор отбрасывается, порядок выбора сохраняется.
+        var saved = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, Body(new[] { "food", "travel", "food" }));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var profile = await JsonAsync(saved);
+        Assert.Equal(new[] { "food", "travel" }, Topics(profile));
+
+        // Старый клиент без поля topics тематики не стирает.
+        var withoutField = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, new { displayName = "Дилноза", niche = "Еда" });
+        Assert.Equal(new[] { "food", "travel" }, Topics(await JsonAsync(withoutField)));
+
+        var publicProfile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{profile.GetProperty("id").GetString()}"));
+        Assert.Equal(new[] { "food", "travel" }, Topics(publicProfile));
+
+        foreach (var invalid in new object[] { Array.Empty<string>(), new[] { "food", "travel", "tech", "auto" } })
+        {
+            var rejected = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, Body(invalid));
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.True((await AuthClient.ReadProblemAsync(rejected)).Errors!.ContainsKey("topics"));
+        }
+
+        var unknown = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile", token, Body(new[] { "cooking" }));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task Stale_version_gets_409_instead_of_overwriting()
     {
         await using var api = postgres.CreateApi();

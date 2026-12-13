@@ -3,6 +3,7 @@ import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { MonthCalendar, VerificationBadge } from '@/entities';
+import { topicLabels } from '@/features/catalog/topics';
 import { addDays, expandRanges } from '@/features/profile/calendar';
 import { mainChannelOf } from '@/features/profile/mainChannel';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
@@ -101,6 +102,13 @@ export function BloggerPublicPage() {
           {data.niche}
           {data.city && <span className="public__city">, {data.city}</span>}
         </p>
+        {topicLabels(data.topics).length > 0 && (
+          <ul className="public__topics" aria-label="Тематики">
+            {topicLabels(data.topics).map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        )}
         <TrustLine profile={data} />
         {data.hasVerifiedChannel && (
           <p className="public__trust">

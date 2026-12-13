@@ -52,6 +52,17 @@ describe('каталог блогеров', () => {
     expect(router.state.location.search).toContain('maxPrice=1000000');
   });
 
+  it('тематика из списка уходит в запрос и в адрес, с главной приходит готовой', async () => {
+    const user = userEvent.setup();
+    const query = lastQuery();
+    const { router } = await openCatalog();
+
+    await user.selectOptions(screen.getByLabelText('Тематика'), 'Технологии');
+    await waitFor(() => expect(query()?.searchParams.get('topic')).toBe('tech'));
+    expect(await screen.findByRole('heading', { name: 'Нашли 1 блогер' })).toBeInTheDocument();
+    expect(router.state.location.search).toContain('topic=tech');
+  });
+
   it('площадка и формат: Instagram показывает форматы, формат уходит в запрос', async () => {
     const user = userEvent.setup();
     const query = lastQuery();

@@ -3,68 +3,139 @@
   gap: var(--space-8);
 }
 
-/* ───────── Первый экран: обещание слева, живой пример заказа справа ───────── */
+/* ───────── Первый экран: обещание и поиск по центру, под ним подборки и тематики ───────── */
 .home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: var(--space-7);
-  align-items: center;
-  padding-top: var(--space-5);
-}
-.home-hero__text {
-  display: grid;
+  justify-items: center;
   gap: var(--space-5);
-  align-content: start;
+  padding-top: var(--space-7);
+  text-align: center;
 }
 .home-hero__title {
-  max-width: 15ch;
-  font: 800 clamp(2.4rem, 5.4vw, var(--text-xl)) / 1.02 var(--font-display);
+  max-width: 20ch;
+  font: 800 clamp(2.2rem, 5vw, var(--text-xl)) / 1.04 var(--font-display);
   font-variation-settings: 'SHRP' 100;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 .home-hero__lead {
-  max-width: 44ch;
+  max-width: 52ch;
   font-size: var(--text-md);
   line-height: 1.45;
   color: var(--color-text-2);
+  text-wrap: pretty;
 }
-.home-hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.home-deal {
+
+/* Поиск: одна панель «площадка | тематика | найти», как у больших бирж */
+.home-search {
   display: grid;
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  width: min(100%, 760px);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  text-align: left;
 }
-.home-deal__head {
+.home-search__field {
+  min-width: 0;
+}
+.home-search__submit {
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding-inline: var(--space-5);
+}
+
+/* Быстрые подборки — готовые ссылки в каталог с фильтрами */
+.home-quick ul {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.home-deal__who {
-  font: 700 var(--text-md) / 1.2 var(--font-display);
-}
-.home-deal__format {
-  font-size: var(--text-xs);
-  color: var(--color-text-2);
-}
-.home-deal__price {
-  font: 800 var(--text-md) / 1.2 var(--font-display);
-  font-variant-numeric: tabular-nums;
-}
-.home-deal__note {
-  display: flex;
+  justify-content: center;
   gap: var(--space-2);
-  align-items: flex-start;
-  font-size: var(--text-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-quick__link {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 var(--text-xs) / 1.3 var(--font-text);
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.home-quick__link:hover {
+  border-color: var(--ishkor);
+  color: var(--ishkor-deep);
+}
+
+/* Тематики с иконками */
+.home-topics {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.home-topics__title {
+  font: 700 var(--text-sm) / 1.2 var(--font-display);
   color: var(--color-text-2);
 }
-.home-deal__note svg {
+/* Ровно 5 в ряд на компьютере: 10 и 20 тематик ложатся полными рядами */
+.home-topics__list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-topic {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 var(--text-xs) / 1.25 var(--font-text);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+.home-topic svg {
   flex: none;
   color: var(--ishkor);
+}
+.home-topic:hover {
+  border-color: var(--ishkor);
+  box-shadow: var(--shadow-rest);
+}
+.home-quick__link:focus-visible,
+.home-topic:focus-visible,
+.home-topics__more:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.home-topics__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ishkor-deep);
+  font: 600 var(--text-xs) / 1.3 var(--font-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 /* ───────── Разделы как в журнале: название слева, содержимое справа ───────── */
@@ -177,13 +248,48 @@
   font-size: var(--text-xs);
 }
 
+/* ───────── Финальный призыв ───────── */
+.home-closing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-5);
+  border-radius: var(--radius-panel);
+  background: var(--ishkor-wash);
+  text-align: center;
+}
+.home-closing__title {
+  font: 800 var(--text-lg) / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.home-closing__lead {
+  max-width: 48ch;
+  color: var(--color-text-2);
+}
+.home-closing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
 @media (max-width: 860px) {
   .home {
     gap: var(--space-7);
   }
-  .home-hero,
   .home-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .home-hero {
+    padding-top: var(--space-5);
+  }
+  .home-search {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: var(--radius-card);
+  }
+  .home-topics__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .home-row {
     gap: var(--space-4);

@@ -13,6 +13,8 @@ internal sealed class CatalogRow
 
     public string Niche { get; init; } = string.Empty;
 
+    public string[] Topics { get; init; } = [];
+
     public string? City { get; init; }
 
     public Guid? AvatarFileId { get; init; }
@@ -87,6 +89,7 @@ internal static class CatalogSql
                     p."Id" AS "ProfileId",
                     p."DisplayName",
                     p."Niche",
+                    p."Topics",
                     p."City",
                     p."AvatarFileId",
                     c."Handle",
@@ -167,6 +170,17 @@ internal static class CatalogSql
             where.Append("""
 
                       AND (p."DisplayName" ILIKE @search OR p."Niche" ILIKE @search OR c."Handle" ILIKE @search)
+                """);
+        }
+
+        if (filter.Topic is { } topic)
+        {
+            // Имя члена enum, как его хранит EF. Столбец — character varying(16)[], массив справа того же типа:
+            // @> сравнивает только одинаковые массивы и так использует GIN-индекс ix_blogger_profiles_topics.
+            parameters.Add(new NpgsqlParameter<string>("topic", topic.ToString()));
+            where.Append("""
+
+                      AND p."Topics" @> ARRAY[@topic]::character varying(16)[]
                 """);
         }
 

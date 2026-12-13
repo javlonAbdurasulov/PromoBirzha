@@ -40,6 +40,36 @@ public sealed class CatalogFilterTests
         Assert.True(result.Error.FieldErrors!.ContainsKey("platform"));
     }
 
+    [Theory]
+    [InlineData("food", BloggerTopic.Food)]
+    [InlineData("realEstate", BloggerTopic.RealEstate)]
+    [InlineData("CITYNEWS", BloggerTopic.CityNews)]
+    public void Topic_is_a_name_from_the_list(string topic, BloggerTopic expected)
+    {
+        Assert.Equal(expected, CatalogFilter.Parse(new CatalogQuery { Topic = topic }, Today).Value.Topic);
+    }
+
+    [Theory]
+    [InlineData("4")]
+    [InlineData("food,tech")]
+    [InlineData("cooking")]
+    public void Unknown_topic_is_a_field_error(string topic)
+    {
+        var result = CatalogFilter.Parse(new CatalogQuery { Topic = topic }, Today);
+
+        Assert.True(result.IsFailure);
+        Assert.True(result.Error.FieldErrors!.ContainsKey("topic"));
+    }
+
+    [Fact]
+    public void Topic_changes_the_cache_key()
+    {
+        var food = CatalogFilter.Parse(new CatalogQuery { Topic = "food" }, Today).Value;
+        var tech = CatalogFilter.Parse(new CatalogQuery { Topic = "tech" }, Today).Value;
+
+        Assert.NotEqual(food.CacheKey(Today), tech.CacheKey(Today));
+    }
+
     [Fact]
     public void Free_dates_are_clamped_to_today_and_one_date_means_one_day()
     {

@@ -17,6 +17,9 @@ public sealed class BloggerProfile : Entity
     public const int CityMaxLength = 80;
     public const int AboutMaxLength = 1000;
 
+    /// <summary>Сколько тематик из общего списка может выбрать блогер (ADR 0026).</summary>
+    public const int MaxTopics = 3;
+
     /// <summary>Имя удалённого аккаунта — в профиле, отзывах и новых упоминаниях.</summary>
     public const string DeletedName = "Аккаунт удалён";
 
@@ -38,7 +41,11 @@ public sealed class BloggerProfile : Entity
 
     public string DisplayName { get; private set; } = string.Empty;
 
+    /// <summary>Заголовок профиля своими словами («Обзоры ресторанов Ташкента»). До ADR 0026 — «тематика».</summary>
     public string Niche { get; private set; } = string.Empty;
+
+    /// <summary>Тематики из общего списка, 1–<see cref="MaxTopics"/>, в порядке выбора. Пусто — анкета заполнена до ADR 0026.</summary>
+    public BloggerTopic[] Topics { get; private set; } = [];
 
     public string? City { get; private set; }
 
@@ -119,6 +126,20 @@ public sealed class BloggerProfile : Entity
         Touch(now);
     }
 
+    /// <summary>Тематики из общего списка: без повторов, от одной до <see cref="MaxTopics"/>, только известные.</summary>
+    public Result SetTopics(IReadOnlyCollection<BloggerTopic> topics, DateTimeOffset now)
+    {
+        var distinct = topics.Distinct().ToArray();
+        if (distinct.Length is 0 or > MaxTopics || !distinct.All(t => Enum.IsDefined(t)))
+        {
+            return Result.Failure(ProfileErrors.TopicsInvalid);
+        }
+
+        Topics = distinct;
+        Touch(now);
+        return Result.Success();
+    }
+
     /// <summary>
     /// Аккаунт удалён: имя, тематика, город, описание, фото и свободные даты стираются, цены снимаются —
     /// профиль пропадает из каталога. Площадки остаются: на них ссылаются прошлые сделки.
@@ -127,6 +148,7 @@ public sealed class BloggerProfile : Entity
     {
         DisplayName = DeletedName;
         Niche = string.Empty;
+        Topics = [];
         City = null;
         About = null;
         Phone = null;

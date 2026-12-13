@@ -39,6 +39,35 @@ public enum StatsLevel
     Deals = 4,
 }
 
+/// <summary>
+/// Тематика блогера из общего списка (ADR 0026): lifestyle, beauty, fashion, food, travel, family, fitness, health,
+/// humor, music, movies, education, business, tech, auto, gaming, pets, home, realEstate, cityNews.
+/// </summary>
+[JsonConverter(typeof(CamelCaseEnumConverter<TopicCode>))]
+public enum TopicCode
+{
+    Lifestyle = 1,
+    Beauty = 2,
+    Fashion = 3,
+    Food = 4,
+    Travel = 5,
+    Family = 6,
+    Fitness = 7,
+    Health = 8,
+    Humor = 9,
+    Music = 10,
+    Movies = 11,
+    Education = 12,
+    Business = 13,
+    Tech = 14,
+    Auto = 15,
+    Gaming = 16,
+    Pets = 17,
+    Home = 18,
+    RealEstate = 19,
+    CityNews = 20,
+}
+
 // ───────── Справочник ─────────
 
 public sealed record PlatformResponse(PlatformCode Code, string Name, bool AdsAllowed, IReadOnlyList<AdFormatCode> Formats);
@@ -51,14 +80,19 @@ public sealed record MarketResponse(string Code, string Currency, IReadOnlyList<
 /// Анкета блогера. <c>version</c> — из последнего ответа: если профиль успели изменить в другой вкладке, придёт 409.
 /// Пустой <c>version</c> — без проверки (первое сохранение).
 /// </summary>
-/// <summary>Анкета блогера. <c>phone</c> — телефон для связи (+998 и 9 цифр): нужен, чтобы самому заказывать рекламу.</summary>
+/// <summary>
+/// <c>phone</c> — телефон для связи (+998 и 9 цифр): нужен, чтобы самому заказывать рекламу.
+/// <c>niche</c> — заголовок профиля своими словами. <c>topics</c> — 1–3 тематики из общего списка (ADR 0026);
+/// не передано — тематики не меняются (старые клиенты).
+/// </summary>
 public sealed record SaveBloggerProfileRequest(
     string DisplayName,
     string Niche,
     string? City,
     string? About,
     uint? Version = null,
-    string? Phone = null);
+    string? Phone = null,
+    IReadOnlyList<TopicCode>? Topics = null);
 
 /// <summary>
 /// Площадка. <c>handle</c> — имя аккаунта или ссылка на него. Средние просмотры — за <c>statsPeriodDays</c> дней
@@ -127,6 +161,7 @@ public sealed record OwnBloggerProfileResponse(
     Guid Id,
     string DisplayName,
     string Niche,
+    IReadOnlyList<TopicCode> Topics,
     string? City,
     string? About,
     bool HasVerifiedChannel,
@@ -158,6 +193,7 @@ public sealed record PublicBloggerProfileResponse(
     Guid Id,
     string DisplayName,
     string Niche,
+    IReadOnlyList<TopicCode> Topics,
     string? City,
     string? About,
     bool HasVerifiedChannel,

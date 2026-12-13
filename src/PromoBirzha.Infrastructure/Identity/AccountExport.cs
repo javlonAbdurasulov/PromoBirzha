@@ -135,6 +135,7 @@ internal static class AccountExport
                 blogger.Id,
                 blogger.DisplayName,
                 blogger.Niche,
+                topics = blogger.Topics.Select(t => t.ToString()),
                 blogger.City,
                 blogger.About,
                 blogger.CreatedAt,

@@ -42,7 +42,7 @@ internal sealed class CatalogService(
         }
 
         var page = await CachedAsync(
-            "search:v2:" + filter.CacheKey(today),
+            "search:v3:" + filter.CacheKey(today),
             () => LoadPageAsync(filter, today, cancellationToken),
             cancellationToken);
         return Result.Success(page);
@@ -110,6 +110,7 @@ internal sealed class CatalogService(
                 row.ProfileId,
                 row.DisplayName,
                 row.Niche,
+                ParseTopics(row.Topics),
                 row.City,
                 new CatalogChannelResponse(
                     filter.Platform.ToCode(),
@@ -190,6 +191,7 @@ internal sealed class CatalogService(
         ProfileId = reader.GetFieldValue<Guid>(reader.GetOrdinal("ProfileId")),
         DisplayName = reader.GetString(reader.GetOrdinal("DisplayName")),
         Niche = reader.GetString(reader.GetOrdinal("Niche")),
+        Topics = reader.GetFieldValue<string[]>(reader.GetOrdinal("Topics")),
         City = RefOrNull<string>(reader, "City"),
         AvatarFileId = ValueOrNull<Guid>(reader, "AvatarFileId"),
         Handle = reader.GetString(reader.GetOrdinal("Handle")),
@@ -222,6 +224,13 @@ internal sealed class CatalogService(
         var ordinal = reader.GetOrdinal(column);
         return reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<T>(ordinal);
     }
+
+    /// <summary>Неизвестные имена (например, тематику убрали из списка) пропускаем, а не роняем каталог.</summary>
+    private static IReadOnlyList<TopicCode> ParseTopics(string[] names) => names
+        .Select(name => Enum.TryParse<BloggerTopic>(name, out var topic) && Enum.IsDefined(topic) ? topic : (BloggerTopic?)null)
+        .OfType<BloggerTopic>()
+        .Select(topic => topic.ToCode())
+        .ToList();
 
     private static StatsLevel ParseStatsLevel(string value) =>
         Enum.TryParse<StatsVerification>(value, out var level) ? (StatsLevel)(int)level : StatsLevel.Declared;
