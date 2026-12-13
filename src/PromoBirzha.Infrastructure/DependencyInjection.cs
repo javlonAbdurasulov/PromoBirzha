@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddScoped<ICompanyProfileService, CompanyProfileService>();
         services.AddScoped<IModerationService, ModerationService>();
         services.AddScoped<IProfileMediaService, ProfileMediaService>();
+        services.AddScoped<IPortfolioService, PortfolioService>();
         services.AddScoped<IStatsReviewService, StatsReviewService>();
 
         services.AddOptions<CatalogOptions>()

@@ -97,6 +97,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapAuthEndpoints();
 app.MapProfileEndpoints();
+app.MapPortfolioEndpoints();
 app.MapCatalogEndpoints();
 app.MapPaymentEndpoints();
 app.MapProviderEndpoints();

@@ -88,6 +88,35 @@ public sealed partial class DemoDataSeeder(
                 now);
             profile.SetTopics(random.Next(3) == 0 ? [topic, BloggerTopic.Lifestyle] : [topic], now);
 
+            // Языки, «О себе» блоками и портфолио (ADR 0029) — чтобы профиль в разработке выглядел живым.
+            profile.SetLanguages(random.Next(3) switch
+            {
+                0 => [ContentLanguage.Uzbek],
+                1 => [ContentLanguage.Russian],
+                _ => [ContentLanguage.Uzbek, ContentLanguage.Russian],
+            }, now);
+            if (random.Next(2) == 0)
+            {
+                profile.UpdateStory(
+                    "Подписчики — в основном Ташкент, 18–35 лет.",
+                    random.Next(2) == 0 ? "Evos, Korzinka, Uzum" : null,
+                    "Не рекламирую ставки и алкоголь.",
+                    "Текст согласую заранее, одна правка бесплатно.",
+                    now);
+            }
+
+            var works = random.Next(0, 4);
+            for (var work = 0; work < works; work++)
+            {
+                var item = PortfolioItem.Create(
+                    profile.Id,
+                    $"https://t.me/{Latin[i]}_telegram/{100 + work}",
+                    work == 0 ? "Обзор нового места" : "Реклама для местного бренда",
+                    random.Next(3_000, 60_000),
+                    now);
+                db.PortfolioItems.Add(item.Value);
+            }
+
             AddChannels(profile, Latin[i], random, currency, now);
             profile.ReplaceAvailability(RandomRanges(random, today), today, now);
 

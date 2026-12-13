@@ -164,10 +164,15 @@ public static partial class PlatformRules
         return HostMatches(platform, host) || (platform == Platform.YouTube && host == "youtu.be");
     }
 
+    /// <summary>Площадка, на которой лежит публикация по этой ссылке; null — не ссылка на пост одной из площадок.</summary>
+    public static Platform? PlatformOfPublication(string? value) =>
+        Enum.GetValues<Platform>().Cast<Platform?>().FirstOrDefault(platform => IsPublicationUrl(platform!.Value, value));
+
     private static bool HostMatches(Platform platform, string host) => platform switch
     {
         Platform.Instagram => host is "instagram.com" or "www.instagram.com",
-        Platform.TikTok => host is "tiktok.com" or "www.tiktok.com" or "m.tiktok.com",
+        // vm. и vt. — короткие ссылки «Поделиться» из приложения TikTok.
+        Platform.TikTok => host is "tiktok.com" or "www.tiktok.com" or "m.tiktok.com" or "vm.tiktok.com" or "vt.tiktok.com",
         Platform.YouTube => host is "youtube.com" or "www.youtube.com" or "m.youtube.com",
         Platform.Telegram => host is "t.me" or "telegram.me",
         _ => false,

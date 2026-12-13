@@ -70,5 +70,24 @@ describe('публичный профиль блогера', () => {
     await waitFor(() => expect(views).toEqual([`/api/bloggers/${DEMO_BLOGGER_ID}/views`]));
     server.events.removeAllListeners();
   });
+
+  it('язык контента, лучшие работы с отметкой сделки и плеером YouTube по нажатию, блоки о себе', async () => {
+    const user = userEvent.setup();
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+
+    expect(await screen.findByText('Контент на узбекском и русском')).toBeInTheDocument();
+    const works = screen.getByRole('region', { name: 'Лучшие работы' });
+    const items = within(works).getAllByRole('listitem');
+    expect(within(items[0] as HTMLElement).getByText(/^Сделка через сайт, ноябрь 2026/)).toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).getByText('≈ 45 тыс. просмотров — со слов блогера')).toBeInTheDocument();
+    expect(within(works).queryByTitle('Обзор уличной еды Чорсу')).not.toBeInTheDocument();
+
+    await user.click(within(works).getByRole('button', { name: 'Смотреть: Обзор уличной еды Чорсу' }));
+    expect(within(works).getByTitle('Обзор уличной еды Чорсу')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+
+    const story = screen.getByRole('region', { name: 'Подробнее о блогере' });
+    expect(within(story).getByText('Evos, Safia, Korzinka')).toBeInTheDocument();
+    expect(within(story).queryByText('Как работаю')).not.toBeInTheDocument();
+  });
 });
 

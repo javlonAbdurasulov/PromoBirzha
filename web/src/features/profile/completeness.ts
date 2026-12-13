@@ -25,6 +25,13 @@ export function profileCompleteness(profile: OwnBloggerProfile, now: Date = new 
     { key: 'about', label: 'О себе', why: 'Чем полезна реклама у вас и какая аудитория.', done: Boolean(profile.about?.trim()), to: '/blogger' },
     { key: 'topics', label: 'Тематики', why: 'По ним вас находят в каталоге и на главной.', done: profile.topics.length > 0, to: '/blogger' },
     { key: 'city', label: 'Город', why: 'Заказчики часто ищут блогеров своего города.', done: Boolean(profile.city?.trim()), to: '/blogger' },
+    {
+      key: 'languages',
+      label: 'Язык контента',
+      why: 'Заказчики выбирают блогеров по языку аудитории.',
+      done: (profile.languages ?? []).length > 0,
+      to: '/blogger',
+    },
     { key: 'channel', label: 'Площадка', why: 'Без площадки вас нет в каталоге.', done: profile.channels.length > 0, to: '/blogger/channels' },
     { key: 'price', label: 'Цена хотя бы одного формата', why: 'В каталоге показываются только блогеры с ценой.', done: priced, to: '/blogger/channels' },
     {

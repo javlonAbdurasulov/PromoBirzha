@@ -1,4 +1,5 @@
-import type { AdFormatCode, PlatformCode, TopicCode } from '@/shared/api/types';
+import type { AdFormatCode, ContentLanguageCode, PlatformCode, TopicCode } from '@/shared/api/types';
+import { isLanguageCode } from '@/features/profile/languages';
 import { sumsToMinor } from '@/features/profile/money';
 import { isTopicCode } from './topics';
 
@@ -15,6 +16,8 @@ export interface CatalogFilters {
   q: string;
   /** Тематика из общего списка; '' — любая. */
   topic: TopicCode | '';
+  /** Язык контента (ADR 0029); '' — любой. */
+  language: ContentLanguageCode | '';
   city: string;
   minViews: string;
   minSubscribers: string;
@@ -92,6 +95,7 @@ export function readFilters(params: URLSearchParams, defaultPerPage: PerPage = P
     format: FORMATS.includes(params.get('format') as AdFormatCode) ? (params.get('format') as AdFormatCode) : null,
     q: (params.get('q') ?? '').slice(0, 60),
     topic: isTopicCode(params.get('topic')) ? (params.get('topic') as TopicCode) : '',
+    language: isLanguageCode(params.get('language')) ? (params.get('language') as ContentLanguageCode) : '',
     city: (params.get('city') ?? '').slice(0, 80),
     minViews: digits(params.get('minViews')),
     minSubscribers: digits(params.get('minSubscribers')),
@@ -112,6 +116,7 @@ export function writeFilters(filters: CatalogFilters): URLSearchParams {
   if (filters.format) params.set('format', filters.format);
   if (filters.q.trim()) params.set('q', filters.q.trim());
   if (filters.topic) params.set('topic', filters.topic);
+  if (filters.language) params.set('language', filters.language);
   if (filters.city) params.set('city', filters.city);
   if (filters.minViews) params.set('minViews', filters.minViews);
   if (filters.minSubscribers) params.set('minSubscribers', filters.minSubscribers);
@@ -130,6 +135,7 @@ export interface CatalogApiQuery {
   format?: AdFormatCode;
   q?: string;
   topic?: TopicCode;
+  language?: ContentLanguageCode;
   city?: string;
   minViews?: string;
   minSubscribers?: string;
@@ -148,6 +154,7 @@ export function toApiQuery(filters: CatalogFilters): CatalogApiQuery {
   if (filters.format) query.format = filters.format;
   if (filters.q.trim()) query.q = filters.q.trim();
   if (filters.topic) query.topic = filters.topic;
+  if (filters.language) query.language = filters.language;
   if (filters.city) query.city = filters.city;
   if (filters.minViews) query.minViews = filters.minViews;
   if (filters.minSubscribers) query.minSubscribers = filters.minSubscribers;
@@ -178,6 +185,7 @@ export function activeFilterCount(filters: CatalogFilters): number {
   return [
     filters.q.trim(),
     filters.topic,
+    filters.language,
     filters.city,
     filters.minViews,
     filters.minSubscribers,
@@ -193,6 +201,7 @@ export function clearFilters(filters: CatalogFilters): CatalogFilters {
     ...filters,
     q: '',
     topic: '',
+    language: '',
     city: '',
     minViews: '',
     minSubscribers: '',

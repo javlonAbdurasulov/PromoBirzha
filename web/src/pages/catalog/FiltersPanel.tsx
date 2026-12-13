@@ -3,6 +3,7 @@ import type { components } from '@/shared/api/schema';
 import { groupDigits } from '@/features/profile/money';
 import type { CatalogFilters } from '@/features/catalog/catalogFilters';
 import { TOPICS } from '@/features/catalog/topics';
+import { LANGUAGES } from '@/features/profile/languages';
 import { toDateOnly } from '@/shared/lib/date';
 import { Button, Checkbox, Select, TextField } from '@/shared/ui';
 
@@ -55,6 +56,13 @@ export function FiltersPanel({ id, open, filters, cities, onChange, onClear }: F
         value={filters.topic}
         options={[{ value: '', label: 'Любая' }, ...TOPICS.map((t) => ({ value: t.code, label: t.label }))]}
         onChange={(event) => onChange({ topic: event.target.value as CatalogFilters['topic'] })}
+      />
+
+      <Select
+        label="Язык контента"
+        value={filters.language}
+        options={[{ value: '', label: 'Любой' }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.label }))]}
+        onChange={(event) => onChange({ language: event.target.value as CatalogFilters['language'] })}
       />
 
       <Select label="Город" value={filters.city} options={cityOptions} onChange={(event) => onChange({ city: event.target.value })} />

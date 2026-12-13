@@ -21,6 +21,10 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(p => p.Niche).HasMaxLength(BloggerProfile.NicheMaxLength).IsRequired();
         builder.Property(p => p.City).HasMaxLength(BloggerProfile.CityMaxLength);
         builder.Property(p => p.About).HasMaxLength(BloggerProfile.AboutMaxLength);
+        builder.Property(p => p.Audience).HasMaxLength(BloggerProfile.StoryLongMaxLength);
+        builder.Property(p => p.Brands).HasMaxLength(BloggerProfile.StoryShortMaxLength);
+        builder.Property(p => p.NotAdvertising).HasMaxLength(BloggerProfile.StoryShortMaxLength);
+        builder.Property(p => p.WorkStyle).HasMaxLength(BloggerProfile.StoryLongMaxLength);
         builder.Property(p => p.Phone).HasMaxLength(13);
 
         // Тематики из общего списка (ADR 0026) — массив text[] с именами членов enum, как и другие перечисления.
@@ -29,6 +33,12 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         topics.IsRequired().HasDefaultValueSql("'{}'");
         topics.ElementType().HasConversion<string>().HasMaxLength(16);
         builder.HasIndex(p => p.Topics).HasMethod("gin").HasDatabaseName("ix_blogger_profiles_topics");
+
+        // Языки контента (ADR 0029) — так же, как тематики: массив имён и GIN-индекс для фильтра каталога.
+        var languages = builder.PrimitiveCollection(p => p.Languages);
+        languages.IsRequired().HasDefaultValueSql("'{}'");
+        languages.ElementType().HasConversion<string>().HasMaxLength(16);
+        builder.HasIndex(p => p.Languages).HasMethod("gin").HasDatabaseName("ix_blogger_profiles_languages");
 
         // xmin: PostgreSQL меняет его при каждом обновлении строки — оптимистическая блокировка без своего столбца.
         builder.Property(p => p.Version).IsRowVersion();
@@ -161,3 +171,29 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         builder.Ignore(p => p.TypicalBudget);
     }
 }
+
+/// <summary>Портфолио блогера (ADR 0029): отдельная таблица, профиль удалили — работы удаляются вместе с ним.</summary>
+internal sealed class PortfolioItemConfiguration : IEntityTypeConfiguration<PortfolioItem>
+{
+    public void Configure(EntityTypeBuilder<PortfolioItem> builder)
+    {
+        builder.ToTable("portfolio_items");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        builder.Property(p => p.Url).HasMaxLength(PortfolioItem.UrlMaxLength).IsRequired();
+        builder.Property(p => p.Platform).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.Caption).HasMaxLength(PortfolioItem.CaptionMaxLength).IsRequired();
+        builder.Ignore(p => p.FromDeal);
+
+        builder.HasOne<BloggerProfile>().WithMany().HasForeignKey(p => p.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.ProfileId, p.CreatedAt });
+
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.CoverFileId).OnDelete(DeleteBehavior.SetNull);
+
+        // Одна сделка — одна работа. Заказы не удаляются; если всё же — работа остаётся, без отметки сделки.
+        builder.HasOne<Domain.Orders.Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(p => new { p.ProfileId, p.OrderId }).IsUnique().HasFilter("\"OrderId\" IS NOT NULL");
+    }
+}
+

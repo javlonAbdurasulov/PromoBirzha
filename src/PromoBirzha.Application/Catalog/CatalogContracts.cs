@@ -35,6 +35,9 @@ public sealed class CatalogQuery
     /// <summary>Тематика из общего списка (lifestyle, food, …): блогеры, у которых она выбрана.</summary>
     public string? Topic { get; set; }
 
+    /// <summary>Язык контента: uzbek, russian, english (ADR 0029).</summary>
+    public string? Language { get; set; }
+
     public string? City { get; set; }
 
     /// <summary>Не меньше стольких средних просмотров одной публикации.</summary>

@@ -814,6 +814,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blogger/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Свои работы: из сделок — первыми, затем свежие. */
+        get: operations["GetOwnPortfolio"];
+        put?: never;
+        /** Добавить работу: ссылка https на пост, рилс или видео в Telegram, Instagram, TikTok или YouTube. Не больше 9. */
+        post: operations["AddPortfolioItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/portfolio/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Добавить в работы свою завершённую сделку: ссылка на пост — из заказа, с отметкой «подтверждено сделкой». */
+        post: operations["AddDealToPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/portfolio/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdatePortfolioItem"];
+        post?: never;
+        delete: operations["RemovePortfolioItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/portfolio/{itemId}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Обложка работы: свой проверенный файл назначения portfolioCover; fileId = null — убрать. */
+        put: operations["SetPortfolioCover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/bloggers": {
         parameters: {
             query?: never;
@@ -1539,6 +1607,17 @@ export interface components {
         AccountRole: "blogger" | "company" | "moderator" | "admin";
         /** @enum {unknown} */
         AccountType: "blogger" | "company";
+        AddDealToPortfolioRequest: {
+            /** Format: uuid */
+            orderId: string;
+            caption?: null | string;
+        };
+        AddPortfolioItemRequest: {
+            url: string;
+            caption: string;
+            /** Format: int64 */
+            views?: null | number | string;
+        };
         /** @enum {unknown} */
         AdFormatCode: "post" | "story" | "video";
         ApproveStatsReviewRequest: {
@@ -1716,6 +1795,8 @@ export interface components {
             tin?: null | string;
             phone?: null | string;
         };
+        /** @enum {unknown} */
+        ContentLanguageCode: "uzbek" | "russian" | "english";
         CreateOrderRequest: {
             /** Format: uuid */
             requestId: string;
@@ -1777,7 +1858,7 @@ export interface components {
             expiresAt: string;
         };
         /** @enum {unknown} */
-        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment";
+        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover";
         FileResponse: {
             /** Format: uuid */
             id: string;
@@ -2049,6 +2130,8 @@ export interface components {
             /** @default false */
             primaryChannelChosen: boolean;
             phone?: null | string;
+            languages?: null | components["schemas"]["ContentLanguageCode"][];
+            story?: null | components["schemas"]["ProfileStoryDto"];
         };
         OwnChannelResponse: {
             /** Format: uuid */
@@ -2136,6 +2219,19 @@ export interface components {
             /** Format: int32 */
             searches: number | string;
         };
+        PortfolioItemResponse: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            platform: components["schemas"]["PlatformCode"];
+            caption: string;
+            /** Format: int64 */
+            views: null | number | string;
+            coverUrl: null | string;
+            fromDeal: boolean;
+            /** Format: date */
+            dealOn: null | string;
+        };
         PriceHintResponse: {
             /** Format: uuid */
             channelId: string;
@@ -2185,6 +2281,12 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        ProfileStoryDto: {
+            audience: null | string;
+            brands: null | string;
+            notAdvertising: null | string;
+            workStyle: null | string;
+        };
         PublicBloggerProfileResponse: {
             /** Format: uuid */
             id: string;
@@ -2204,6 +2306,9 @@ export interface components {
             primaryChannelId?: null | string;
             booked?: null | components["schemas"]["BookedSlotsDto"][];
             badges?: null | components["schemas"]["BadgeCode"][];
+            languages?: null | components["schemas"]["ContentLanguageCode"][];
+            story?: null | components["schemas"]["ProfileStoryDto"];
+            portfolio?: null | components["schemas"]["PortfolioItemResponse"][];
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -2295,6 +2400,8 @@ export interface components {
             version?: null | number | string;
             phone?: null | string;
             topics?: null | components["schemas"]["TopicCode"][];
+            languages?: null | components["schemas"]["ContentLanguageCode"][];
+            story?: null | components["schemas"]["ProfileStoryDto"];
         };
         SaveChannelRequest: {
             platform: components["schemas"]["PlatformCode"];
@@ -2494,6 +2601,11 @@ export interface components {
         TwoFactorSetupResponse: {
             secret: string;
             otpauthUri: string;
+        };
+        UpdatePortfolioItemRequest: {
+            caption: string;
+            /** Format: int64 */
+            views?: null | number | string;
         };
         WalletResponse: {
             available: components["schemas"]["MoneyDto"];
@@ -4630,6 +4742,254 @@ export interface operations {
             };
         };
     };
+    GetOwnPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioItemResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddPortfolioItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPortfolioItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddDealToPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDealToPortfolioRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePortfolioItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortfolioItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemovePortfolioItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetPortfolioCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SearchBloggers: {
         parameters: {
             query?: {
@@ -4637,6 +4997,7 @@ export interface operations {
                 format?: string;
                 q?: string;
                 topic?: string;
+                language?: string;
                 city?: string;
                 minViews?: string;
                 minSubscribers?: string;

@@ -109,6 +109,16 @@ const FORMATS: Record<S['PlatformCode'], S['AdFormatCode'][]> = {
   youTube: ['video'],
 };
 
+/** Языки контента для фильтра заглушки: у профилей — из анкеты, у статичных — по очереди узбекский, русский, оба. */
+const LANGUAGE_OF = {
+  get: (profileId: string): string[] => {
+    const profile = allProfiles().find((p) => p.id === profileId);
+    if (profile) return profile.languages ?? [];
+    const index = Number(profileId.slice(-2)) || 0;
+    return [['uzbek'], ['russian'], ['uzbek', 'russian']][index % 3] ?? [];
+  },
+};
+
 const num = (value: number | string | null) => (value === null ? null : Number(value));
 
 export const catalogHandlers = [
@@ -127,6 +137,7 @@ export const catalogHandlers = [
     const q = get('q')?.toLowerCase();
     const city = get('city')?.toLowerCase();
     const topic = get('topic');
+    const language = get('language');
     const minViews = get('minViews');
     const minSubscribers = get('minSubscribers');
     const maxPrice = get('maxPrice');
@@ -139,6 +150,7 @@ export const catalogHandlers = [
         (!q || `${item.displayName} ${item.niche} ${item.channel.handle}`.toLowerCase().includes(q)) &&
         (!city || item.city?.toLowerCase() === city) &&
         (!topic || item.topics.some((t) => t.toLowerCase() === topic.toLowerCase())) &&
+        (!language || (LANGUAGE_OF.get(item.profileId) ?? []).includes(language)) &&
         (!minViews || (num(item.channel.averageViews) ?? -1) >= Number(minViews)) &&
         (!minSubscribers || Number(item.channel.subscribers) >= Number(minSubscribers)) &&
         (!maxPrice || BigInt(item.price.price.amount) <= BigInt(maxPrice)) &&

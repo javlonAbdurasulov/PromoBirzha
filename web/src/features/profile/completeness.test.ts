@@ -47,7 +47,7 @@ describe('заполненность профиля', () => {
       ],
     };
     const { percent, items } = profileCompleteness(profile, NOW);
-    expect(items.filter((item) => !item.done).map((item) => item.key)).toEqual(['price', 'dates', 'fresh']);
-    expect(percent).toBe(70);
+    expect(items.filter((item) => !item.done).map((item) => item.key)).toEqual(['languages', 'price', 'dates', 'fresh']);
+    expect(percent).toBe(64);
   });
 });

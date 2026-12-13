@@ -20,6 +20,10 @@ public sealed class BloggerProfile : Entity
     /// <summary>Сколько тематик из общего списка может выбрать блогер (ADR 0026).</summary>
     public const int MaxTopics = 3;
 
+    /// <summary>Блоки «О себе» (ADR 0029): аудитория и как работаю — подробнее, бренды и запреты — коротко.</summary>
+    public const int StoryLongMaxLength = 500;
+    public const int StoryShortMaxLength = 300;
+
     /// <summary>Имя удалённого аккаунта — в профиле, отзывах и новых упоминаниях.</summary>
     public const string DeletedName = "Аккаунт удалён";
 
@@ -49,7 +53,23 @@ public sealed class BloggerProfile : Entity
 
     public string? City { get; private set; }
 
+    /// <summary>«Кто я»: о себе и о контенте своими словами.</summary>
     public string? About { get; private set; }
+
+    /// <summary>«Моя аудитория» своими словами: кто смотрит, откуда, чем интересуется.</summary>
+    public string? Audience { get; private set; }
+
+    /// <summary>«С кем работал»: бренды и компании.</summary>
+    public string? Brands { get; private set; }
+
+    /// <summary>«Что не рекламирую»: ставки, алкоголь и т. п.</summary>
+    public string? NotAdvertising { get; private set; }
+
+    /// <summary>«Как работаю»: сроки, правки, согласование текста.</summary>
+    public string? WorkStyle { get; private set; }
+
+    /// <summary>Языки контента, 0–3, без повторов (ADR 0029). Пусто — блогер не указал.</summary>
+    public ContentLanguage[] Languages { get; private set; } = [];
 
     /// <summary>Телефон для связи (+998XXXXXXXXX): нужен, когда блогер сам заказывает рекламу у других (ADR 0023).</summary>
     public string? Phone { get; private set; }
@@ -126,6 +146,30 @@ public sealed class BloggerProfile : Entity
         Touch(now);
     }
 
+    /// <summary>Блоки «О себе» кроме «Кто я» (он — в <see cref="UpdateDetails"/>). Длину проверяет вызывающий код.</summary>
+    public void UpdateStory(string? audience, string? brands, string? notAdvertising, string? workStyle, DateTimeOffset now)
+    {
+        Audience = audience;
+        Brands = brands;
+        NotAdvertising = notAdvertising;
+        WorkStyle = workStyle;
+        Touch(now);
+    }
+
+    /// <summary>Языки контента: только известные, без повторов. Пустой список — «не указано».</summary>
+    public Result SetLanguages(IReadOnlyCollection<ContentLanguage> languages, DateTimeOffset now)
+    {
+        var distinct = languages.Distinct().ToArray();
+        if (distinct.Length != languages.Count || !distinct.All(l => Enum.IsDefined(l)))
+        {
+            return Result.Failure(ProfileErrors.LanguagesInvalid);
+        }
+
+        Languages = distinct;
+        Touch(now);
+        return Result.Success();
+    }
+
     /// <summary>Тематики из общего списка: без повторов, от одной до <see cref="MaxTopics"/>, только известные.</summary>
     public Result SetTopics(IReadOnlyCollection<BloggerTopic> topics, DateTimeOffset now)
     {
@@ -151,6 +195,11 @@ public sealed class BloggerProfile : Entity
         Topics = [];
         City = null;
         About = null;
+        Audience = null;
+        Brands = null;
+        NotAdvertising = null;
+        WorkStyle = null;
+        Languages = [];
         Phone = null;
         AvatarFileId = null;
         CoverFileId = null;

@@ -5,10 +5,11 @@ import { z } from 'zod';
 import { applyServerErrors } from '@/features/auth/serverErrors';
 import { MAX_TOPICS, TOPIC_CODES } from '@/features/catalog/topics';
 import { formatPhone } from '@/features/orders/orderText';
+import { LANGUAGES } from '@/features/profile/languages';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
-import type { OwnBloggerProfile, TopicCode } from '@/shared/api/types';
-import { Button, Card, FormAlert, TextArea, TextField, useToast } from '@/shared/ui';
+import type { ContentLanguageCode, OwnBloggerProfile, TopicCode } from '@/shared/api/types';
+import { Button, Card, Checkbox, FormAlert, TextArea, TextField, useToast } from '@/shared/ui';
 import { TopicPicker } from './TopicPicker';
 import { useProfileCache } from './useProfileCache';
 
@@ -27,11 +28,16 @@ const schema = z.object({
       error: 'Телефон в Узбекистане: +998 и 9 цифр.',
     }),
   about: z.string().trim().max(1000, { error: 'Не длиннее 1000 символов.' }),
+  languages: z.array(z.string()),
+  audience: z.string().trim().max(500, { error: 'Не длиннее 500 символов.' }),
+  brands: z.string().trim().max(300, { error: 'Не длиннее 300 символов.' }),
+  notAdvertising: z.string().trim().max(300, { error: 'Не длиннее 300 символов.' }),
+  workStyle: z.string().trim().max(500, { error: 'Не длиннее 500 символов.' }),
 });
 
 type Form = z.infer<typeof schema>;
 
-const FIELDS = ['displayName', 'niche', 'topics', 'city', 'phone', 'about'] as const;
+const FIELDS = ['displayName', 'niche', 'topics', 'city', 'phone', 'about', 'languages'] as const;
 
 /** Анкета. Сохраняется с версией профиля: правка из другой вкладки не перезапишется молча. */
 export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) {
@@ -54,6 +60,11 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
       city: profile?.city ?? '',
       phone: profile?.phone ? formatPhone(profile.phone) : '',
       about: profile?.about ?? '',
+      languages: profile?.languages ?? [],
+      audience: profile?.story?.audience ?? '',
+      brands: profile?.story?.brands ?? '',
+      notAdvertising: profile?.story?.notAdvertising ?? '',
+      workStyle: profile?.story?.workStyle ?? '',
     },
     resetOptions: { keepDirtyValues: true },
   });
@@ -68,6 +79,13 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
         city: form.city || null,
         phone: form.phone || null,
         about: form.about || null,
+        languages: form.languages as ContentLanguageCode[],
+        story: {
+          audience: form.audience || null,
+          brands: form.brands || null,
+          notAdvertising: form.notAdvertising || null,
+          workStyle: form.workStyle || null,
+        },
         version: profile?.version ?? null,
       });
       cache.setProfile(saved);
@@ -132,13 +150,65 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
             <TopicPicker value={field.value as TopicCode[]} onChange={field.onChange} error={fieldState.error?.message} />
           )}
         />
-        <TextArea
-          label="О себе"
-          hint="Кто ваша аудитория и какие рекламные интеграции у вас лучше всего работают"
-          maxLength={1000}
-          error={errors.about?.message}
-          {...register('about')}
+        <Controller
+          control={control}
+          name="languages"
+          render={({ field }) => (
+            <fieldset className="cabinet__checks">
+              <legend>Язык контента</legend>
+              <p className="cabinet__text">На каком языке ваши посты и видео. Заказчики ищут по нему в каталоге.</p>
+              <div className="cabinet__checks-row">
+                {LANGUAGES.map((language) => (
+                  <Checkbox
+                    key={language.code}
+                    label={language.label}
+                    checked={field.value.includes(language.code)}
+                    onChange={(event) =>
+                      field.onChange(
+                        event.target.checked
+                          ? LANGUAGES.map((l) => l.code).filter((code) => code === language.code || field.value.includes(code))
+                          : field.value.filter((code) => code !== language.code),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </fieldset>
+          )}
         />
+        <div className="cabinet__story">
+          <h3 className="cabinet__story-title">О себе</h3>
+          <p className="cabinet__text">Заказчик выбирает не только по цифрам. Заполните, что можете, — пустые блоки в профиле не видны.</p>
+          <TextArea
+            label="Кто я"
+            hint="О себе и своём контенте: о чём пишете или снимаете, чем отличаетесь"
+            maxLength={1000}
+            error={errors.about?.message}
+            {...register('about')}
+          />
+          <TextArea
+            label="Моя аудитория"
+            hint="Кто вас смотрит: возраст, города, интересы. Например: «Девушки 20–35, в основном Ташкент»"
+            maxLength={500}
+            error={errors.audience?.message}
+            {...register('audience')}
+          />
+          <TextArea label="С кем работал" hint="Бренды и компании, которые у вас рекламировались" maxLength={300} error={errors.brands?.message} {...register('brands')} />
+          <TextArea
+            label="Что не рекламирую"
+            hint="Например: ставки, алкоголь, финансовые пирамиды"
+            maxLength={300}
+            error={errors.notAdvertising?.message}
+            {...register('notAdvertising')}
+          />
+          <TextArea
+            label="Как работаю"
+            hint="Сроки, согласование текста, сколько правок, что нужно от заказчика"
+            maxLength={500}
+            error={errors.workStyle?.message}
+            {...register('workStyle')}
+          />
+        </div>
         <div>
           <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={profile !== null && !isDirty}>
             {profile ? 'Сохранить анкету' : 'Создать профиль'}

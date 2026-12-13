@@ -7,6 +7,7 @@ import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL, STATUS_TON
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
+import { portfolioApi, portfolioKeys } from '@/features/profile/portfolioApi';
 import { keepText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
@@ -90,6 +91,7 @@ export function OrderPage() {
                 <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span className="visually-hidden"> (откроется в новой вкладке)</span>
               </a>
+              {role === 'blogger' && data.status === 'completed' && <AddToWorks orderId={data.id} />}
             </Card>
           )}
           {(data.canReview || data.reviewedByMe) && <ReviewCard order={data} role={role} />}
@@ -649,3 +651,46 @@ function AdMarking({ role, companyName }: { role: string | null; companyName: st
     </p>
   );
 }
+
+/**
+ * Завершённую сделку — в портфолио (ADR 0029): пост приняла компания, поэтому в профиле он отмечен
+ * «подтверждено сделкой». Имя заказчика в профиле не показываем.
+ */
+function AddToWorks({ orderId }: { orderId: string }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [added, setAdded] = useState(false);
+  const add = useMutation({
+    mutationFn: () => portfolioApi.addDeal({ orderId }),
+    onSuccess: () => {
+      setAdded(true);
+      void queryClient.invalidateQueries({ queryKey: portfolioKeys.own });
+      toast.show('Пост добавлен в «Лучшие работы» с отметкой «подтверждено сделкой».', 'success');
+    },
+    onError: (failure) => {
+      if (failure instanceof ApiError && failure.code === 'portfolio.order_already_added') {
+        setAdded(true);
+        return;
+      }
+      toast.show(describeError(failure), 'error');
+    },
+  });
+
+  if (added) {
+    return (
+      <p className="order__muted">
+        Пост в ваших работах. <Link to="/blogger">Посмотреть в профиле</Link>
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <Button variant="secondary" onClick={() => add.mutate()} loading={add.isPending} loadingLabel="Добавляем">
+        Добавить в мои работы
+      </Button>
+      <p className="order__muted">Заказчики увидят пост в вашем профиле с отметкой «подтверждено сделкой». Имя заказчика не показываем.</p>
+    </div>
+  );
+}
+

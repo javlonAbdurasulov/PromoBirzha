@@ -13,6 +13,7 @@ public enum FilePurposeCode
     CompanyLogo = 3,
     StatsProof = 4,
     ChatAttachment = 5,
+    PortfolioCover = 6,
 }
 
 /// <summary>awaitingUpload → scanning → ready или rejected.</summary>

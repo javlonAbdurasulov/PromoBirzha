@@ -73,6 +73,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<StatsReview> StatsReviews => Set<StatsReview>();
 
+    public DbSet<PortfolioItem> PortfolioItems => Set<PortfolioItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Триграммы для поиска в каталоге по части слова (ILIKE '%кафе%'). Расширение входит в образ postgres.

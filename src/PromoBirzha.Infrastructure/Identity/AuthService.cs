@@ -754,6 +754,12 @@ internal sealed partial class AuthService(
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
         blogger?.Anonymize(now);
+        if (blogger is not null)
+        {
+            // Портфолио — витрина человека, а не материалы сделок: удаляем вместе с профилем (ADR 0029).
+            await db.PortfolioItems.Where(p => p.ProfileId == blogger.Id).ExecuteDeleteAsync(cancellationToken);
+        }
+
         var company = await db.CompanyProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
         company?.Anonymize(now);
 
@@ -761,7 +767,8 @@ internal sealed partial class AuthService(
         // и скриншоты статистики остаются: это материалы прошлых сделок.
         var pictures = await db.StoredFiles
             .Where(f => f.OwnerUserId == userId
-                && (f.Purpose == FilePurpose.Avatar || f.Purpose == FilePurpose.Cover || f.Purpose == FilePurpose.CompanyLogo))
+                && (f.Purpose == FilePurpose.Avatar || f.Purpose == FilePurpose.Cover || f.Purpose == FilePurpose.CompanyLogo
+                    || f.Purpose == FilePurpose.PortfolioCover))
             .ToListAsync(cancellationToken);
         foreach (var picture in pictures)
         {

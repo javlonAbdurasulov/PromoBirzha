@@ -39,6 +39,21 @@ public enum StatsLevel
     Deals = 4,
 }
 
+/// <summary>Язык контента блогера (ADR 0029): uzbek, russian, english.</summary>
+[JsonConverter(typeof(CamelCaseEnumConverter<ContentLanguageCode>))]
+public enum ContentLanguageCode
+{
+    Uzbek = 1,
+    Russian = 2,
+    English = 3,
+}
+
+/// <summary>
+/// Блоки «О себе» кроме «Кто я» (это <c>about</c>), ADR 0029. Пустое — блок не показывается.
+/// <c>audience</c> и <c>workStyle</c> — до 500 символов, <c>brands</c> и <c>notAdvertising</c> — до 300.
+/// </summary>
+public sealed record ProfileStoryDto(string? Audience, string? Brands, string? NotAdvertising, string? WorkStyle);
+
 /// <summary>
 /// Тематика блогера из общего списка (ADR 0026): lifestyle, beauty, fashion, food, travel, family, fitness, health,
 /// humor, music, movies, education, business, tech, auto, gaming, pets, home, realEstate, cityNews.
@@ -92,7 +107,9 @@ public sealed record SaveBloggerProfileRequest(
     string? About,
     uint? Version = null,
     string? Phone = null,
-    IReadOnlyList<TopicCode>? Topics = null);
+    IReadOnlyList<TopicCode>? Topics = null,
+    IReadOnlyList<ContentLanguageCode>? Languages = null,
+    ProfileStoryDto? Story = null);
 
 /// <summary>
 /// Площадка. <c>handle</c> — имя аккаунта или ссылка на него. Средние просмотры — за <c>statsPeriodDays</c> дней
@@ -172,7 +189,9 @@ public sealed record OwnBloggerProfileResponse(
     string? CoverUrl = null,
     Guid? PrimaryChannelId = null,
     bool PrimaryChannelChosen = false,
-    string? Phone = null);
+    string? Phone = null,
+    IReadOnlyList<ContentLanguageCode>? Languages = null,
+    ProfileStoryDto? Story = null);
 
 /// <summary>Какую площадку показывать как основной аккаунт блогера.</summary>
 public sealed record SetPrimaryChannelRequest(Guid ChannelId);
@@ -205,7 +224,35 @@ public sealed record PublicBloggerProfileResponse(
     string? CoverUrl = null,
     Guid? PrimaryChannelId = null,
     IReadOnlyList<BookedSlotsDto>? Booked = null,
-    IReadOnlyList<Stats.BadgeCode>? Badges = null);
+    IReadOnlyList<Stats.BadgeCode>? Badges = null,
+    IReadOnlyList<ContentLanguageCode>? Languages = null,
+    ProfileStoryDto? Story = null,
+    IReadOnlyList<PortfolioItemResponse>? Portfolio = null);
+
+// ───────── Портфолио (ADR 0029) ─────────
+
+/// <summary>
+/// Работа в портфолио. <c>fromDeal</c> — взята из завершённой сделки на сайте (<c>dealOn</c> — день завершения):
+/// ссылку на пост приняла компания. <c>views</c> — просмотры публикации со слов блогера.
+/// </summary>
+public sealed record PortfolioItemResponse(
+    Guid Id,
+    string Url,
+    PlatformCode Platform,
+    string Caption,
+    long? Views,
+    string? CoverUrl,
+    bool FromDeal,
+    DateOnly? DealOn);
+
+/// <summary>Своя работа: ссылка https на пост, рилс или видео в Telegram, Instagram, TikTok или YouTube.</summary>
+public sealed record AddPortfolioItemRequest(string Url, string Caption, long? Views = null);
+
+/// <summary>Изменить подпись и просмотры. Ссылку не меняют — проще удалить и добавить заново.</summary>
+public sealed record UpdatePortfolioItemRequest(string Caption, long? Views = null);
+
+/// <summary>Работа из своей завершённой сделки. <c>caption</c> не указан — «Реклама через сайт».</summary>
+public sealed record AddDealToPortfolioRequest(Guid OrderId, string? Caption = null);
 
 /// <summary>
 /// Сколько мест в дне уже занято оплаченными заказами по площадке и формату (ADR 0023). Свободно = <c>dailyLimit</c> цены

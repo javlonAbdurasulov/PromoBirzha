@@ -2500,6 +2500,315 @@
         }
       }
     },
+    "/api/blogger/portfolio": {
+      "get": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "summary": "\u0421\u0432\u043E\u0438 \u0440\u0430\u0431\u043E\u0442\u044B: \u0438\u0437 \u0441\u0434\u0435\u043B\u043E\u043A \u2014 \u043F\u0435\u0440\u0432\u044B\u043C\u0438, \u0437\u0430\u0442\u0435\u043C \u0441\u0432\u0435\u0436\u0438\u0435.",
+        "operationId": "GetOwnPortfolio",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortfolioItemResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "summary": "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0431\u043E\u0442\u0443: \u0441\u0441\u044B\u043B\u043A\u0430 https \u043D\u0430 \u043F\u043E\u0441\u0442, \u0440\u0438\u043B\u0441 \u0438\u043B\u0438 \u0432\u0438\u0434\u0435\u043E \u0432 Telegram, Instagram, TikTok \u0438\u043B\u0438 YouTube. \u041D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 9.",
+        "operationId": "AddPortfolioItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPortfolioItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/portfolio/deals": {
+      "post": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "summary": "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u0440\u0430\u0431\u043E\u0442\u044B \u0441\u0432\u043E\u044E \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u0443\u044E \u0441\u0434\u0435\u043B\u043A\u0443: \u0441\u0441\u044B\u043B\u043A\u0430 \u043D\u0430 \u043F\u043E\u0441\u0442 \u2014 \u0438\u0437 \u0437\u0430\u043A\u0430\u0437\u0430, \u0441 \u043E\u0442\u043C\u0435\u0442\u043A\u043E\u0439 \u00AB\u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u043E \u0441\u0434\u0435\u043B\u043A\u043E\u0439\u00BB.",
+        "operationId": "AddDealToPortfolio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDealToPortfolioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/portfolio/{itemId}": {
+      "put": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "operationId": "UpdatePortfolioItem",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePortfolioItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "operationId": "RemovePortfolioItem",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/portfolio/{itemId}/cover": {
+      "put": {
+        "tags": [
+          "Blogger portfolio"
+        ],
+        "summary": "\u041E\u0431\u043B\u043E\u0436\u043A\u0430 \u0440\u0430\u0431\u043E\u0442\u044B: \u0441\u0432\u043E\u0439 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0439 \u0444\u0430\u0439\u043B \u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F portfolioCover; fileId = null \u2014 \u0443\u0431\u0440\u0430\u0442\u044C.",
+        "operationId": "SetPortfolioCover",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog/bloggers": {
       "get": {
         "tags": [
@@ -2531,6 +2840,13 @@
           },
           {
             "name": "topic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
             "in": "query",
             "schema": {
               "type": "string"
@@ -4833,6 +5149,48 @@
           "company"
         ]
       },
+      "AddDealToPortfolioRequest": {
+        "required": [
+          "orderId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddPortfolioItemRequest": {
+        "required": [
+          "url",
+          "caption"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "views": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "AdFormatCode": {
         "enum": [
           "post",
@@ -5611,6 +5969,13 @@
           }
         }
       },
+      "ContentLanguageCode": {
+        "enum": [
+          "uzbek",
+          "russian",
+          "english"
+        ]
+      },
       "CreateOrderRequest": {
         "required": [
           "requestId",
@@ -5837,7 +6202,8 @@
           "cover",
           "companyLogo",
           "statsProof",
-          "chatAttachment"
+          "chatAttachment",
+          "portfolioCover"
         ]
       },
       "FileResponse": {
@@ -6989,6 +7355,25 @@
               "null",
               "string"
             ]
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContentLanguageCode"
+            }
+          },
+          "story": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileStoryDto"
+              }
+            ]
           }
         }
       },
@@ -7318,6 +7703,59 @@
           }
         }
       },
+      "PortfolioItemResponse": {
+        "required": [
+          "id",
+          "url",
+          "platform",
+          "caption",
+          "views",
+          "coverUrl",
+          "fromDeal",
+          "dealOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "views": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromDeal": {
+            "type": "boolean"
+          },
+          "dealOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "PriceHintResponse": {
         "required": [
           "channelId",
@@ -7539,6 +7977,41 @@
           }
         }
       },
+      "ProfileStoryDto": {
+        "required": [
+          "audience",
+          "brands",
+          "notAdvertising",
+          "workStyle"
+        ],
+        "type": "object",
+        "properties": {
+          "audience": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "brands": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notAdvertising": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workStyle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PublicBloggerProfileResponse": {
         "required": [
           "id",
@@ -7642,6 +8115,34 @@
             ],
             "items": {
               "$ref": "#/components/schemas/BadgeCode"
+            }
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContentLanguageCode"
+            }
+          },
+          "story": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileStoryDto"
+              }
+            ]
+          },
+          "portfolio": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioItemResponse"
             }
           }
         }
@@ -8014,6 +8515,25 @@
             "items": {
               "$ref": "#/components/schemas/TopicCode"
             }
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContentLanguageCode"
+            }
+          },
+          "story": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileStoryDto"
+              }
+            ]
           }
         }
       },
@@ -8872,6 +9392,26 @@
           }
         }
       },
+      "UpdatePortfolioItemRequest": {
+        "required": [
+          "caption"
+        ],
+        "type": "object",
+        "properties": {
+          "caption": {
+            "type": "string"
+          },
+          "views": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "WalletResponse": {
         "required": [
           "available",
@@ -8979,6 +9519,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Blogger portfolio"
     },
     {
       "name": "Catalog"

@@ -59,6 +59,13 @@ function demoProfile(): OwnProfile {
     topics: ['food', 'lifestyle'],
     city: 'Ташкент',
     about: 'Пишу про кафе и уличную еду Ташкента. Аудитория — 20–35 лет, в основном Ташкент и Самарканд.',
+    languages: ['uzbek', 'russian'],
+    story: {
+      audience: 'Девушки и парни 20–35 лет, в основном Ташкент и Самарканд.',
+      brands: 'Evos, Safia, Korzinka',
+      notAdvertising: 'Ставки, алкоголь, кредиты',
+      workStyle: null,
+    },
     hasVerifiedChannel: true,
     version: 7,
     primaryChannelChosen: false,
@@ -167,6 +174,7 @@ export function resetProfileMocks(): void {
   companies = new Map();
   resetFileMocks();
   demo = demoProfile();
+  portfolios = demoPortfolios();
   seedReviews();
 }
 
@@ -271,6 +279,9 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   booked: [],
   // У демо-блогера — оба значка для заказчика (ADR 0028).
   badges: profile.id === DEMO_BLOGGER_ID ? ['reliable', 'fastResponder'] : [],
+  languages: profile.languages ?? [],
+  story: profile.story ?? null,
+  portfolio: portfolioOf(profile.id),
 });
 
 /** Фото профиля или обложка: проверенный файл нужного назначения или null — убрать. */
@@ -315,6 +326,152 @@ function pendingReviews(): S['PendingStatsReviewResponse'][] {
 }
 
 export const allProfiles = () => [demo, ...own.values()];
+
+// ───────── Портфолио (ADR 0029) ─────────
+function demoPortfolios() {
+  return new Map<string, S['PortfolioItemResponse'][]>([
+  [
+    DEMO_BLOGGER_ID,
+    [
+      {
+        id: '0190f7a4-7777-7000-8000-000000000001',
+        url: 'https://t.me/dilnoza_eats/1520',
+        platform: 'telegram',
+        caption: 'Пост для кофейни Kofe Lab',
+        views: null,
+        coverUrl: null,
+        fromDeal: true,
+        dealOn: '2026-11-20',
+      },
+      {
+        id: '0190f7a4-7777-7000-8000-000000000002',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        platform: 'youTube',
+        caption: 'Обзор уличной еды Чорсу',
+        views: 45000,
+        coverUrl: null,
+        fromDeal: false,
+        dealOn: null,
+      },
+    ],
+  ],
+]);
+}
+
+let portfolios = demoPortfolios();
+
+export const portfolioOf = (profileId: string) => portfolios.get(profileId) ?? [];
+
+/** Работы вошедшего блогера: профиль нужен, работы держим по id профиля. */
+function ownPortfolio(request: Request): { error: Response } | { profileId: string; items: S['PortfolioItemResponse'][] } {
+  const who = withRole(request, 'blogger');
+  if (who.error) return { error: who.error };
+  // Без анкеты в заглушке тоже держим работы — по id пользователя (в тестах заказов анкеты нет).
+  const key = own.get(who.userId)?.id ?? `user:${who.userId}`;
+  const items = portfolios.get(key) ?? [];
+  portfolios.set(key, items);
+  return { profileId: key, items };
+}
+
+const PUBLICATION_HOSTS: Record<string, S['PlatformCode']> = {
+  't.me': 'telegram',
+  'instagram.com': 'instagram',
+  'www.instagram.com': 'instagram',
+  'tiktok.com': 'tikTok',
+  'www.tiktok.com': 'tikTok',
+  'vm.tiktok.com': 'tikTok',
+  'youtube.com': 'youTube',
+  'www.youtube.com': 'youTube',
+  'youtu.be': 'youTube',
+};
+
+export const portfolioHandlers = [
+  http.get('/api/blogger/portfolio', ({ request }) => {
+    const mine = ownPortfolio(request);
+    return 'error' in mine ? mine.error : HttpResponse.json(mine.items);
+  }),
+
+  http.post('/api/blogger/portfolio', async ({ request }) => {
+    const mine = ownPortfolio(request);
+    if ('error' in mine) return mine.error;
+    const body = await json(request);
+    let platform: S['PlatformCode'] | undefined;
+    try {
+      const url = new URL(str(body['url']));
+      platform = url.protocol === 'https:' ? PUBLICATION_HOSTS[url.hostname] : undefined;
+    } catch {
+      platform = undefined;
+    }
+    if (!platform) {
+      return problem(400, 'portfolio.url_invalid', 'Нужна ссылка https на пост, рилс или видео в Telegram, Instagram, TikTok или YouTube.');
+    }
+    if (mine.items.length >= 9) return problem(400, 'portfolio.full', 'В портфолио — не больше 9 работ. Удалите одну, чтобы добавить новую.');
+    const item: S['PortfolioItemResponse'] = {
+      id: newId(),
+      url: str(body['url']),
+      platform,
+      caption: str(body['caption']).trim(),
+      views: (body['views'] as number | null | undefined) ?? null,
+      coverUrl: null,
+      fromDeal: false,
+      dealOn: null,
+    };
+    mine.items.push(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+
+  http.post('/api/blogger/portfolio/deals', async ({ request }) => {
+    const mine = ownPortfolio(request);
+    if ('error' in mine) return mine.error;
+    const body = await json(request);
+    const orderId = str(body['orderId']);
+    if (mine.items.some((i) => i.id === `deal-${orderId}`)) {
+      return problem(409, 'portfolio.order_already_added', 'Эта сделка уже есть в ваших работах.');
+    }
+    const item: S['PortfolioItemResponse'] = {
+      id: `deal-${orderId}`,
+      url: 'https://t.me/aziz_tech/77',
+      platform: 'telegram',
+      caption: 'Реклама через сайт',
+      views: null,
+      coverUrl: null,
+      fromDeal: true,
+      dealOn: new Date().toISOString().slice(0, 10),
+    };
+    mine.items.unshift(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+
+  http.put('/api/blogger/portfolio/:itemId', async ({ request, params }) => {
+    const mine = ownPortfolio(request);
+    if ('error' in mine) return mine.error;
+    const item = mine.items.find((i) => i.id === params['itemId']);
+    if (!item) return problem(404, 'portfolio.not_found', 'Работа не найдена.');
+    const body = await json(request);
+    item.caption = str(body['caption']).trim();
+    item.views = (body['views'] as number | null | undefined) ?? null;
+    return HttpResponse.json(item);
+  }),
+
+  http.put('/api/blogger/portfolio/:itemId/cover', async ({ request, params }) => {
+    const mine = ownPortfolio(request);
+    if ('error' in mine) return mine.error;
+    const item = mine.items.find((i) => i.id === params['itemId']);
+    if (!item) return problem(404, 'portfolio.not_found', 'Работа не найдена.');
+    const body = await json(request);
+    item.coverUrl = body['fileId'] ? `/api/files/${str(body['fileId'])}` : null;
+    return HttpResponse.json(item);
+  }),
+
+  http.delete('/api/blogger/portfolio/:itemId', ({ request, params }) => {
+    const mine = ownPortfolio(request);
+    if ('error' in mine) return mine.error;
+    const index = mine.items.findIndex((i) => i.id === params['itemId']);
+    if (index < 0) return problem(404, 'portfolio.not_found', 'Работа не найдена.');
+    mine.items.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
 
 /** Профиль вошедшего блогера — для других заглушек (статистика кабинета). */
 export function ownBloggerFor(request: Request): { error: Response } | { profile: ReturnType<typeof allProfiles>[number] | null } {
@@ -370,6 +527,8 @@ export const profileHandlers = [
       displayName: str(body['displayName']).trim(),
       niche: str(body['niche']).trim(),
       ...(Array.isArray(body['topics']) ? { topics: body['topics'] as S['TopicCode'][] } : {}),
+      ...(Array.isArray(body['languages']) ? { languages: body['languages'] as S['ContentLanguageCode'][] } : {}),
+      ...(body['story'] && typeof body['story'] === 'object' ? { story: body['story'] as S['ProfileStoryDto'] } : {}),
       city: (body['city'] as string | null) ?? null,
       about: (body['about'] as string | null) ?? null,
       phone: typeof body['phone'] === 'string' ? `+998${body['phone'].replace(/\D/g, '').slice(-9)}` : null,

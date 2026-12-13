@@ -62,4 +62,13 @@ describe('фильтры каталога в адресе', () => {
     expect(nextPageQuery(query, { total: 5000, page: 100, pageSize: 10 })).toBeNull();
     expect(nextPageQuery(query, undefined)).toBeNull();
   });
+
+  it('язык контента — в ссылке, в запросе и считается фильтром', () => {
+    const filters = readFilters(new URLSearchParams('language=uzbek'));
+    expect(toApiQuery(filters)).toEqual({ platform: 'telegram', pageSize: '20', language: 'uzbek' });
+    expect(activeFilterCount(filters)).toBe(1);
+    expect(readFilters(new URLSearchParams('language=klingon')).language).toBe('');
+    expect(clearFilters(filters).language).toBe('');
+  });
 });
+

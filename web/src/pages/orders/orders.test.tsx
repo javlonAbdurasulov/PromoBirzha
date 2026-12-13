@@ -146,6 +146,17 @@ describe('заказы', () => {
     expect(await screen.findByRole('heading', { name: 'Заказ выполнен' })).toBeInTheDocument();
   });
 
+  it('блогер добавляет завершённую сделку в свои работы — один раз', async () => {
+    const user = userEvent.setup();
+    const order = mockOrder({ status: 'completed', publicationUrl: 'https://t.me/dilnoza_eats/120' });
+    await signIn('blogger@example.com');
+    renderApp(`/orders/${order.id}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Добавить в мои работы' }));
+    expect(await screen.findByText(/Пост в ваших работах/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Посмотреть в профиле' })).toHaveAttribute('href', '/blogger');
+  });
+
   it('блогер отказывается с причиной', async () => {
     const user = userEvent.setup();
     const order = mockOrder();

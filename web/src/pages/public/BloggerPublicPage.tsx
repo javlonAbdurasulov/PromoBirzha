@@ -7,6 +7,7 @@ import { findLoadedCatalogItem, type CatalogItem } from '@/features/catalog/cata
 import { topicLabels } from '@/features/catalog/topics';
 import { addDays, expandRanges } from '@/features/profile/calendar';
 import { mainChannelOf } from '@/features/profile/mainChannel';
+import { languagesText } from '@/features/profile/languages';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { freeDays, slotsFor, type DaySlots } from '@/features/profile/slots';
@@ -19,6 +20,7 @@ import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { BackLink, Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
+import { PortfolioGrid, StorySection } from './PortfolioGrid';
 import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
 
@@ -114,6 +116,7 @@ export function BloggerPublicPage() {
           {data.niche}
           {data.city && <span className="public__city">, {data.city}</span>}
         </p>
+        {(data.languages ?? []).length > 0 && <p className="public__languages">Контент {languagesText(data.languages ?? [])}</p>}
         {topicLabels(data.topics).length > 0 && (
           <ul className="public__topics" aria-label="Тематики">
             {topicLabels(data.topics).map((label) => (
@@ -131,6 +134,8 @@ export function BloggerPublicPage() {
         )}
         {data.about && <p className="public__about">{data.about}</p>}
       </header>
+
+      <PortfolioGrid items={data.portfolio ?? []} />
 
       <section className="public__section" aria-labelledby="public-channels">
         <h2 id="public-channels">Площадки и цены</h2>
@@ -160,6 +165,8 @@ export function BloggerPublicPage() {
         <h2 id="public-dates">Свободные даты</h2>
         <FreeDates profile={data} channels={channels} hasFree={upcoming.length > 0} today={today} onOrder={order} />
       </section>
+
+      <StorySection story={data.story} />
 
       <ReviewsSection profile={data} />
 

@@ -217,6 +217,16 @@ internal static class CatalogSql
                 """);
         }
 
+        if (filter.Language is { } language)
+        {
+            // Как тематика: массив character varying(16)[] и GIN-индекс ix_blogger_profiles_languages (ADR 0029).
+            parameters.Add(new NpgsqlParameter<string>("language", language.ToString()));
+            where.Append("""
+
+                      AND p."Languages" @> ARRAY[@language]::character varying(16)[]
+                """);
+        }
+
         if (filter.City is { } city)
         {
             parameters.Add(new NpgsqlParameter<string>("city", city));
