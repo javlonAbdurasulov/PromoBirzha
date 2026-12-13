@@ -108,6 +108,19 @@ public sealed class CatalogFilterTests
             result.Error.FieldErrors!.Keys.Order(StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("5", "200", true)]
+    [InlineData("5", "201", false)]
+    [InlineData("20", "50", true)]
+    [InlineData("20", "51", false)]
+    [InlineData("21", "1", false)]
+    public void Page_size_is_at_most_20_and_pages_reach_the_first_thousand_rows(string pageSize, string page, bool valid)
+    {
+        var result = CatalogFilter.Parse(new CatalogQuery { PageSize = pageSize, Page = page }, Today);
+
+        Assert.Equal(valid, result.IsSuccess);
+    }
+
     [Fact]
     public void Cache_key_ignores_case_of_search_but_not_filters()
     {

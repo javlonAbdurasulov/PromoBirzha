@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url';
-import react from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 // Фронт и API работают с одного адреса (same-origin): в разработке это обеспечивает прокси Vite,
@@ -8,7 +9,9 @@ import { defineConfig } from 'vite';
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:5080';
 
 export default defineConfig({
-  plugins: [react()],
+  // React Compiler сам запоминает вычисления и компоненты: при смене фильтра перерисовывается только то,
+  // что изменилось, без memo и useMemo руками (ADR 0027). Через Babel — стабильная версия компилятора.
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

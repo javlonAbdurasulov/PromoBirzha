@@ -10,7 +10,7 @@ const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'пр�
 const POSTS = { one: 'публикации', few: 'публикациям', many: 'публикациям' };
 const DAYS = { one: 'день', few: 'дня', many: 'дней' };
 
-export function subscribersText(stats: ChannelStats): string {
+export function subscribersText(stats: Pick<ChannelStats, 'subscribers'>): string {
   const count = toNumber(stats.subscribers) ?? 0;
   return `${formatCompact(count)} ${pluralWord(count, SUBSCRIBERS)}`;
 }

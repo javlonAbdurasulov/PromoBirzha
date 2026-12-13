@@ -23,10 +23,43 @@ export interface CatalogFilters {
   freeTo: string;
   verifiedOnly: boolean;
   sort: CatalogSort;
+  /** Сколько блогеров на странице: 5, 10, 15 или 20 — больше сервер не отдаёт (ADR 0027). */
+  perPage: PerPage;
   page: number;
 }
 
-export const PAGE_SIZE = 20;
+export const PER_PAGE_OPTIONS = [5, 10, 15, 20] as const;
+export type PerPage = (typeof PER_PAGE_OPTIONS)[number];
+export const PAGE_SIZE: PerPage = 20;
+
+/** Дальше первой тысячи строк не листаем (как и сервер): по 20 — 50 страниц, по 5 — 200. */
+export const MAX_ROWS = 1000;
+
+export const maxPage = (perPage: number): number => Math.floor(MAX_ROWS / perPage);
+
+const PER_PAGE_KEY = 'catalog.perPage';
+
+const toPerPage = (value: string | null): PerPage | null => {
+  const number = Number(value);
+  return PER_PAGE_OPTIONS.find((option) => option === number) ?? null;
+};
+
+/** Выбор «по сколько» запоминаем в браузере: в следующий раз каталог откроется так же. */
+export function rememberedPerPage(): PerPage {
+  try {
+    return toPerPage(localStorage.getItem(PER_PAGE_KEY)) ?? PAGE_SIZE;
+  } catch {
+    return PAGE_SIZE;
+  }
+}
+
+export function rememberPerPage(perPage: PerPage): void {
+  try {
+    localStorage.setItem(PER_PAGE_KEY, String(perPage));
+  } catch {
+    // Хранилище недоступно (приватный режим) — выбор действует до перехода со страницы.
+  }
+}
 
 export const PLATFORMS: readonly PlatformCode[] = ['telegram', 'instagram', 'tikTok', 'youTube'];
 
@@ -47,9 +80,13 @@ const pick = <T extends string>(value: string | null, allowed: readonly T[], fal
 const digits = (value: string | null) => (value && DIGITS.test(value) ? value : '');
 const date = (value: string | null) => (value && DATE.test(value) ? value : '');
 
-/** Ссылку правят руками: всё непонятное молча заменяем умолчанием, а не показываем ошибку. */
-export function readFilters(params: URLSearchParams): CatalogFilters {
+/**
+ * Ссылку правят руками: всё непонятное молча заменяем умолчанием, а не показываем ошибку.
+ * defaultPerPage — «по сколько», если в ссылке не указано (запомненный выбор человека).
+ */
+export function readFilters(params: URLSearchParams, defaultPerPage: PerPage = PAGE_SIZE): CatalogFilters {
   const page = Number(params.get('page'));
+  const perPage = toPerPage(params.get('perPage')) ?? defaultPerPage;
   return {
     platform: pick(params.get('platform'), PLATFORMS, 'telegram'),
     format: FORMATS.includes(params.get('format') as AdFormatCode) ? (params.get('format') as AdFormatCode) : null,
@@ -63,7 +100,8 @@ export function readFilters(params: URLSearchParams): CatalogFilters {
     freeTo: date(params.get('freeTo')),
     verifiedOnly: params.get('verifiedOnly') === 'true',
     sort: pick(params.get('sort'), SORTS.map((s) => s.value), 'recommended'),
-    page: Number.isInteger(page) && page >= 1 && page <= 50 ? page : 1,
+    perPage,
+    page: Number.isInteger(page) && page >= 1 && page <= maxPage(perPage) ? page : 1,
   };
 }
 
@@ -82,6 +120,7 @@ export function writeFilters(filters: CatalogFilters): URLSearchParams {
   if (filters.freeTo) params.set('freeTo', filters.freeTo);
   if (filters.verifiedOnly) params.set('verifiedOnly', 'true');
   if (filters.sort !== 'recommended') params.set('sort', filters.sort);
+  if (filters.perPage !== PAGE_SIZE) params.set('perPage', String(filters.perPage));
   if (filters.page > 1) params.set('page', String(filters.page));
   return params;
 }
@@ -105,7 +144,7 @@ export interface CatalogApiQuery {
 
 /** Запрос к API. Пустые фильтры не отправляем: ключ кэша и ссылка в логах — короче. */
 export function toApiQuery(filters: CatalogFilters): CatalogApiQuery {
-  const query: CatalogApiQuery = { platform: filters.platform, pageSize: String(PAGE_SIZE) };
+  const query: CatalogApiQuery = { platform: filters.platform, pageSize: String(filters.perPage) };
   if (filters.format) query.format = filters.format;
   if (filters.q.trim()) query.q = filters.q.trim();
   if (filters.topic) query.topic = filters.topic;
@@ -120,6 +159,18 @@ export function toApiQuery(filters: CatalogFilters): CatalogApiQuery {
   if (filters.sort !== 'recommended') query.sort = filters.sort;
   if (filters.page > 1) query.page = String(filters.page);
   return query;
+}
+
+/**
+ * Запрос следующей страницы — чтобы загрузить её заранее, пока человек смотрит текущую.
+ * null — следующей нет (последняя страница или дальше тысячи строк).
+ */
+export function nextPageQuery(query: CatalogApiQuery, page: { total: number | string; page: number | string; pageSize: number | string } | undefined): CatalogApiQuery | null {
+  if (!page) return null;
+  const size = Number(page.pageSize) || PAGE_SIZE;
+  const current = Number(page.page) || 1;
+  const pages = Math.min(maxPage(size), Math.ceil((Number(page.total) || 0) / size));
+  return current < pages ? { ...query, page: String(current + 1) } : null;
 }
 
 /** Сколько фильтров включено — для кнопки «Фильтры (3)» на телефоне. Площадка, формат и сортировка не считаются. */

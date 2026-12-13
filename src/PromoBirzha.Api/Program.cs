@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PromoBirzha.Api.Auth;
 using PromoBirzha.Api.Catalog;
 using PromoBirzha.Api.Files;
+using PromoBirzha.Api.Http;
 using PromoBirzha.Api.Observability;
 using PromoBirzha.Api.Notifications;
 using PromoBirzha.Api.Orders;
@@ -43,6 +44,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddAuthorizationPolicies();
 builder.Services.AddAuthRateLimiting();
 builder.Services.AddFrontendCors(builder.Configuration);
+builder.Services.AddPublicReads();
 
 // Переписка и статусы заказов в реальном времени. Один экземпляр API; несколько — через Redis-backplane (BACKLOG).
 builder.Services.AddSignalR();
@@ -77,6 +79,8 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+// Сжатие и «304, не менялось» — только для публичного чтения: каталог, профиль, отзывы, рынок (ADR 0027).
+app.UsePublicReads();
 
 if (!app.Environment.IsProduction())
 {

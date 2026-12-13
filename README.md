@@ -240,6 +240,16 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done партии 8 — скорость, этап 1 (ADR 0027)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Не больше 20 на странице; листание до 1000 строк (по 5 — 200 страниц) | `CatalogFilterTests.Page_size_is_at_most_20_and_pages_reach_the_first_thousand_rows`, `catalogFilters.test.ts` |
+| Выбор «по 5/10/15/20»: в запросе, в адресе, запоминается | `catalog.test.tsx` → «по сколько на странице» |
+| Публичное чтение сжато (br, gzip) и отвечает 304 по ETag; кабинет — без сжатия и ETag | `PublicReadsTests` |
+| Следующая страница каталога и профиль грузятся заранее; шапка профиля — сразу | `catalog.test.tsx` → «сортировка и страницы», «профиль начинает грузиться при наведении» |
+| React Compiler включён, все тесты и сборка проходят | `vite.config.ts`, `npm run check`, `npm run build` |
+
 ## Definition of Done правок интерфейса, партия 7 (ADR 0026)
 
 | Пункт | Чем подтверждается |

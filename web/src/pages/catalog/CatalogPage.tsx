@@ -1,26 +1,35 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SlidersHorizontal } from 'lucide-react';
-import { useCallback, useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { BloggerRow, CATALOG_STATS_PERIOD } from '@/entities';
 import { catalogApi, catalogKeys, toSummary, type CatalogPage as Page } from '@/features/catalog/catalogApi';
 import {
   activeFilterCount,
   clearFilters,
+  maxPage,
+  nextPageQuery,
   PAGE_SIZE,
+  PER_PAGE_OPTIONS,
   PLATFORMS,
   readFilters,
+  rememberedPerPage,
+  rememberPerPage,
   SORTS,
   toApiQuery,
   writeFilters,
+  type CatalogApiQuery,
   type CatalogFilters,
+  type PerPage,
 } from '@/features/catalog/catalogFilters';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
+import { ProfileLink } from '@/features/profile/ProfileLink';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AdFormatCode } from '@/shared/api/types';
 import { plural } from '@/shared/lib/format';
+import { prefersSavingData } from '@/shared/lib/network';
 import { Button, EmptyState, ErrorState, FormAlert, Select, Skeleton, useBackState } from '@/shared/ui';
 import { FiltersPanel } from './FiltersPanel';
 import './catalog.css';
@@ -39,7 +48,8 @@ const FALLBACK_FORMATS: Record<string, AdFormatCode[]> = {
  */
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
-  const filters = readFilters(params);
+  const filters = readFilters(params, rememberedPerPage());
+  const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const panelId = useId();
@@ -48,7 +58,7 @@ export function CatalogPage() {
     (patch: Partial<CatalogFilters>, options: { keepPage?: boolean } = {}) => {
       setParams(
         (current) => {
-          const next = { ...readFilters(current), ...patch };
+          const next = { ...readFilters(current, rememberedPerPage()), ...patch };
           if (!options.keepPage) next.page = patch.page ?? 1;
           return writeFilters(next);
         },
@@ -66,6 +76,19 @@ export function CatalogPage() {
     placeholderData: keepPreviousData,
     retry: (count, error) => !(error instanceof ApiError && error.status === 400) && count < 2,
   });
+  // Пока человек смотрит страницу, следующая тихо загружается: «Дальше» открывается без ожидания (ADR 0027).
+  const next = nextPageQuery(query, page.data && !page.isPlaceholderData ? page.data : undefined);
+  const nextKey = next ? JSON.stringify(next) : null;
+  useEffect(() => {
+    if (!nextKey || prefersSavingData()) return;
+    const nextQuery = JSON.parse(nextKey) as CatalogApiQuery;
+    void queryClient.prefetchQuery({
+      queryKey: catalogKeys.search(nextQuery),
+      queryFn: ({ signal }) => catalogApi.search(nextQuery, signal),
+      staleTime: 30_000,
+    });
+  }, [nextKey, queryClient]);
+
   const facets = useQuery({
     queryKey: catalogKeys.facets(filters.platform),
     queryFn: ({ signal }) => catalogApi.facets(filters.platform, signal),
@@ -159,6 +182,17 @@ export function CatalogPage() {
               value={filters.sort}
               options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
               onChange={(event) => update({ sort: event.target.value as CatalogFilters['sort'] })}
+            />
+            <Select
+              label="На странице"
+              className="catalog__per-page"
+              value={String(filters.perPage)}
+              options={PER_PAGE_OPTIONS.map((n) => ({ value: String(n), label: `по ${n}` }))}
+              onChange={(event) => {
+                const perPage = Number(event.target.value) as PerPage;
+                rememberPerPage(perPage);
+                update({ perPage });
+              }}
             />
           </div>
 
@@ -275,9 +309,9 @@ function Results({ page, isPending, isUpdating, error, hasFilters, onRetry, onCl
               blogger={blogger}
               headingLevel={3}
               action={
-                <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
+                <ProfileLink className="btn btn--secondary" profileId={item.profileId} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
                   <span className="btn__label">Профиль</span>
-                </Link>
+                </ProfileLink>
               }
             />
           </li>
@@ -292,7 +326,7 @@ function Pager({ page, onGo }: { page: Page; onGo: (page: number) => void }) {
   const total = toNumber(page.total) ?? 0;
   const current = toNumber(page.page) ?? 1;
   const size = toNumber(page.pageSize) ?? PAGE_SIZE;
-  const pages = Math.min(50, Math.ceil(total / size));
+  const pages = Math.min(maxPage(size), Math.ceil(total / size));
   if (pages <= 1) return null;
 
   const from = (current - 1) * size + 1;

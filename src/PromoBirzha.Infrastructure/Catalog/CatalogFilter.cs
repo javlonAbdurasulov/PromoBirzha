@@ -26,10 +26,15 @@ internal sealed record CatalogFilter(
     int PageSize)
 {
     public const int DefaultPageSize = 20;
-    public const int MaxPageSize = 50;
 
-    /// <summary>Дальше 50-й страницы не листаем: такие запросы дороги, а людям нужнее фильтры.</summary>
-    public const int MaxPage = 50;
+    /// <summary>Больше 20 на странице не отдаём: человек выбирает 5, 10, 15 или 20 (ADR 0027).</summary>
+    public const int MaxPageSize = 20;
+
+    /// <summary>
+    /// Дальше первой тысячи строк не листаем: такие запросы дороги, а людям нужнее фильтры.
+    /// По 20 на странице — 50 страниц, по 5 — 200.
+    /// </summary>
+    public const int MaxRows = 1000;
 
     public const int SearchMaxLength = 60;
 
@@ -74,8 +79,8 @@ internal sealed record CatalogFilter(
         }
 
         var sort = ParseSort(query.Sort, errors);
-        var page = ParseInt(query.Page, "page", 1, 1, MaxPage, errors);
         var pageSize = ParseInt(query.PageSize, "pageSize", DefaultPageSize, 1, MaxPageSize, errors);
+        var page = ParseInt(query.Page, "page", 1, 1, MaxRows / pageSize, errors);
 
         if (errors.HasErrors)
         {

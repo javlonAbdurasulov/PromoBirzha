@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { server } from '@/mocks/server';
 import { renderApp } from '@/test/renderApp';
 
@@ -16,6 +16,15 @@ function lastQuery() {
     if (request.url.includes('/api/catalog/bloggers')) url = new URL(request.url);
   });
   return () => url;
+}
+
+/** Все запросы каталога: и открытые человеком, и загруженные заранее. */
+function allQueries() {
+  const urls: URL[] = [];
+  server.events.on('request:start', ({ request }) => {
+    if (request.url.includes('/api/catalog/bloggers')) urls.push(new URL(request.url));
+  });
+  return urls;
 }
 
 describe('каталог блогеров', () => {
@@ -97,6 +106,7 @@ describe('каталог блогеров', () => {
   it('сортировка и страницы', async () => {
     const user = userEvent.setup();
     const query = lastQuery();
+    const all = allQueries();
     server.use(
       http.get('/api/catalog/bloggers', ({ request }) => {
         const url = new URL(request.url);
@@ -112,7 +122,7 @@ describe('каталог блогеров', () => {
         });
       }),
     );
-    renderApp('/catalog');
+    const { router } = renderApp('/catalog');
     await screen.findByText('1–20 из 45');
 
     await user.selectOptions(screen.getByLabelText('Порядок'), 'priceAsc');
@@ -120,11 +130,57 @@ describe('каталог блогеров', () => {
 
     await user.click(screen.getByRole('button', { name: 'Дальше' }));
     expect(await screen.findByText('21–40 из 45')).toBeInTheDocument();
-    expect(query()?.searchParams.get('page')).toBe('2');
+    expect(router.state.location.search).toContain('page=2');
+    // Пока смотрят вторую страницу, третья уже загружается.
+    await waitFor(() => expect(query()?.searchParams.get('page')).toBe('3'));
 
     // Новый фильтр — снова первая страница.
     await user.click(screen.getByRole('checkbox', { name: 'Только подтверждённые аккаунты' }));
-    await waitFor(() => expect(query()?.searchParams.get('page')).toBeNull());
+    await waitFor(() =>
+      expect(all.some((url) => url.searchParams.get('verifiedOnly') === 'true' && url.searchParams.get('page') === null)).toBe(true),
+    );
+    expect(router.state.location.search).not.toContain('page=');
+  });
+
+  it('по сколько на странице: выбор уходит в запрос и в адрес и запоминается', async () => {
+    const user = userEvent.setup();
+    const all = allQueries();
+    const { router, unmount } = await openCatalog();
+
+    await user.selectOptions(screen.getByLabelText('На странице'), 'по 10');
+    expect(await screen.findByText('1–10 из 11')).toBeInTheDocument();
+    expect(router.state.location.search).toContain('perPage=10');
+    expect(all.some((url) => url.searchParams.get('pageSize') === '10' && url.searchParams.get('page') === null)).toBe(true);
+    // Вторая страница загружена заранее.
+    await waitFor(() => expect(all.some((url) => url.searchParams.get('pageSize') === '10' && url.searchParams.get('page') === '2')).toBe(true));
+
+    // В следующий раз каталог открывается с тем же выбором.
+    unmount();
+    renderApp('/catalog');
+    expect(await screen.findByText('1–10 из 11')).toBeInTheDocument();
+    expect(screen.getByLabelText('На странице')).toHaveValue('10');
+  });
+
+  it('профиль начинает грузиться при наведении, а шапка видна сразу, пока остальное в пути', async () => {
+    const user = userEvent.setup();
+    const profiles: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (/\/api\/bloggers\/[^/]+$/.test(new URL(request.url).pathname)) profiles.push(request.url);
+    });
+    await openCatalog();
+    const link = screen.getByRole('link', { name: 'Профиль: @dilnoza_eats' });
+
+    await user.hover(link);
+    await waitFor(() => expect(profiles).toHaveLength(1));
+
+    // Сервер с профилем не отвечает — страница всё равно сразу показывает шапку из строки каталога.
+    server.use(http.get('/api/bloggers/:profileId', async () => { await delay('infinite'); }));
+    const other = screen.getAllByRole('link', { name: /^Профиль: @/ }).find((a) => a !== link) as HTMLElement;
+    const handle = (other.getAttribute('aria-label') ?? '').replace('Профиль: ', '');
+    await user.click(other);
+
+    expect(await screen.findByRole('heading', { level: 1, name: handle })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Каталог/ })).toBeInTheDocument();
   });
 
   it('ничего не нашли — подсказка и сброс фильтров', async () => {
