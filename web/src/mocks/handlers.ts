@@ -4,7 +4,7 @@ import { catalogHandlers } from './catalog';
 import { fileHandlers } from './files';
 import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
-import { profileHandlers } from './profiles';
+import { portfolioHandlers, profileHandlers } from './profiles';
 import { statsHandlers } from './stats';
 
 /**
@@ -15,6 +15,7 @@ export const handlers = [
   http.get('/health/ready', () => HttpResponse.text('Healthy')),
   ...authHandlers,
   ...profileHandlers,
+  ...portfolioHandlers,
   ...fileHandlers,
   ...catalogHandlers,
   ...paymentHandlers,

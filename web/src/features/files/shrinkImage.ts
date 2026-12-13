@@ -9,6 +9,7 @@ const MAX_SIDE: Partial<Record<FilePurpose, number>> = {
   avatar: 512,
   companyLogo: 512,
   cover: 1920,
+  portfolioCover: 1080,
 };
 
 const RASTER = new Set(['image/jpeg', 'image/png', 'image/webp']);

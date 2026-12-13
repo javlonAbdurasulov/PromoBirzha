@@ -63,4 +63,41 @@ describe('статистика блогера', () => {
     await user.click(await screen.findByRole('button', { name: 'Изменить цены' }));
     expect(await screen.findByText(/У похожих блогеров обычно 800\sтыс\.\sсум – 1,5\sмлн\sсум \(12 блогеров, 24 тыс\.–96 тыс\. подписчиков\)/)).toBeInTheDocument();
   });
+
+  it('анкета: языки и блоки «О себе» уходят на сервер; работы добавляются, меняются и удаляются', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID, { channels: [telegram] });
+    mockSignedIn('blogger@example.com');
+    await startSession();
+    renderApp('/blogger');
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Узбекский' }));
+    await user.type(screen.getByLabelText('С кем работал'), 'Evos');
+    await user.click(screen.getByRole('button', { name: 'Сохранить анкету' }));
+    expect(await screen.findByText('Анкета сохранена.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Узбекский' })).toBeChecked();
+
+    const works = screen.getByRole('region', { name: 'Лучшие работы' });
+    expect(within(works).getByText('Работ пока нет')).toBeInTheDocument();
+    await user.type(within(works).getByLabelText('Ссылка на пост или видео'), 'https://example.com/post');
+    await user.type(within(works).getByLabelText('Подпись'), 'Рилс для кофейни');
+    await user.click(within(works).getByRole('button', { name: 'Добавить работу' }));
+    expect(await within(works).findByText(/Нужна ссылка https на пост/)).toBeInTheDocument();
+
+    await user.clear(within(works).getByLabelText('Ссылка на пост или видео'));
+    await user.type(within(works).getByLabelText('Ссылка на пост или видео'), 'https://www.instagram.com/reel/C1abc/');
+    await user.click(within(works).getByRole('button', { name: 'Добавить работу' }));
+    expect(await within(works).findByText('Рилс для кофейни')).toBeInTheDocument();
+
+    await user.click(within(works).getByRole('button', { name: 'Изменить' }));
+    const caption = within(works).getAllByLabelText('Подпись')[0] as HTMLElement;
+    await user.clear(caption);
+    await user.type(caption, 'Рилс для Kofe Lab');
+    await user.click(within(works).getByRole('button', { name: 'Сохранить' }));
+    expect(await within(works).findByText('Рилс для Kofe Lab')).toBeInTheDocument();
+
+    await user.click(within(works).getByRole('button', { name: 'Удалить работу: Рилс для Kofe Lab' }));
+    expect(await within(works).findByText('Работ пока нет')).toBeInTheDocument();
+  });
 });
+

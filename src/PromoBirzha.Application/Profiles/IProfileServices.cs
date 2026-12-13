@@ -74,3 +74,20 @@ public interface IModerationService
 
     Task<Result> RejectOwnershipAsync(Guid moderatorId, Guid channelId, RejectOwnershipRequest request, CancellationToken cancellationToken);
 }
+
+/// <summary>Портфолио блогера (ADR 0029): до 9 работ, свои ссылки и работы из завершённых сделок на сайте.</summary>
+public interface IPortfolioService
+{
+    Task<Result<IReadOnlyList<PortfolioItemResponse>>> ListOwnAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<Result<PortfolioItemResponse>> AddAsync(Guid userId, AddPortfolioItemRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PortfolioItemResponse>> AddDealAsync(Guid userId, AddDealToPortfolioRequest request, CancellationToken cancellationToken);
+
+    Task<Result<PortfolioItemResponse>> UpdateAsync(Guid userId, Guid itemId, UpdatePortfolioItemRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Обложка работы: свой проверенный файл назначения portfolioCover; null — убрать.</summary>
+    Task<Result<PortfolioItemResponse>> SetCoverAsync(Guid userId, Guid itemId, Files.SetMediaRequest request, CancellationToken cancellationToken);
+
+    Task<Result> RemoveAsync(Guid userId, Guid itemId, CancellationToken cancellationToken);
+}

@@ -39,6 +39,8 @@ internal sealed class BloggerProfileService(
         var about = ProfileValidation.Text(errors, "about", request.About, BloggerProfile.AboutMaxLength, required: false);
         var phone = ProfileValidation.UzPhone(errors, "phone", request.Phone);
         var topics = ValidateTopics(errors, request.Topics);
+        var languages = ValidateLanguages(errors, request.Languages);
+        var story = ValidateStory(errors, request.Story);
         if (errors.HasErrors)
         {
             return Result.Failure<OwnBloggerProfileResponse>(errors.ToError());
@@ -57,6 +59,18 @@ internal sealed class BloggerProfileService(
         }
 
         profile.UpdateDetails(displayName!, niche!, city, about, now, phone);
+
+        // Блоки «О себе» и языки (ADR 0029): не переданы — не меняются (старые клиенты).
+        if (story is { } blocks)
+        {
+            profile.UpdateStory(blocks.Audience, blocks.Brands, blocks.NotAdvertising, blocks.WorkStyle, now);
+        }
+
+        if (languages is not null && profile.SetLanguages(languages, now) is { IsFailure: true } badLanguages)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(badLanguages.Error);
+        }
+
         if (topics is not null)
         {
             // Список уже проверен выше, домен проверяет то же самое ещё раз.
@@ -68,6 +82,39 @@ internal sealed class BloggerProfileService(
         }
 
         return await SaveAndMapAsync(profile, cancellationToken);
+    }
+
+    /// <summary>Языки контента: null — не меняем; иначе известные и без повторов (пустой список — «не указано»).</summary>
+    private static List<ContentLanguage>? ValidateLanguages(FieldErrors errors, IReadOnlyList<ContentLanguageCode>? codes)
+    {
+        if (codes is null)
+        {
+            return null;
+        }
+
+        var languages = codes.Select(c => (ContentLanguage)(int)c).ToList();
+        if (languages.Distinct().Count() != languages.Count || !languages.TrueForAll(l => Enum.IsDefined(l)))
+        {
+            errors.Add("languages", "Выберите языки из списка, каждый один раз.");
+            return null;
+        }
+
+        return languages;
+    }
+
+    /// <summary>Блоки «О себе»: null — не меняем; пустые строки — блок убрать.</summary>
+    private static ProfileStoryDto? ValidateStory(FieldErrors errors, ProfileStoryDto? story)
+    {
+        if (story is null)
+        {
+            return null;
+        }
+
+        return new ProfileStoryDto(
+            ProfileValidation.Text(errors, "story.audience", story.Audience, BloggerProfile.StoryLongMaxLength, required: false),
+            ProfileValidation.Text(errors, "story.brands", story.Brands, BloggerProfile.StoryShortMaxLength, required: false),
+            ProfileValidation.Text(errors, "story.notAdvertising", story.NotAdvertising, BloggerProfile.StoryShortMaxLength, required: false),
+            ProfileValidation.Text(errors, "story.workStyle", story.WorkStyle, BloggerProfile.StoryLongMaxLength, required: false));
     }
 
     /// <summary>
@@ -320,7 +367,16 @@ internal sealed class BloggerProfileService(
             .Select(b => new BookedSlotsDto(b.ChannelId, b.Format.ToCode(), b.PublishOn, b.Taken))
             .OrderBy(b => b.Day)
             .ToList();
-        return Result.Success(profile.ToPublic(Market, today, trust, latest, slots));
+        // Портфолио (ADR 0029): работы из сделок — первыми, затем свежие.
+        var portfolio = await db.PortfolioItems.AsNoTracking()
+            .Where(p => p.ProfileId == profile.Id)
+            .OrderByDescending(p => p.OrderId != null)
+            .ThenByDescending(p => p.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return Result.Success(profile.ToPublic(Market, today, trust, latest, slots) with
+        {
+            Portfolio = portfolio.Select(p => p.ToResponse()).ToList(),
+        });
     }
 
     public MarketResponse GetMarket() => new(

@@ -240,6 +240,18 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done партии 10 — профиль блогера подробнее (ADR 0029)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Ссылки только на публикации четырёх площадок, подпись и просмотры проверяются; работа из сделки | `PortfolioDomainTests` |
+| Языки и блоки «О себе» сохраняются, старый клиент их не стирает, видны заказчику | `PortfolioTests.Story_blocks_and_languages_are_saved_and_shown_to_customers` |
+| Фильтр каталога по языку | `PortfolioTests.Catalog_filters_by_content_language`, `catalogFilters.test.ts` |
+| До 9 работ, чужие не изменить | `PortfolioTests.Blogger_adds_up_to_nine_works_with_links_to_the_four_platforms` |
+| Завершённая сделка — работа «подтверждено сделкой», один раз, первой | `PortfolioTests.Completed_deal_becomes_a_confirmed_work_once_and_comes_first`, `orders.test.tsx` |
+| Профиль: язык, лучшие работы, плеер YouTube по нажатию, «Подробнее о блогере» | `public.test.tsx` |
+| Анкета и «Лучшие работы» в кабинете | `stats.test.tsx` → «анкета: языки и блоки» |
+
 ## Definition of Done партии 9 — скорость, этап 2: статистика и мотивация (ADR 0028)
 
 | Пункт | Чем подтверждается |

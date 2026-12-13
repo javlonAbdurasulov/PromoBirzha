@@ -14,6 +14,7 @@ import { Button, Card, EmptyState, ErrorState, Skeleton, useBackState, useToast 
 import { CalendarSection } from './CalendarSection';
 import { ChannelsSection } from './ChannelsSection';
 import { MediaSection } from './MediaSection';
+import { PortfolioSection } from './PortfolioSection';
 import { ProfileForm } from './ProfileForm';
 import { useProfileCache } from './useProfileCache';
 import './cabinet.css';
@@ -93,6 +94,7 @@ export function BloggerCabinetPage() {
           {data && <CompletenessHint profile={data} />}
           <ProfileForm profile={data} />
           {data && <MediaSection profile={data} />}
+          {data && <PortfolioSection />}
           <TwoFactorNudge />
         </div>
       )}

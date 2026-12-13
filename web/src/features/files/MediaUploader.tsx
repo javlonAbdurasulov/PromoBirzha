@@ -9,7 +9,7 @@ import { useUploads, type Upload } from './useUploads';
 import './files.css';
 
 interface MediaUploaderProps {
-  purpose: 'avatar' | 'cover' | 'companyLogo';
+  purpose: 'avatar' | 'cover' | 'companyLogo' | 'portfolioCover';
   title: string;
   /** Что это за картинка и где её увидят. */
   hint: string;

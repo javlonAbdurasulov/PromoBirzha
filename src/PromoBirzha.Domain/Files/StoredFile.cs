@@ -20,6 +20,9 @@ public enum FilePurpose
 
     /// <summary>Вложение в переписке заказа. Видят стороны заказа и сотрудники.</summary>
     ChatAttachment = 5,
+
+    /// <summary>Обложка работы в портфолио блогера (ADR 0029). Видна всем.</summary>
+    PortfolioCover = 6,
 }
 
 /// <summary>Путь файла: ждём загрузку → проверяем → готов к показу или отклонён.</summary>
@@ -75,7 +78,7 @@ public static class FilePolicy
     /// <summary>Допустимые типы и предел размера для каждого.</summary>
     public static IReadOnlyDictionary<string, long> Allowed(FilePurpose purpose) => purpose switch
     {
-        FilePurpose.Avatar or FilePurpose.CompanyLogo => Images.ToDictionary(p => p.Key, _ => 5 * Megabyte),
+        FilePurpose.Avatar or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover => Images.ToDictionary(p => p.Key, _ => 5 * Megabyte),
         FilePurpose.Cover => Images.ToDictionary(p => p.Key, _ => 8 * Megabyte),
         FilePurpose.StatsProof => new Dictionary<string, long>(Images) { [FileTypes.Mp4] = 100 * Megabyte },
         FilePurpose.ChatAttachment => new Dictionary<string, long>(Images) { [FileTypes.Pdf] = 20 * Megabyte },
@@ -85,8 +88,9 @@ public static class FilePolicy
     public static long MaxSize(FilePurpose purpose, string contentType) =>
         Allowed(purpose).TryGetValue(contentType, out var max) ? max : 0;
 
-    /// <summary>Аватар, обложка и логотип видны всем без входа.</summary>
-    public static bool IsPublic(FilePurpose purpose) => purpose is FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.CompanyLogo;
+    /// <summary>Аватар, обложка, логотип и обложки работ видны всем без входа.</summary>
+    public static bool IsPublic(FilePurpose purpose) =>
+        purpose is FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover;
 }
 
 public static class FileErrors

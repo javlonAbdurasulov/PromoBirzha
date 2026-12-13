@@ -91,3 +91,8 @@ export type BloggerInsights = Schemas['BloggerInsightsResponse'];
 export type BadgeInfo = Schemas['BadgeResponse'];
 export type LevelInfo = Schemas['LevelResponse'];
 export type PriceHint = Schemas['PriceHintResponse'];
+
+// Профиль подробнее (ADR 0029)
+export type ContentLanguageCode = Schemas['ContentLanguageCode'];
+export type ProfileStory = Schemas['ProfileStoryDto'];
+export type PortfolioItem = Schemas['PortfolioItemResponse'];

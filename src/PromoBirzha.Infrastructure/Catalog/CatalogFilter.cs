@@ -23,7 +23,8 @@ internal sealed record CatalogFilter(
     bool VerifiedOnly,
     CatalogSort Sort,
     int Page,
-    int PageSize)
+    int PageSize,
+    ContentLanguage? Language = null)
 {
     public const int DefaultPageSize = 20;
 
@@ -57,6 +58,7 @@ internal sealed record CatalogFilter(
         }
 
         var topic = ParseTopic(query.Topic, errors);
+        var language = ParseLanguage(query.Language, errors);
 
         var city = Clean(query.City);
         if (city is { Length: > BloggerProfile.CityMaxLength })
@@ -88,7 +90,7 @@ internal sealed record CatalogFilter(
         }
 
         return Result.Success(new CatalogFilter(
-            platform, format, search, topic, city, minViews, minSubscribers, maxPrice, freeFrom, freeTo, verifiedOnly, sort, page, pageSize));
+            platform, format, search, topic, city, minViews, minSubscribers, maxPrice, freeFrom, freeTo, verifiedOnly, sort, page, pageSize, language));
     }
 
     /// <summary>
@@ -103,6 +105,7 @@ internal sealed record CatalogFilter(
             Format,
             Search?.ToLowerInvariant(),
             Topic,
+            Language,
             City?.ToLowerInvariant(),
             MinViews,
             MinSubscribers,
@@ -132,6 +135,24 @@ internal sealed record CatalogFilter(
 
         errors.Add("platform", "Площадка: telegram, instagram, tikTok или youTube.");
         return Platform.Telegram;
+    }
+
+    /// <summary>Язык контента — uzbek, russian, english (ADR 0029); регистр не важен.</summary>
+    private static ContentLanguage? ParseLanguage(string? value, FieldErrors errors)
+    {
+        var text = Clean(value);
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (Enum.TryParse<ContentLanguage>(text, ignoreCase: true, out var language) && Enum.IsDefined(language) && IsName(text))
+        {
+            return language;
+        }
+
+        errors.Add("language", "Такого языка нет в списке.");
+        return null;
     }
 
     /// <summary>Тематика — имя из общего списка (camelCase, как в контракте); регистр не важен.</summary>

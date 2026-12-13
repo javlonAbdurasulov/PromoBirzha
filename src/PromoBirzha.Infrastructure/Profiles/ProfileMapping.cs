@@ -20,6 +20,25 @@ internal static class ProfileMapping
 
     public static TopicCode ToCode(this BloggerTopic topic) => (TopicCode)(int)topic;
 
+    public static IReadOnlyList<ContentLanguageCode> ToCodes(this IEnumerable<ContentLanguage> languages) =>
+        languages.Select(l => (ContentLanguageCode)(int)l).ToList();
+
+    /// <summary>Блоки «О себе» (ADR 0029). Все пустые — null, чтобы фронт не рисовал пустой раздел.</summary>
+    public static ProfileStoryDto? ToStory(this BloggerProfile profile) =>
+        profile.Audience is null && profile.Brands is null && profile.NotAdvertising is null && profile.WorkStyle is null
+            ? null
+            : new ProfileStoryDto(profile.Audience, profile.Brands, profile.NotAdvertising, profile.WorkStyle);
+
+    public static PortfolioItemResponse ToResponse(this PortfolioItem item) => new(
+        item.Id,
+        item.Url,
+        item.Platform.ToCode(),
+        item.Caption,
+        item.Views,
+        MediaUrl(item.CoverFileId),
+        item.FromDeal,
+        item.DealOn);
+
     public static BloggerTopic ToDomain(this TopicCode code) => (BloggerTopic)(int)code;
 
     public static IReadOnlyList<TopicCode> ToCodes(this IEnumerable<BloggerTopic> topics) => topics.Select(t => t.ToCode()).ToList();
@@ -90,7 +109,9 @@ internal static class ProfileMapping
         MediaUrl(profile.CoverFileId),
         profile.MainChannel?.Id,
         profile.PrimaryChannelId is not null,
-        profile.Phone);
+        profile.Phone,
+        profile.Languages.ToCodes(),
+        profile.ToStory());
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
     public static PublicBloggerProfileResponse ToPublic(
@@ -129,7 +150,10 @@ internal static class ProfileMapping
         MediaUrl(profile.AvatarFileId),
         MediaUrl(profile.CoverFileId),
         profile.MainChannel?.Id,
-        booked ?? []);
+        booked ?? [],
+        Badges: null,
+        Languages: profile.Languages.ToCodes(),
+        Story: profile.ToStory());
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,

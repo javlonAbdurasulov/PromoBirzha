@@ -14,6 +14,32 @@ public static class ProfileErrors
     public static readonly Error VersionConflict =
         Error.Conflict("profile.version_conflict", "Профиль изменили в другой вкладке. Обновите страницу и повторите.");
 
+    public static readonly Error LanguagesInvalid =
+        Error.Validation("profile.languages_invalid", "Выберите языки контента из списка, без повторов.");
+
+    public static readonly Error PortfolioUrlInvalid = Error.Validation(
+        "portfolio.url_invalid",
+        "Нужна ссылка https на пост, рилс или видео в Telegram, Instagram, TikTok или YouTube.");
+
+    public static readonly Error PortfolioCaptionInvalid = Error.Validation(
+        "portfolio.caption_invalid",
+        $"Подпись — от {PortfolioItem.CaptionMinLength} до {PortfolioItem.CaptionMaxLength} символов: что рекламировали или о чём ролик.");
+
+    public static readonly Error PortfolioViewsInvalid =
+        Error.Validation("portfolio.views_invalid", "Просмотры — целое число не меньше нуля.");
+
+    public static readonly Error PortfolioFull =
+        Error.Validation("portfolio.full", $"В портфолио — не больше {PortfolioItem.MaxItems} работ. Удалите одну, чтобы добавить новую.");
+
+    public static readonly Error PortfolioItemNotFound = Error.NotFound("portfolio.not_found", "Работа не найдена.");
+
+    public static readonly Error PortfolioOrderNotEligible = Error.Validation(
+        "portfolio.order_not_eligible",
+        "Добавить можно только свою завершённую сделку со ссылкой на пост.");
+
+    public static readonly Error PortfolioOrderAlreadyAdded =
+        Error.Conflict("portfolio.order_already_added", "Эта сделка уже есть в ваших работах.");
+
     public static readonly Error TopicsInvalid =
         Error.Validation("profile.topics_invalid", $"Выберите от 1 до {BloggerProfile.MaxTopics} тематик из списка.");
 

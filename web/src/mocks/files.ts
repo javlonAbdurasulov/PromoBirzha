@@ -99,6 +99,7 @@ const MAY_UPLOAD: Record<Purpose, string[]> = {
   statsProof: ['blogger'],
   companyLogo: ['company'],
   chatAttachment: ['blogger', 'company'],
+  portfolioCover: ['blogger'],
 };
 
 const notFound = () => problem(404, 'file.not_found', 'Файл не найден.');

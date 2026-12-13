@@ -22,6 +22,7 @@ const LIMITS: Record<FilePurpose, Record<string, number>> = {
   cover: images(8 * MB),
   statsProof: { ...images(10 * MB), [MP4]: 100 * MB },
   chatAttachment: { ...images(10 * MB), [PDF]: 20 * MB },
+  portfolioCover: images(5 * MB),
 };
 
 /** Сколько файлов за раз: в заявке на проверку статистики и в одном сообщении (как на сервере). */
