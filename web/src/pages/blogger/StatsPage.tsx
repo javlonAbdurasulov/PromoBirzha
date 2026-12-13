@@ -138,6 +138,7 @@ function Place({ insights }: { insights: BloggerInsights }) {
 
 function Level({ insights }: { insights: BloggerInsights }) {
   const level = insights.level;
+  const code = level.code ?? 'newcomer';
   const deals = toNumber(level.completedDeals) ?? 0;
   const reviews = toNumber(level.reviews) ?? 0;
   const rating = toNumber(level.rating);
@@ -145,7 +146,7 @@ function Level({ insights }: { insights: BloggerInsights }) {
   const goal = deals + left;
   return (
     <Card className="cabinet__section" role="region" aria-labelledby="stats-level">
-      <h2 id="stats-level">Уровень: {LEVELS[level.code].label}</h2>
+      <h2 id="stats-level">Уровень: {LEVELS[code].label}</h2>
       <p className="cabinet__text">
         {plural(deals, DEALS)} через сайт
         {rating !== null ? `, рейтинг ${formatRating(rating)} по ${plural(reviews, REVIEWS)}` : ', отзывов пока нет'}.
@@ -161,7 +162,7 @@ function Level({ insights }: { insights: BloggerInsights }) {
           </p>
         </>
       ) : (
-        <p className="cabinet__text">Это высший уровень. {LEVELS[level.code].rule}</p>
+        <p className="cabinet__text">Это высший уровень. {LEVELS[code].rule}</p>
       )}
     </Card>
   );

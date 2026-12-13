@@ -83,7 +83,8 @@ export type ApproveStatsReview = Schemas['ApproveStatsReviewRequest'];
 
 // Статистика и мотивация (ADR 0028)
 export type BadgeCode = Schemas['BadgeCode'];
-export type LevelCode = Schemas['LevelCode'];
+// Генератор добавляет null в сам enum, потому что поле «next» может быть пустым; сам уровень пустым не бывает.
+export type LevelCode = NonNullable<Schemas['LevelCode']>;
 export type HomeStats = Schemas['HomeStatsResponse'];
 export type BloggerHighlight = Schemas['BloggerHighlightResponse'];
 export type BloggerInsights = Schemas['BloggerInsightsResponse'];
