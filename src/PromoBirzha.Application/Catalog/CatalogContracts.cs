@@ -59,7 +59,7 @@ public sealed class CatalogQuery
     /// <summary>Номер страницы с 1.</summary>
     public string? Page { get; set; }
 
-    /// <summary>Строк на странице: 1–50, по умолчанию 20.</summary>
+    /// <summary>Строк на странице: 1–20, по умолчанию 20.</summary>
     public string? PageSize { get; set; }
 }
 
@@ -77,6 +77,7 @@ public sealed record CatalogChannelResponse(
 /// <summary>
 /// Строка каталога: кто → охват → цена выбранного формата и ближайшая свободная дата.
 /// Одна строка — один блогер; если у него несколько аккаунтов на площадке, берётся подтверждённый и с большим охватом.
+/// <c>badges</c> — значки, которые видит заказчик: reliable, fastResponder (ADR 0028).
 /// </summary>
 public sealed record CatalogItemResponse(
     Guid ProfileId,
@@ -88,7 +89,8 @@ public sealed record CatalogItemResponse(
     PriceResponse Price,
     DateOnly? NextFreeDate,
     Reviews.TrustResponse Trust,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    IReadOnlyList<Stats.BadgeCode>? Badges = null);
 
 /// <summary>
 /// Страница каталога. <c>platform</c> и <c>format</c> — применённые значения (с учётом умолчаний),

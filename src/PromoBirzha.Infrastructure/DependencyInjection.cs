@@ -16,6 +16,7 @@ using PromoBirzha.Application.Notifications;
 using PromoBirzha.Application.Orders;
 using PromoBirzha.Application.Payments;
 using PromoBirzha.Application.Reviews;
+using PromoBirzha.Application.Stats;
 using PromoBirzha.Application.Profiles;
 using PromoBirzha.Infrastructure.Audit;
 using PromoBirzha.Infrastructure.Caching;
@@ -32,6 +33,7 @@ using PromoBirzha.Infrastructure.Payments.Providers;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.Infrastructure.Profiles;
 using PromoBirzha.Infrastructure.Reviews;
+using PromoBirzha.Infrastructure.Stats;
 using PromoBirzha.Infrastructure.Telegram;
 
 namespace PromoBirzha.Infrastructure;
@@ -197,6 +199,17 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<DemoDataSeeder>();
+
+        // Статистика и мотивация (ADR 0028): снимок раз в час, счётчики в Redis, прогрев кэша каталога.
+        services.AddOptions<StatsOptions>()
+            .BindConfiguration(StatsOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<StatsCounters>();
+        services.AddSingleton<StatsSnapshotStore>();
+        services.AddScoped<StatsCalculator>();
+        services.AddScoped<IStatsService, StatsService>();
+        services.AddHostedService<StatsWorker>();
     }
 
     private static void AddPaymentsAndOrders(this IServiceCollection services)

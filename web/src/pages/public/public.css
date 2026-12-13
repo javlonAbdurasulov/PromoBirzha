@@ -282,3 +282,7 @@
 .public-channel__stale {
   color: var(--saffron-deep);
 }
+
+.public__badges {
+  margin-top: var(--space-2);
+}

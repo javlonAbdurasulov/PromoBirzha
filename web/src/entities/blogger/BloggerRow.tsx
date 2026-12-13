@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { formatDayMonthShort } from '@/shared/lib/date';
 import { formatCompact, formatRating, initials, plural, pluralWord } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
+import { BadgeChips } from './BadgeChips';
 import type { BloggerSummary } from './types';
 import { VerificationBadge } from './VerificationBadge';
 import './blogger.css';
@@ -66,6 +67,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
               `Новый на платформе, ${plural(blogger.dealsCount, DEALS)}`
             )}
           </p>
+          <BadgeChips badges={blogger.badges} className="blogger-row__badges" />
         </div>
       </div>
 

@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEMO_BLOGGER_ID } from '@/mocks/profiles';
+import { server } from '@/mocks/server';
 import { renderApp } from '@/test/renderApp';
 
 describe('публичный профиль блогера', () => {
@@ -55,4 +56,19 @@ describe('публичный профиль блогера', () => {
     renderApp('/bloggers/0190f7a4-9999-7000-8000-000000000009');
     expect(await screen.findByText('Блогер не найден')).toBeInTheDocument();
   });
+
+  it('открытие профиля отмечается для счётчика посетителей, значки видны рядом с доверием', async () => {
+    const views: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.includes('/views')) views.push(new URL(request.url).pathname);
+    });
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+
+    const badges = await screen.findByRole('list', { name: 'Значки' });
+    expect(within(badges).getByText('Надёжный')).toHaveAttribute('title', expect.stringMatching(/5 завершённых сделок/));
+    expect(within(badges).getByText('Быстро отвечает')).toBeInTheDocument();
+    await waitFor(() => expect(views).toEqual([`/api/bloggers/${DEMO_BLOGGER_ID}/views`]));
+    server.events.removeAllListeners();
+  });
 });
+

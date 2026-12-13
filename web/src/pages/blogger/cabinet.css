@@ -444,3 +444,82 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+/* ───────── Статистика блогера (ADR 0028) ───────── */
+.stats-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.stats-numbers > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.stats-numbers dt {
+  order: 2;
+  font-weight: 600;
+}
+.stats-numbers dd {
+  order: 3;
+  margin: 0;
+}
+.stats-numbers .stats-numbers__value {
+  order: 1;
+  font: 800 var(--text-xl) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.stats-place {
+  font-size: var(--text-md);
+}
+.stats-place strong {
+  font: 800 var(--text-lg) / 1 var(--font-display);
+}
+.stats-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--ishkor);
+}
+.stats-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-badge {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  color: var(--color-text-2);
+}
+.stats-badge[data-earned] {
+  border-color: var(--ishkor);
+  background: var(--ishkor-wash);
+  color: var(--color-text);
+}
+.stats-badge__icon {
+  flex: none;
+  color: var(--color-text-3);
+}
+.stats-badge[data-earned] .stats-badge__icon {
+  color: var(--ishkor-deep);
+}
+.stats-badge__public {
+  font-size: var(--text-xs);
+  color: var(--ishkor-deep);
+}
+.stats-badge__rule {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+}
+.stats-todo {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}

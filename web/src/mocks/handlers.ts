@@ -5,6 +5,7 @@ import { fileHandlers } from './files';
 import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
 import { profileHandlers } from './profiles';
+import { statsHandlers } from './stats';
 
 /**
  * Заглушки API для разработки фронта, пока бэкенд фазы ещё не готов.
@@ -18,4 +19,5 @@ export const handlers = [
   ...catalogHandlers,
   ...paymentHandlers,
   ...notificationHandlers,
+  ...statsHandlers,
 ];

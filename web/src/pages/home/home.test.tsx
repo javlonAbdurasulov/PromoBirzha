@@ -68,4 +68,34 @@ describe('главная', () => {
     renderApp('/register?as=company');
     expect(await screen.findByRole('radio', { name: /Компания/ })).toBeChecked();
   });
+
+  it('площадка в цифрах и подборки во вкладках: лидеры по тематике, быстро отвечают, свободны, новые', async () => {
+    const user = userEvent.setup();
+    await startSession();
+    renderApp('/');
+
+    const counters = await screen.findByRole('region', { name: 'Площадка в цифрах' });
+    expect(within(counters).getByText('блогеров в каталоге')).toBeInTheDocument();
+    expect(within(counters).getByText(/оплачено блогерам через сайт/)).toBeInTheDocument();
+
+    const picks = screen.getByRole('region', { name: 'Подборки' });
+    expect(within(picks).getByRole('tab', { name: 'Лидеры месяца' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(picks).getByText('Больше всего завершённых сделок за 30 дней.')).toBeInTheDocument();
+    expect(within(picks).getAllByText(/за 30 дней$/).length).toBeGreaterThan(0);
+
+    await user.click(within(picks).getByRole('button', { name: 'Технологии' }));
+    expect(within(picks).getByRole('button', { name: 'Технологии' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(picks).getAllByRole('link', { name: /^Профиль: @/ })).toHaveLength(1);
+
+    await user.click(within(picks).getByRole('tab', { name: 'Быстро отвечают' }));
+    expect(within(picks).getByText(/Отвечает за 12 мин, по 4 заявкам/)).toBeInTheDocument();
+
+    expect(await within(picks).findByRole('tab', { name: 'Свободны на неделе' })).toBeInTheDocument();
+    await user.click(within(picks).getByRole('tab', { name: 'Новые' }));
+    expect(within(picks).getAllByText(/^На сайте с /).length).toBeGreaterThan(0);
+
+    const popular = screen.getByText(/Чаще всего ищут за 7 дней/).closest('p') as HTMLElement;
+    expect(within(popular).getByRole('link', { name: 'Еда и рестораны' })).toHaveAttribute('href', '/catalog?topic=food');
+  });
 });
+

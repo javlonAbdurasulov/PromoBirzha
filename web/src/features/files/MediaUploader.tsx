@@ -4,6 +4,7 @@ import { describeError } from '@/features/auth/serverErrors';
 import { Button } from '@/shared/ui';
 import { FilePickButton } from './FilePickButton';
 import { rulesText } from './filePolicy';
+import { shrinkImage } from './shrinkImage';
 import { useUploads, type Upload } from './useUploads';
 import './files.css';
 
@@ -56,10 +57,13 @@ export function MediaUploader({ purpose, title, hint, currentUrl, placeholder, s
     }
   }
 
-  const pick = (files: File[]) => {
+  const pick = async (files: File[]) => {
     setError(null);
     uploads.clear();
-    uploads.add(files.slice(0, 1));
+    const [file] = files;
+    if (!file) return;
+    // Фото с телефона — мегабайты; в профиле и каталоге столько не нужно: уменьшаем до загрузки (ADR 0028).
+    uploads.add([await shrinkImage(purpose, file)]);
   };
 
   const removeCurrent = async () => {
@@ -107,7 +111,7 @@ export function MediaUploader({ purpose, title, hint, currentUrl, placeholder, s
         <div className="media__actions">
           <FilePickButton
             purpose={purpose}
-            onFiles={pick}
+            onFiles={(files) => void pick(files)}
             disabled={busy}
             icon={<ImagePlus size={16} strokeWidth={1.75} />}
             inputLabel={`${title}: выбрать файл`}

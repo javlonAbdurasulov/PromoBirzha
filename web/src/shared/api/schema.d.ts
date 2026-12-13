@@ -189,6 +189,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Цифры площадки и подборки для главной: лидеры за 30 дней, быстро отвечают, новые, частые тематики. Пересчёт раз в час. */
+        get: operations["GetHomeStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bloggers/{profileId}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Профиль открыли. Один посетитель за день считается один раз, свой профиль — не считается. */
+        post: operations["RecordProfileView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Кабинет блогера: посетители профиля и показы в поиске за 7 дней, место в каталоге, значки, уровень, цены у похожих. */
+        get: operations["GetBloggerInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -1535,6 +1586,40 @@ export interface components {
             accessTokenExpiresIn: number | string;
             user: components["schemas"]["MeResponse"];
         };
+        /** @enum {unknown} */
+        BadgeCode: "firstDeal" | "tenDeals" | "fiftyDeals" | "reliable" | "fastResponder" | "verifiedAccount";
+        BadgeResponse: {
+            code: components["schemas"]["BadgeCode"];
+            earned: boolean;
+            /** Format: int32 */
+            progress: null | number | string;
+            /** Format: int32 */
+            goal: null | number | string;
+        };
+        BloggerHighlightResponse: {
+            /** Format: uuid */
+            profileId: string;
+            handle: string;
+            platform: components["schemas"]["PlatformCode"];
+            /** Format: int64 */
+            subscribers: number | string;
+            topics: components["schemas"]["TopicCode"][];
+            city: null | string;
+            avatarUrl: null | string;
+        };
+        BloggerInsightsResponse: {
+            /** Format: int32 */
+            periodDays: number | string;
+            countersAvailable: boolean;
+            /** Format: int64 */
+            profileVisitors: number | string;
+            /** Format: int64 */
+            searchImpressions: number | string;
+            place: null | components["schemas"]["SearchPlaceResponse"];
+            badges: components["schemas"]["BadgeResponse"][];
+            level: components["schemas"]["LevelResponse"];
+            priceHints: components["schemas"]["PriceHintResponse"][];
+        };
         BookedSlotsDto: {
             /** Format: uuid */
             channelId: string;
@@ -1578,6 +1663,7 @@ export interface components {
             nextFreeDate: null | string;
             trust: components["schemas"]["TrustResponse"];
             avatarUrl?: null | string;
+            badges?: null | components["schemas"]["BadgeCode"][];
         };
         CatalogPageResponse: {
             items: components["schemas"]["CatalogItemResponse"][];
@@ -1678,6 +1764,13 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        FastResponderResponse: {
+            blogger: components["schemas"]["BloggerHighlightResponse"];
+            /** Format: int32 */
+            medianMinutes: number | string;
+            /** Format: int32 */
+            answered: number | string;
+        };
         FileLinkResponse: {
             url: string;
             /** Format: date-time */
@@ -1702,6 +1795,29 @@ export interface components {
         };
         /** @enum {unknown} */
         FileState: "awaitingUpload" | "scanning" | "ready" | "rejected";
+        HomeStatsResponse: {
+            /** Format: date-time */
+            calculatedAt: string;
+            counters: components["schemas"]["SiteCountersResponse"];
+            /** Format: int32 */
+            leadersPeriodDays: number | string;
+            leaders: components["schemas"]["LeaderResponse"][];
+            topicLeaders: components["schemas"]["TopicLeadersResponse"][];
+            /** Format: int32 */
+            responsePeriodDays: number | string;
+            fastResponders: components["schemas"]["FastResponderResponse"][];
+            /** Format: int32 */
+            newcomersPeriodDays: number | string;
+            newcomers: components["schemas"]["NewcomerResponse"][];
+            /** Format: int32 */
+            popularPeriodDays: number | string;
+            popularTopics: components["schemas"]["PopularTopicResponse"][];
+        };
+        LeaderResponse: {
+            blogger: components["schemas"]["BloggerHighlightResponse"];
+            /** Format: int32 */
+            deals: number | string;
+        };
         LedgerCheckResponse: {
             balanced: boolean;
             /** Format: int64 */
@@ -1719,6 +1835,24 @@ export interface components {
         LegalVersionsResponse: {
             termsVersion: string;
             privacyVersion: string;
+        };
+        /** @enum {unknown} */
+        LevelCode: "newcomer" | "experienced" | "pro" | null;
+        LevelResponse: {
+            code: components["schemas"]["LevelCode"];
+            /** Format: int32 */
+            completedDeals: number | string;
+            /** Format: double */
+            rating: null | number | string;
+            /** Format: int32 */
+            reviews: number | string;
+            next: null | components["schemas"]["LevelCode"];
+            /** Format: int32 */
+            dealsToNext: null | number | string;
+            /** Format: double */
+            ratingForNext: null | number | string;
+            /** Format: int32 */
+            reviewsForNext: null | number | string;
         };
         LoginRequest: {
             email: string;
@@ -1770,6 +1904,11 @@ export interface components {
         MoneyDto: {
             amount: string;
             currency: string;
+        };
+        NewcomerResponse: {
+            blogger: components["schemas"]["BloggerHighlightResponse"];
+            /** Format: date */
+            joinedOn: string;
         };
         /** @enum {unknown} */
         NotificationKind: "orders" | "messages" | "money" | "profile";
@@ -1992,6 +2131,24 @@ export interface components {
             adsAllowed: boolean;
             formats: components["schemas"]["AdFormatCode"][];
         };
+        PopularTopicResponse: {
+            topic: components["schemas"]["TopicCode"];
+            /** Format: int32 */
+            searches: number | string;
+        };
+        PriceHintResponse: {
+            /** Format: uuid */
+            channelId: string;
+            format: components["schemas"]["AdFormatCode"];
+            from: components["schemas"]["MoneyDto"];
+            to: components["schemas"]["MoneyDto"];
+            /** Format: int32 */
+            bloggers: number | string;
+            /** Format: int64 */
+            subscribersFrom: number | string;
+            /** Format: int64 */
+            subscribersTo: number | string;
+        };
         PriceItemRequest: {
             format: components["schemas"]["AdFormatCode"];
             price: components["schemas"]["MoneyDto"];
@@ -2046,6 +2203,7 @@ export interface components {
             /** Format: uuid */
             primaryChannelId?: null | string;
             booked?: null | components["schemas"]["BookedSlotsDto"][];
+            badges?: null | components["schemas"]["BadgeCode"][];
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -2165,6 +2323,19 @@ export interface components {
             legalName: null | string;
             tin: null | string;
         };
+        SearchPlaceResponse: {
+            platform: components["schemas"]["PlatformCode"];
+            format: components["schemas"]["AdFormatCode"];
+            /** Format: int32 */
+            place: number | string;
+            /** Format: int32 */
+            total: number | string;
+            topic: null | components["schemas"]["TopicCode"];
+            /** Format: int32 */
+            topicPlace: null | number | string;
+            /** Format: int32 */
+            topicTotal: null | number | string;
+        };
         SendMessageRequest: {
             /** Format: uuid */
             clientId: string;
@@ -2189,6 +2360,13 @@ export interface components {
         SetPrimaryChannelRequest: {
             /** Format: uuid */
             channelId: string;
+        };
+        SiteCountersResponse: {
+            /** Format: int32 */
+            bloggers: number | string;
+            /** Format: int32 */
+            completedDeals: number | string;
+            earnedOnline: components["schemas"]["MoneyDto"];
         };
         StaffPayoutResponse: {
             /** Format: uuid */
@@ -2281,6 +2459,10 @@ export interface components {
         };
         /** @enum {unknown} */
         TopicCode: "lifestyle" | "beauty" | "fashion" | "food" | "travel" | "family" | "fitness" | "health" | "humor" | "music" | "movies" | "education" | "business" | "tech" | "auto" | "gaming" | "pets" | "home" | "realEstate" | "cityNews";
+        TopicLeadersResponse: {
+            topic: components["schemas"]["TopicCode"];
+            leaders: components["schemas"]["LeaderResponse"][];
+        };
         TopUpResponse: {
             /** Format: uuid */
             id: string;
@@ -2740,6 +2922,102 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetHomeStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeStatsResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordProfileView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBloggerInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BloggerInsightsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

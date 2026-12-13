@@ -240,6 +240,22 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done партии 9 — скорость, этап 2: статистика и мотивация (ADR 0028)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Правила значков и уровней | `StatsRulesTests` |
+| Сделка попадает в цифры главной и уровень блогера | `StatsTests.Completed_deal_puts_the_blogger_among_leaders_and_counts_on_the_home_page` |
+| Быстрые ответы — значок в каталоге и профиле | `StatsTests.Quick_answers_give_the_fast_responder_badge_in_catalog_and_profile` |
+| Посетители (один за день, свой не считается), показы (заранее загруженные — нет), место в каталоге | `StatsTests.Blogger_sees_visitors_impressions_and_place_but_not_own_or_prefetched_views` |
+| Без Redis — «цифры недоступны», главная работает | `StatsTests.Without_redis_the_cabinet_says_counters_are_unavailable_instead_of_zero` |
+| SQL статистики и места в поиске | прогон на PostgreSQL 16 (ассистент), интеграционные тесты |
+| Главная: цифры, подборки во вкладках, частые тематики | `home.test.tsx` → «площадка в цифрах и подборки» |
+| Кабинет «Статистика», подсказка цены в прайсе | `stats.test.tsx` |
+| Значки и отметка просмотра в профиле; пометка заранее загруженной страницы | `public.test.tsx`, `catalog.test.tsx` |
+| Заполненность профиля; уменьшение фото до загрузки | `completeness.test.ts`, `shrinkImage.test.ts` |
+| SignalR и библиотеки — отдельными файлами | `npm run build` (index 49 КБ, react, query, signalr отдельно) |
+
 ## Definition of Done партии 8 — скорость, этап 1 (ADR 0027)
 
 | Пункт | Чем подтверждается |

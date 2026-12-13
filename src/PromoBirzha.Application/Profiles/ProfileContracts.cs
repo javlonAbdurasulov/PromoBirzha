@@ -204,7 +204,8 @@ public sealed record PublicBloggerProfileResponse(
     string? AvatarUrl = null,
     string? CoverUrl = null,
     Guid? PrimaryChannelId = null,
-    IReadOnlyList<BookedSlotsDto>? Booked = null);
+    IReadOnlyList<BookedSlotsDto>? Booked = null,
+    IReadOnlyList<Stats.BadgeCode>? Badges = null);
 
 /// <summary>
 /// Сколько мест в дне уже занято оплаченными заказами по площадке и формату (ADR 0023). Свободно = <c>dailyLimit</c> цены
