@@ -36,7 +36,7 @@ describe('кабинет блогера', () => {
     await openCabinet('/blogger');
 
     await screen.findByRole('heading', { name: 'Профиль блогера' });
-    expect(screen.queryByRole('heading', { name: 'Фото и обложка' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Фото, галерея и видео' })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Имя или название блога'), 'Азиз Рахимов');
     await user.type(screen.getByLabelText('Заголовок профиля'), 'Обзоры гаджетов');
@@ -55,7 +55,7 @@ describe('кабинет блогера', () => {
     await user.click(screen.getByRole('button', { name: 'Создать профиль' }));
 
     expect(await screen.findByRole('heading', { name: 'Азиз Рахимов' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Фото и обложка' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Фото, галерея и видео' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Как видят заказчики' })).toBeInTheDocument();
 
     // Площадки и даты — свои разделы кабинета слева.
@@ -162,7 +162,7 @@ describe('кабинет блогера', () => {
 
     expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
     expect(sent).toEqual({
-      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null, dailyLimit: 1 }],
+      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null, dailyLimit: 1, exampleUrl: null }],
     });
     server.events.removeAllListeners();
   });
@@ -206,6 +206,7 @@ describe('кабинет блогера', () => {
           note: null,
           cash: { amount: '400000000', currency: 'UZS' },
           dailyLimit: 1,
+          exampleUrl: null,
         },
       ],
     });

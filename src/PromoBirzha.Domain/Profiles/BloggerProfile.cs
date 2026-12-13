@@ -20,6 +20,9 @@ public sealed class BloggerProfile : Entity
     /// <summary>Сколько тематик из общего списка может выбрать блогер (ADR 0026).</summary>
     public const int MaxTopics = 3;
 
+    /// <summary>Сколько скриншотов аккаунта в галерее профиля (ADR 0030).</summary>
+    public const int MaxGallery = 5;
+
     /// <summary>Блоки «О себе» (ADR 0029): аудитория и как работаю — подробнее, бренды и запреты — коротко.</summary>
     public const int StoryLongMaxLength = 500;
     public const int StoryShortMaxLength = 300;
@@ -87,6 +90,12 @@ public sealed class BloggerProfile : Entity
     /// <summary>Обложка профиля — проверенный файл; null — без обложки.</summary>
     public Guid? CoverFileId { get; private set; }
 
+    /// <summary>Галерея аккаунта: до <see cref="MaxGallery"/> скриншотов, в порядке показа (ADR 0030).</summary>
+    public Guid[] GalleryFileIds { get; private set; } = [];
+
+    /// <summary>Видео-визитка до 30 секунд — проверенный файл; null — без видео (ADR 0030).</summary>
+    public Guid? IntroVideoFileId { get; private set; }
+
     public IReadOnlyList<BloggerChannel> Channels => _channels;
 
     /// <summary>Основной аккаунт, который блогер выбрал сам; null — не выбирал.</summary>
@@ -127,6 +136,25 @@ public sealed class BloggerProfile : Entity
     public void SetAvatar(Guid? fileId, DateTimeOffset now)
     {
         AvatarFileId = fileId;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Галерея целиком: порядок — как передан. Что файлы свои и проверенные — проверяет вызывающий код.</summary>
+    public Result SetGallery(IReadOnlyList<Guid> fileIds, DateTimeOffset now)
+    {
+        if (fileIds.Count > MaxGallery || fileIds.Distinct().Count() != fileIds.Count)
+        {
+            return Result.Failure(ProfileErrors.GalleryInvalid);
+        }
+
+        GalleryFileIds = fileIds.ToArray();
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    public void SetIntroVideo(Guid? fileId, DateTimeOffset now)
+    {
+        IntroVideoFileId = fileId;
         UpdatedAt = now;
     }
 
@@ -203,6 +231,8 @@ public sealed class BloggerProfile : Entity
         Phone = null;
         AvatarFileId = null;
         CoverFileId = null;
+        GalleryFileIds = [];
+        IntroVideoFileId = null;
         PrimaryChannelId = null;
         _availability.Clear();
         foreach (var channel in _channels)
@@ -343,6 +373,15 @@ public sealed class BloggerProfile : Entity
                 return Result.Failure(price.Error);
             }
 
+            // Пример такого размещения (ADR 0030) — ссылка на публикацию на той же площадке.
+            var example = string.IsNullOrWhiteSpace(draft.ExampleUrl) ? null : draft.ExampleUrl.Trim();
+            if (example is not null && (example.Length > ChannelPrice.ExampleUrlMaxLength || !PlatformRules.IsPublicationUrl(channel.Platform, example)))
+            {
+                return Result.Failure(ProfileErrors.PriceExampleInvalid(channel.Platform));
+            }
+
+            price.Value.SetExample(example);
+
             prices.Add(price.Value);
         }
 
@@ -464,4 +503,4 @@ public sealed class BloggerProfile : Entity
 public readonly record struct DateRange(DateOnly From, DateOnly To);
 
 /// <summary>Цена формата. <c>Cash</c> — сколько из полной цены блогер берёт наличными (null — всё через сайт).</summary>
-public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note, Money? Cash = null, int? DailyLimit = null);
+public sealed record PriceDraft(AdFormat Format, Money Price, int? PinHours, int? KeepDays, string? Note, Money? Cash = null, int? DailyLimit = null, string? ExampleUrl = null);

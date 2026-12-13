@@ -13,7 +13,7 @@ import { profileApi } from '@/features/profile/profileApi';
 import { toNumber } from '@/shared/api/required';
 import type { OwnChannel } from '@/shared/api/types';
 import { plural } from '@/shared/lib/format';
-import { Button, FormAlert, Select, TextArea, TextField, useToast } from '@/shared/ui';
+import { Button, Checkbox, FormAlert, Select, TextArea, TextField, useToast } from '@/shared/ui';
 import { useProfileCache } from './useProfileCache';
 import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 
@@ -93,6 +93,9 @@ function StatsProofForm({ channel, onDone }: { channel: OwnChannel; onDone: () =
   const cache = useProfileCache();
   const [formError, setFormError] = useState<string | null>(null);
   const [filesError, setFilesError] = useState<string | null>(null);
+  // Аудитория со слов блогера — можно сверить в той же заявке (ADR 0030).
+  const declaredAudience = channel.audience?.level === 'declared' ? channel.audience.audience : null;
+  const [withAudience, setWithAudience] = useState(declaredAudience !== null);
   const uploads = useUploads('statsProof', { max: MAX_STATS_FILES, onInvalid: setFilesError });
   const {
     register,
@@ -133,6 +136,7 @@ function StatsProofForm({ channel, onDone }: { channel: OwnChannel; onDone: () =
         statsPostsCount: Number(form.statsPostsCount),
         fileIds: uploads.readyIds,
         note: form.note.trim() || null,
+        audience: withAudience ? declaredAudience : null,
       });
       cache.setChannel({ ...channel, latestStatsReview: review });
       uploads.clear();
@@ -176,6 +180,14 @@ function StatsProofForm({ channel, onDone }: { channel: OwnChannel; onDone: () =
         </p>
       )}
       <UploadList uploads={uploads} label="Файлы для проверки" />
+
+      {declaredAudience && (
+        <Checkbox
+          label="На скриншотах видна и аудитория (пол, возраст, города) — пусть модератор сверит и её"
+          checked={withAudience}
+          onChange={(event) => setWithAudience(event.currentTarget.checked)}
+        />
+      )}
 
       <TextArea
         label="Пояснение для модератора"

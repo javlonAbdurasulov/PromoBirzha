@@ -203,6 +203,7 @@ describe('отзывы и рейтинг', () => {
 
     await user.click(screen.getByRole('link', { name: '@dilnoza_eats' }));
     expect(await screen.findByText(/из 5 — 1 отзыв, 1 выполненная сделка/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /^Отзывы/ }));
     const reviews = screen.getByRole('region', { name: /Отзывы компаний/ });
     expect(within(reviews).getByText('Пост вышел вовремя, охват как обещали.')).toBeInTheDocument();
     expect(within(reviews).getByRole('img', { name: 'Оценка 4 из 5' })).toBeInTheDocument();
@@ -213,7 +214,7 @@ describe('отзывы и рейтинг', () => {
 
   it('у нового блогера — «новый на платформе», а не ноль звёзд', async () => {
     await startSession();
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=reviews`);
     expect(await screen.findByText('Новый на платформе, сделок пока нет')).toBeInTheDocument();
     expect(screen.getByText(/Отзывов пока нет/)).toBeInTheDocument();
   });
@@ -222,7 +223,7 @@ describe('отзывы и рейтинг', () => {
     const user = userEvent.setup();
     mockReviews(DEMO_BLOGGER_ID, [5, 5, 4, 5, 3, 5, 4, 5, 5, 5, 4, 5]);
     await startSession();
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=reviews`);
 
     const reviews = await screen.findByRole('region', { name: /Отзывы компаний/ });
     expect(within(reviews).getAllByRole('listitem')).toHaveLength(3);

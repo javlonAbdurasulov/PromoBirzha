@@ -155,6 +155,13 @@ public sealed partial class DemoDataSeeder(
             var handle = platform == Platform.YouTube ? $"{latin}vlog" : $"{latin}_{platform.ToString().ToLowerInvariant()}";
             var channel = profile.AddChannel(platform, handle, stats, "PB-DEMO" + random.Next(10, 99), now).Value;
 
+            // Аудитория со слов блогера (ADR 0030) — у половины аккаунтов.
+            if (random.Next(2) == 0)
+            {
+                var female = random.Next(30, 80);
+                channel.SetAudience(ChannelAudience.Create(female, [3, 30, 40, 18, 9], [new AudienceCity("Ташкент", random.Next(40, 70))]).Value, now);
+            }
+
             if (random.Next(10) < 6)
             {
                 profile.RequestOwnershipCheck(channel.Id, now);

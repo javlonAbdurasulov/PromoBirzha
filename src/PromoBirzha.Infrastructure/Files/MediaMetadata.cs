@@ -25,6 +25,100 @@ internal static class Mp4Metadata
         return result;
     }
 
+    /// <summary>
+    /// Длительность ролика в секундах из коробки moov/mvhd (timescale и duration). null — коробки нет
+    /// или она не читается. Читает только заголовки, ролик целиком не разбирает.
+    /// </summary>
+    public static async Task<double?> DurationSecondsAsync(Stream file, CancellationToken cancellationToken)
+    {
+        if (!file.CanSeek)
+        {
+            return null;
+        }
+
+        var moov = await FindBoxAsync(file, 0, file.Length, "moov"u8.ToArray(), cancellationToken);
+        if (moov is not { } box)
+        {
+            return null;
+        }
+
+        var mvhd = await FindBoxAsync(file, box.Start, box.End, "mvhd"u8.ToArray(), cancellationToken);
+        if (mvhd is not { } header || header.End - header.Start < 32)
+        {
+            return null;
+        }
+
+        var data = new byte[32];
+        file.Position = header.Start;
+        await file.ReadExactlyAsync(data, cancellationToken);
+        var version = data[0];
+        uint timescale;
+        ulong duration;
+        if (version == 1)
+        {
+            // версия и флаги 4, создание 8, изменение 8, timescale 4, duration 8
+            timescale = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20, 4));
+            duration = BinaryPrimitives.ReadUInt64BigEndian(data.AsSpan(24, 8));
+        }
+        else
+        {
+            // версия и флаги 4, создание 4, изменение 4, timescale 4, duration 4
+            timescale = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(12, 4));
+            duration = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16, 4));
+        }
+
+        return timescale == 0 ? null : (double)duration / timescale;
+    }
+
+    /// <summary>Содержимое (без заголовка) первой коробки нужного типа на одном уровне.</summary>
+    private static async Task<(long Start, long End)?> FindBoxAsync(Stream file, long start, long end, byte[] wanted, CancellationToken cancellationToken)
+    {
+        var header = new byte[16];
+        var position = start;
+        while (end - position >= 8)
+        {
+            file.Position = position;
+            await file.ReadExactlyAsync(header.AsMemory(0, 8), cancellationToken);
+            long size = BinaryPrimitives.ReadUInt32BigEndian(header);
+            var headerSize = 8;
+            if (size == 1)
+            {
+                if (end - position < 16)
+                {
+                    return null;
+                }
+
+                await file.ReadExactlyAsync(header.AsMemory(8, 8), cancellationToken);
+                var large = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(8));
+                if (large > long.MaxValue)
+                {
+                    return null;
+                }
+
+                size = (long)large;
+                headerSize = 16;
+            }
+            else if (size == 0)
+            {
+                size = end - position;
+            }
+
+            if (size < headerSize || size > end - position)
+            {
+                return null;
+            }
+
+            if (header.AsSpan(4, 4).SequenceEqual(wanted))
+            {
+                return (position + headerSize, position + size);
+            }
+
+            position += size;
+        }
+
+        return null;
+    }
+
     private static async Task<bool> WalkAsync(Stream file, long start, long end, int depth, CancellationToken cancellationToken)
     {
         var header = new byte[16];

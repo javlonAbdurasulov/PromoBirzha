@@ -24,6 +24,8 @@ interface Row {
   /** Блогер берёт часть цены наличными у компании (ADR 0021). */
   withCash: boolean;
   cashSums: string;
+  /** Ссылка на прошлую рекламу в этом формате (ADR 0030). */
+  example: string;
 }
 
 const MARKET_CURRENCY = 'UZS';
@@ -56,6 +58,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
   const [invalid, setInvalid] = useState<Set<AdFormatCode>>(new Set());
   const [cashErrors, setCashErrors] = useState<Partial<Record<AdFormatCode, string>>>({});
   const [dailyErrors, setDailyErrors] = useState<Set<AdFormatCode>>(new Set());
+  const [exampleErrors, setExampleErrors] = useState<Partial<Record<AdFormatCode, string>>>({});
   const [rows, setRows] = useState<Row[]>(() =>
     formats.map((format) => {
       const price = channel.prices.find((p) => p.format === format);
@@ -68,6 +71,7 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         daily: String(toNumber(price?.dailyLimit) ?? 1),
         withCash: Boolean(price?.cash),
         cashSums: price?.cash ? groupDigits(minorToSums(price.cash.amount)) : '',
+        example: price?.exampleUrl ?? '',
       };
     }),
   );
@@ -108,9 +112,16 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
         note: null,
         cash: cash === null ? null : { amount: cash, currency: MARKET_CURRENCY },
         dailyLimit: daily,
+        exampleUrl: row.example.trim() || null,
       });
     }
 
+    const wrongExample: Partial<Record<AdFormatCode, string>> = {};
+    for (const row of enabled) {
+      const example = row.example.trim();
+      if (example && !/^https:\/\/\S+$/i.test(example)) wrongExample[row.format] = 'Ссылка вида https://…';
+    }
+    setExampleErrors(wrongExample);
     setInvalid(wrong);
     setCashErrors(wrongCash);
     setDailyErrors(wrongDaily);
@@ -124,6 +135,11 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
     }
     if (Object.keys(wrongCash).length > 0) {
       setFormError('Проверьте наличную часть: она должна быть меньше полной цены.');
+      return;
+    }
+
+    if (Object.keys(wrongExample).length > 0) {
+      setFormError('Проверьте ссылку на пример.');
       return;
     }
 
@@ -201,6 +217,16 @@ export function PricesEditor({ channel, formats, onDone }: { channel: OwnChannel
                   label="Часть цены — наличными от заказчика"
                   checked={row.withCash}
                   onChange={(event) => update(row.format, { withCash: event.target.checked })}
+                />
+                <TextField
+                  label="Пример такой рекламы — ссылка"
+                  hint="По желанию: прошлая реклама в этом формате на этой площадке. Заказчик увидит ссылку «Пример» рядом с ценой"
+                  type="url"
+                  inputMode="url"
+                  maxLength={300}
+                  value={row.example}
+                  error={exampleErrors[row.format]}
+                  onChange={(event) => update(row.format, { example: event.target.value })}
                 />
                 {row.withCash && (
                   <TextField

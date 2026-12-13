@@ -108,6 +108,14 @@ public static class ProfileEndpoints
             .Produces<OwnChannelResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        blogger.MapPut("/channels/{channelId:guid}/audience", async (Guid channelId, SetAudienceRequest request, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
+                (await service.SetAudienceAsync(http.User.GetUserId(), channelId, request, ct)).ToOk())
+            .WithName("SetChannelAudience")
+            .WithSummary("Аудитория аккаунта со слов блогера: пол, возраст, города. Сверить со скриншотами — в заявке на проверку статистики.")
+            .Produces<OwnChannelResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         blogger.MapPost("/channels/{channelId:guid}/ownership-check", async (Guid channelId, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
                 (await service.RequestOwnershipCheckAsync(http.User.GetUserId(), channelId, ct)).ToOk())
             .WithName("RequestOwnershipCheck")

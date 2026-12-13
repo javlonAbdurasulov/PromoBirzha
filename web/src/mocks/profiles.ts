@@ -89,7 +89,30 @@ function demoProfile(): OwnProfile {
           statsLevel: 'screenshots',
         },
         ownership: { status: 'verified', code: 'PB-H4W2JV', requestedAt: null, rejectReason: null },
-        prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: 7, note: null, dailyLimit: 1 }],
+        prices: [
+          {
+            format: 'post',
+            price: { amount: '120000000', currency: 'UZS' },
+            pinHours: 24,
+            keepDays: 7,
+            note: null,
+            dailyLimit: 1,
+            exampleUrl: 'https://t.me/dilnoza_eats/412',
+          },
+        ],
+        // Аудитория сверена по скриншотам (ADR 0030).
+        audience: {
+          audience: {
+            femalePercent: 64,
+            ages: [3, 31, 40, 18, 8],
+            cities: [
+              { name: 'Ташкент', percent: 62 },
+              { name: 'Самарканд', percent: 9 },
+            ],
+          },
+          level: 'screenshots',
+          updatedAt: new Date().toISOString(),
+        },
       },
       {
         id: newId(),
@@ -271,6 +294,7 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
     ownershipVerified: c.ownership.status === 'verified',
     prices: c.adsAllowed ? c.prices : [],
     id: c.id,
+    audience: c.audience ?? null,
   })),
   trust: trustFor(profile.id),
   latestReviews: latestFor(profile.id),
@@ -282,6 +306,8 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
   languages: profile.languages ?? [],
   story: profile.story ?? null,
   portfolio: portfolioOf(profile.id),
+  gallery: (profile.gallery ?? []).map((image) => image.url),
+  introVideoUrl: profile.introVideoUrl ?? null,
 });
 
 /** Фото профиля или обложка: проверенный файл нужного назначения или null — убрать. */
@@ -299,6 +325,21 @@ async function setMedia(request: Request, kind: 'avatar' | 'cover') {
   const saved = bump({ ...profile, ...(kind === 'avatar' ? { avatarUrl: url } : { coverUrl: url }) });
   own.set(who.userId, saved);
   return HttpResponse.json(saved);
+}
+
+/** По какому адресу узнаём публикацию площадки — грубо, как подсказка; точно проверяет сервер. */
+const EXAMPLE_HOSTS: Record<Platform, string> = { instagram: 'instagram.com', tikTok: 'tiktok.com', youTube: 'youtu', telegram: 't.me' };
+
+function audienceValid(audience: S['AudienceDto']): boolean {
+  const female = Number(audience.femalePercent);
+  if (!(female >= 0 && female <= 100)) return false;
+  const ages = (audience.ages ?? []).map(Number);
+  if (ages.length > 0) {
+    const sum = ages.reduce((a, b) => a + b, 0);
+    if (ages.length !== 5 || sum < 95 || sum > 105) return false;
+  }
+  const cities = audience.cities ?? [];
+  return cities.length <= 3 && cities.reduce((a, c) => a + Number(c.percent), 0) <= 100;
 }
 
 const numberOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
@@ -592,6 +633,8 @@ export const profileHandlers = [
     const previous = findChannel(who.userId, str(params['channelId']));
     if (!previous) return notFound();
     const prices = (await json(request))['prices'] as S['PriceItemRequest'][];
+    const foreign = prices.find((p) => p.exampleUrl && !p.exampleUrl.toLowerCase().includes(EXAMPLE_HOSTS[previous.platform]));
+    if (foreign) return problem(400, 'price.example_invalid', `Пример — ссылка на публикацию в ${NAMES[previous.platform]}.`);
     const channel: OwnChannel = {
       ...previous,
       prices: prices.map((p) => ({
@@ -602,6 +645,7 @@ export const profileHandlers = [
         note: p.note ?? null,
         cash: p.cash ?? null,
         dailyLimit: p.dailyLimit ?? 1,
+        exampleUrl: p.exampleUrl?.trim() || null,
         online: { amount: (BigInt(p.price.amount) - BigInt(p.cash?.amount ?? '0')).toString(), currency: p.price.currency },
       })),
     };
@@ -634,6 +678,58 @@ export const profileHandlers = [
 
   http.put('/api/blogger/profile/avatar', ({ request }) => setMedia(request, 'avatar')),
   http.put('/api/blogger/profile/cover', ({ request }) => setMedia(request, 'cover')),
+
+  http.put('/api/blogger/profile/intro-video', async ({ request }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    if (!profile) return notFound();
+    const fileId = (await json(request))['fileId'] as string | null;
+    if (fileId) {
+      const failed = attachFiles(who.userId, [fileId], 'introVideo', `intro:${profile.id}`);
+      if (failed) return failed;
+    }
+    const saved = bump({ ...profile, introVideoUrl: fileId ? contentUrl(fileId) : null });
+    own.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.put('/api/blogger/profile/gallery', async ({ request }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    if (!profile) return notFound();
+    const fileIds = ((await json(request))['fileIds'] as string[] | undefined) ?? [];
+    if (fileIds.length > 5 || new Set(fileIds).size !== fileIds.length) {
+      return problem(400, 'gallery.invalid', 'В галерее — до 5 разных картинок.');
+    }
+    const current = profile.gallery ?? [];
+    const added = fileIds.filter((id) => !current.some((image) => image.fileId === id));
+    if (added.length > 0) {
+      const failed = attachFiles(who.userId, added, 'gallery', `gallery:${profile.id}`);
+      if (failed) return failed;
+    }
+    const saved = bump({ ...profile, gallery: fileIds.map((fileId) => ({ fileId, url: contentUrl(fileId) })) });
+    own.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.put('/api/blogger/channels/:channelId/audience', async ({ request, params }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const previous = findChannel(who.userId, str(params['channelId']));
+    if (!previous) return notFound();
+    const audience = (await json(request))['audience'] as S['AudienceDto'] | null;
+    if (audience && !audienceValid(audience)) {
+      return problem(400, 'audience.invalid', 'Проверьте аудиторию: доли от 0 до 100, возраст — пять групп в сумме около 100 %.');
+    }
+    const channel: OwnChannel = {
+      ...previous,
+      audience: audience ? { audience, level: 'declared', updatedAt: new Date().toISOString() } : null,
+    };
+    replaceChannel(who.userId, channel);
+    return HttpResponse.json(channel);
+  }),
 
   http.post('/api/blogger/channels/:channelId/stats-reviews', async ({ request, params }) => {
     const who = withRole(request, 'blogger');
@@ -668,6 +764,7 @@ export const profileHandlers = [
       createdAt: new Date().toISOString(),
       reviewedAt: null,
       rejectReason: null,
+      audience: (body['audience'] as S['AudienceDto'] | null | undefined) ?? null,
     };
     reviews.set(id, { review, profileId: profile.id });
     replaceChannel(who.userId, { ...channel, latestStatsReview: review });
@@ -782,6 +879,9 @@ export const profileHandlers = [
             statsUpdatedAt: new Date().toISOString(),
             statsLevel: 'screenshots',
           };
+          if (entry.review.audience) {
+            channel.audience = { audience: entry.review.audience, level: 'screenshots', updatedAt: new Date().toISOString() };
+          }
         }
       }
       return new HttpResponse(null, { status: 204 });

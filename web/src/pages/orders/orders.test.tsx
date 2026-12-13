@@ -21,7 +21,7 @@ describe('заказы', () => {
     const user = userEvent.setup();
     mockBalance(MOCK_COMPANY_ID, 2_000_000);
     await signIn('company@example.com');
-    const { router } = renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    const { router } = renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=prices`);
 
     await user.click(await screen.findByRole('button', { name: 'Заказать: Пост в канале, закреп 24 ч, не удалять 7 дней' }));
     const dialog = await screen.findByRole('dialog', { name: 'Заявка на размещение' });
@@ -49,7 +49,7 @@ describe('заказы', () => {
     const user = userEvent.setup();
     mockBalance(MOCK_COMPANY_ID, 2_000_000);
     await signIn('company@example.com');
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=prices`);
 
     await user.click(await screen.findByRole('button', { name: /^Заказать: Reels, .*из цены 1\sмлн\sсум наличными/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Заявка на размещение' });
@@ -82,7 +82,7 @@ describe('заказы', () => {
     const user = userEvent.setup();
     mockBalance(MOCK_COMPANY_ID, 2_000_000);
     await signIn('company@example.com');
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=prices`);
 
     await user.click(await screen.findByRole('button', { name: 'Развернуть: места по дням' }));
     const big = await screen.findByRole('dialog', { name: 'Свободные места по дням' });
@@ -100,7 +100,7 @@ describe('заказы', () => {
 
   it('гость видит, что для заказа нужно войти как компания', async () => {
     await startSession();
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=prices`);
     expect(await screen.findByRole('link', { name: 'войдите' })).toHaveAttribute(
       'href',
       `/login?returnTo=${encodeURIComponent(`/bloggers/${DEMO_BLOGGER_ID}`)}`,

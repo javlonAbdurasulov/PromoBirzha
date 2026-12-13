@@ -8,6 +8,7 @@ import type {
   OwnBloggerProfile,
   OwnChannel,
   ApproveStatsReview,
+  AudienceInfo,
   PendingOwnership,
   PendingStatsReview,
   PriceItem,
@@ -82,6 +83,17 @@ export const profileApi = {
 
   setCover: async (fileId: string | null): Promise<OwnBloggerProfile> =>
     required((await api.PUT('/api/blogger/profile/cover', { body: { fileId } })).data),
+
+  /** Галерея целиком, в порядке показа (ADR 0030). */
+  setGallery: async (fileIds: string[]): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/profile/gallery', { body: { fileIds } })).data),
+
+  setIntroVideo: async (fileId: string | null): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/profile/intro-video', { body: { fileId } })).data),
+
+  /** Аудитория со слов блогера; null — убрать. */
+  setAudience: async (channelId: string, audience: AudienceInfo | null): Promise<OwnChannel> =>
+    required((await api.PUT('/api/blogger/channels/{channelId}/audience', { ...path(channelId), body: { audience } })).data),
 
   submitStatsReview: async (channelId: string, body: SubmitStatsReview): Promise<StatsReview> =>
     required((await api.POST('/api/blogger/channels/{channelId}/stats-reviews', { ...path(channelId), body })).data),

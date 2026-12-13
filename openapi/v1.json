@@ -413,6 +413,128 @@
         }
       }
     },
+    "/api/blogger/profile/gallery": {
+      "put": {
+        "tags": [
+          "Blogger profile"
+        ],
+        "summary": "\u0413\u0430\u043B\u0435\u0440\u0435\u044F \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 \u0446\u0435\u043B\u0438\u043A\u043E\u043C, \u0432 \u043F\u043E\u0440\u044F\u0434\u043A\u0435 \u043F\u043E\u043A\u0430\u0437\u0430: \u0434\u043E 5 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432 (purpose = gallery).",
+        "operationId": "SetBloggerGallery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGalleryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnBloggerProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/profile/intro-video": {
+      "put": {
+        "tags": [
+          "Blogger profile"
+        ],
+        "summary": "\u0412\u0438\u0434\u0435\u043E-\u0432\u0438\u0437\u0438\u0442\u043A\u0430 \u0434\u043E 30 \u0441\u0435\u043A\u0443\u043D\u0434: id \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430 (purpose = introVideo) \u0438\u043B\u0438 null.",
+        "operationId": "SetBloggerIntroVideo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnBloggerProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/company/profile/logo": {
       "put": {
         "tags": [
@@ -2109,6 +2231,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OwnChannelResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/channels/{channelId}/audience": {
+      "put": {
+        "tags": [
+          "Blogger profile"
+        ],
+        "summary": "\u0410\u0443\u0434\u0438\u0442\u043E\u0440\u0438\u044F \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 \u0441\u043E \u0441\u043B\u043E\u0432 \u0431\u043B\u043E\u0433\u0435\u0440\u0430: \u043F\u043E\u043B, \u0432\u043E\u0437\u0440\u0430\u0441\u0442, \u0433\u043E\u0440\u043E\u0434\u0430. \u0421\u0432\u0435\u0440\u0438\u0442\u044C \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u0430\u043C\u0438 \u2014 \u0432 \u0437\u0430\u044F\u0432\u043A\u0435 \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438.",
+        "operationId": "SetChannelAudience",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAudienceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnChannelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5277,6 +5461,67 @@
           }
         }
       },
+      "AudienceCityDto": {
+        "required": [
+          "name",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AudienceDto": {
+        "required": [
+          "femalePercent",
+          "ages",
+          "cities"
+        ],
+        "type": "object",
+        "properties": {
+          "femalePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "cities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AudienceCityDto"
+            }
+          }
+        }
+      },
       "AuditEntryResponse": {
         "required": [
           "id",
@@ -5829,6 +6074,26 @@
           }
         }
       },
+      "ChannelAudienceResponse": {
+        "required": [
+          "audience",
+          "level",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/AudienceDto"
+          },
+          "level": {
+            "$ref": "#/components/schemas/StatsLevel"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ChannelStatsResponse": {
         "required": [
           "subscribers",
@@ -6203,7 +6468,9 @@
           "companyLogo",
           "statsProof",
           "chatAttachment",
-          "portfolioCover"
+          "portfolioCover",
+          "gallery",
+          "introVideo"
         ]
       },
       "FileResponse": {
@@ -6276,6 +6543,22 @@
           "ready",
           "rejected"
         ]
+      },
+      "GalleryImageDto": {
+        "required": [
+          "fileId",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
       },
       "HomeStatsResponse": {
         "required": [
@@ -7374,6 +7657,21 @@
                 "$ref": "#/components/schemas/ProfileStoryDto"
               }
             ]
+          },
+          "gallery": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GalleryImageDto"
+            }
+          },
+          "introVideoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7425,6 +7723,16 @@
               },
               {
                 "$ref": "#/components/schemas/StatsReviewResponse"
+              }
+            ]
+          },
+          "audience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelAudienceResponse"
               }
             ]
           }
@@ -7865,6 +8173,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "exampleUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7936,6 +8250,12 @@
             ],
             "format": "int32",
             "default": 1
+          },
+          "exampleUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8144,6 +8464,21 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioItemResponse"
             }
+          },
+          "gallery": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "introVideoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8183,6 +8518,16 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "audience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelAudienceResponse"
+              }
+            ]
           }
         }
       },
@@ -8807,6 +9152,39 @@
           }
         }
       },
+      "SetAudienceRequest": {
+        "required": [
+          "audience"
+        ],
+        "type": "object",
+        "properties": {
+          "audience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudienceDto"
+              }
+            ]
+          }
+        }
+      },
+      "SetGalleryRequest": {
+        "required": [
+          "fileIds"
+        ],
+        "type": "object",
+        "properties": {
+          "fileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "SetMediaRequest": {
         "required": [
           "fileId"
@@ -9087,6 +9465,16 @@
               "null",
               "string"
             ]
+          },
+          "audience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudienceDto"
+              }
+            ]
           }
         }
       },
@@ -9154,6 +9542,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "audience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudienceDto"
+              }
             ]
           }
         }

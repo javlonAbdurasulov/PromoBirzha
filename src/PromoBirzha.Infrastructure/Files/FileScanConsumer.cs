@@ -74,6 +74,14 @@ internal sealed class FileScanner(IObjectStorage storage, IVirusScanner antiviru
             reason = inspection.RejectCode;
         }
 
+        // Видео-визитка — не длиннее 30 секунд (ADR 0030); секунда запаса на округление в редакторах.
+        if (reason is null && file.Purpose == FilePurpose.IntroVideo)
+        {
+            cleaned.Position = 0;
+            var seconds = await Mp4Metadata.DurationSecondsAsync(cleaned, cancellationToken);
+            reason = seconds is null ? FileRejection.Corrupt : seconds > 31 ? FileRejection.TooLong : null;
+        }
+
         if (reason is null)
         {
             cleaned.Position = 0;

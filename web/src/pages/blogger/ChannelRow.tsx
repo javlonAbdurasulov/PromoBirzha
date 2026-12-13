@@ -17,6 +17,7 @@ import {
 import { VerificationBadge } from '@/entities';
 import type { Market, OwnChannel } from '@/shared/api/types';
 import { Button, FormAlert, useToast } from '@/shared/ui';
+import { AudienceSection } from './AudienceSection';
 import { PricesEditor } from './PricesEditor';
 import { StatsProof } from './StatsProof';
 import { useProfileCache } from './useProfileCache';
@@ -74,6 +75,7 @@ export function ChannelRow({ channel, market, onEdit, onRemove }: ChannelRowProp
       <StaleStats channel={channel} onEdit={onEdit} />
       <Ownership channel={channel} />
       <StatsProof channel={channel} />
+      <AudienceSection channel={channel} />
 
       <div className="channel__prices">
         {!channel.adsAllowed && (

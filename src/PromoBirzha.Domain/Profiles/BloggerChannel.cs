@@ -219,6 +219,30 @@ public sealed class BloggerChannel : Entity
         _prices.AddRange(prices);
     }
 
+    /// <summary>Аудитория аккаунта (ADR 0030); null — блогер не указал.</summary>
+    public ChannelAudience? Audience { get; private set; }
+
+    /// <summary>Насколько верить аудитории: со слов блогера или сверено модератором по скриншотам.</summary>
+    public StatsVerification AudienceVerification { get; private set; } = StatsVerification.Declared;
+
+    public DateTimeOffset? AudienceUpdatedAt { get; private set; }
+
+    /// <summary>Блогер указал аудиторию сам — снова «со слов блогера». null — убрать.</summary>
+    public void SetAudience(ChannelAudience? audience, DateTimeOffset now)
+    {
+        Audience = audience;
+        AudienceVerification = StatsVerification.Declared;
+        AudienceUpdatedAt = audience is null ? null : now;
+    }
+
+    /// <summary>Модератор сверил аудиторию со скриншотами в заявке на проверку статистики.</summary>
+    internal void ConfirmAudienceByScreenshots(ChannelAudience audience, DateTimeOffset now)
+    {
+        Audience = audience;
+        AudienceVerification = StatsVerification.Screenshots;
+        AudienceUpdatedAt = now;
+    }
+
     private ChannelStats CurrentStats => new(Subscribers, AverageViews, StatsPeriodDays, StatsPostsCount);
 
     /// <summary>Новые цифры от блогера — снова «со слов блогера», пока их не проверят.</summary>
@@ -241,6 +265,7 @@ public sealed class ChannelPrice : Entity
 {
     public const int MaxNoteLength = 200;
     public const int MaxDailyLimit = 20;
+    public const int ExampleUrlMaxLength = 300;
 
     private ChannelPrice()
     {
@@ -280,6 +305,12 @@ public sealed class ChannelPrice : Entity
     public int? KeepDays { get; private set; }
 
     public string? Note { get; private set; }
+
+    /// <summary>Ссылка на пример такого размещения на этой площадке (ADR 0030); null — без примера.</summary>
+    public string? ExampleUrl { get; private set; }
+
+    /// <summary>Что ссылка ведёт на публикацию той же площадки — проверяет профиль.</summary>
+    internal void SetExample(string? url) => ExampleUrl = url;
 
     public Money Price => Money.Create(AmountMinor, Currency.FromCode(CurrencyCode).Value);
 
