@@ -281,7 +281,7 @@ internal sealed class BloggerProfileService(
                 continue;
             }
 
-            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note, cash, item.DailyLimit));
+            drafts.Add(new PriceDraft(item.Format.ToDomain(), money.Value, item.PinHours, item.KeepDays, item.Note, cash, item.DailyLimit, item.ExampleUrl));
         }
 
         if (errors.HasErrors)
@@ -293,6 +293,31 @@ internal sealed class BloggerProfileService(
         return replaced.IsFailure
             ? Result.Failure<OwnChannelResponse>(replaced.Error)
             : await SaveChannelAsync(profile, channelId, cancellationToken);
+    }
+
+    public async Task<Result<OwnChannelResponse>> SetAudienceAsync(Guid userId, Guid channelId, SetAudienceRequest request, CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        var channel = profile?.Channels.FirstOrDefault(c => c.Id == channelId);
+        if (profile is null || channel is null)
+        {
+            return Result.Failure<OwnChannelResponse>(profile is null ? ProfileErrors.ProfileNotFound : ProfileErrors.ChannelNotFound);
+        }
+
+        ChannelAudience? audience = null;
+        if (request.Audience is { } dto)
+        {
+            var parsed = dto.ToDomain();
+            if (parsed.IsFailure)
+            {
+                return Result.Failure<OwnChannelResponse>(parsed.Error);
+            }
+
+            audience = parsed.Value;
+        }
+
+        channel.SetAudience(audience, time.GetUtcNow());
+        return await SaveChannelAsync(profile, channelId, cancellationToken);
     }
 
     public async Task<Result<OwnChannelResponse>> ConfirmStatsActualAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)

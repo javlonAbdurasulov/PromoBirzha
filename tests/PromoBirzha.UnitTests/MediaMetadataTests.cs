@@ -29,6 +29,25 @@ public sealed class MediaMetadataTests
         .. Box("mdat", Raw("frames-frames-frames")),
     ];
 
+    /// <summary>mvhd версии 0: timescale и duration — 4 байта на позициях 12 и 16 содержимого.</summary>
+    private static byte[] Movie(uint timescale, uint duration)
+    {
+        var mvhd = new byte[100];
+        BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(12), timescale);
+        BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(16), duration);
+        return [.. Box("ftyp", Raw("isom\0\0\0\0isommp41")), .. Box("moov", Box("mvhd", mvhd)), .. Box("mdat", Raw("frames"))];
+    }
+
+    [Theory]
+    [InlineData(1000u, 25_000u, 25.0)]
+    [InlineData(600u, 18_600u, 31.0)]
+    public async Task Mp4_duration_is_read_from_mvhd(uint timescale, uint duration, double seconds) =>
+        Assert.Equal(seconds, await Mp4Metadata.DurationSecondsAsync(new MemoryStream(Movie(timescale, duration)), CancellationToken.None));
+
+    [Fact]
+    public async Task Mp4_without_moov_has_no_duration() =>
+        Assert.Null(await Mp4Metadata.DurationSecondsAsync(new MemoryStream(Box("ftyp", Raw("isom"))), CancellationToken.None));
+
     [Fact]
     public async Task Mp4_location_and_phone_model_are_zeroed_without_changing_length()
     {

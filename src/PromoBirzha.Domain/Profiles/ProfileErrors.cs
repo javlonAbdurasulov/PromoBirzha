@@ -14,6 +14,17 @@ public static class ProfileErrors
     public static readonly Error VersionConflict =
         Error.Conflict("profile.version_conflict", "Профиль изменили в другой вкладке. Обновите страницу и повторите.");
 
+    public static Error PriceExampleInvalid(Platform platform) => Error.Validation(
+        "price.example_invalid",
+        $"Пример — ссылка https на вашу публикацию в {PlatformRules.PlatformName(platform)}.");
+
+    public static readonly Error AudienceInvalid = Error.Validation(
+        "audience.invalid",
+        "Проверьте аудиторию: доля женщин 0–100 %, возрастные группы в сумме около 100 %, до 3 городов с долей 1–100 %.");
+
+    public static readonly Error GalleryInvalid =
+        Error.Validation("gallery.invalid", $"В галерее — до {BloggerProfile.MaxGallery} разных скриншотов.");
+
     public static readonly Error LanguagesInvalid =
         Error.Validation("profile.languages_invalid", "Выберите языки контента из списка, без повторов.");
 

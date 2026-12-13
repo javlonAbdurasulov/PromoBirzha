@@ -922,6 +922,19 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Audience")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("AudienceUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AudienceVerification")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Declared");
+
                     b.Property<long?>("AverageViews")
                         .HasColumnType("bigint");
 
@@ -1039,6 +1052,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.PrimitiveCollection<Guid[]>("GalleryFileIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<Guid?>("IntroVideoFileId")
+                        .HasColumnType("uuid");
+
                     b.PrimitiveCollection<string[]>("Languages")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1095,6 +1117,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DisplayName"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DisplayName"), new[] { "gin_trgm_ops" });
 
+                    b.HasIndex("IntroVideoFileId");
+
                     b.HasIndex("Languages")
                         .HasDatabaseName("ix_blogger_profiles_languages");
 
@@ -1140,6 +1164,10 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
+
+                    b.Property<string>("ExampleUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<string>("Format")
                         .IsRequired()
@@ -1295,6 +1323,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Audience")
+                        .HasColumnType("jsonb");
 
                     b.Property<long?>("AverageViews")
                         .HasColumnType("bigint");
@@ -1835,6 +1866,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
                         .WithMany()
                         .HasForeignKey("CoverFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("IntroVideoFileId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("PromoBirzha.Domain.Users.User", null)

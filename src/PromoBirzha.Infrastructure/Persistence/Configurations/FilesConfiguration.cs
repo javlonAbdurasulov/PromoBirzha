@@ -45,6 +45,7 @@ internal sealed class StatsReviewConfiguration : IEntityTypeConfiguration<StatsR
         builder.Property(r => r.RejectReason).HasMaxLength(StatsReview.ReasonMaxLength);
         builder.Property(r => r.Version).IsRowVersion();
         builder.Ignore(r => r.Claimed);
+        builder.Property(r => r.Audience).AsAudienceJson();
 
         builder.HasOne<BloggerChannel>().WithMany().HasForeignKey(r => r.ChannelId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(r => new { r.ChannelId, r.CreatedAt });

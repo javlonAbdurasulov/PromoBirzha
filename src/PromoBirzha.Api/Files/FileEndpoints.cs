@@ -115,6 +115,28 @@ public static class FileEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        app.MapPut("/api/blogger/profile/gallery", async (SetGalleryRequest request, HttpContext http, IProfileMediaService service, CancellationToken ct) =>
+                (await service.SetGalleryAsync(http.User.GetUserId(), request, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Blogger)
+            .WithTags("Blogger profile")
+            .WithName("SetBloggerGallery")
+            .WithSummary("Галерея аккаунта целиком, в порядке показа: до 5 проверенных файлов (purpose = gallery).")
+            .Produces<OwnBloggerProfileResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        app.MapPut("/api/blogger/profile/intro-video", async (SetMediaRequest request, HttpContext http, IProfileMediaService service, CancellationToken ct) =>
+                (await service.SetIntroVideoAsync(http.User.GetUserId(), request, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Blogger)
+            .WithTags("Blogger profile")
+            .WithName("SetBloggerIntroVideo")
+            .WithSummary("Видео-визитка до 30 секунд: id проверенного файла (purpose = introVideo) или null.")
+            .Produces<OwnBloggerProfileResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         app.MapPut("/api/company/profile/logo", async (SetMediaRequest request, HttpContext http, IProfileMediaService service, CancellationToken ct) =>
                 (await service.SetLogoAsync(http.User.GetUserId(), request, ct)).ToOk())
             .RequireAuthorization(AuthorizationPolicies.Company)

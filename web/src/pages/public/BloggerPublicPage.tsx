@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BadgeChips, MonthCalendar, VerificationBadge } from '@/entities';
 import { findLoadedCatalogItem, type CatalogItem } from '@/features/catalog/catalogApi';
 import { topicLabels } from '@/features/catalog/topics';
@@ -20,7 +20,9 @@ import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { BackLink, Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
-import { PortfolioGrid, StorySection } from './PortfolioGrid';
+import { PortfolioGrid } from './PortfolioGrid';
+import { hasOverview } from '@/features/profile/overview';
+import { ProfileOverview } from './ProfileOverview';
 import { ReviewsSection, TrustLine } from './ReviewsSection';
 import './public.css';
 
@@ -135,8 +137,18 @@ export function BloggerPublicPage() {
         {data.about && <p className="public__about">{data.about}</p>}
       </header>
 
-      <PortfolioGrid items={data.portfolio ?? []} />
-
+      <ProfileTabs profile={data}>
+        {(tab) => (
+          <>
+            {tab === 'overview' && <ProfileOverview profile={data} />}
+            {tab === 'works' &&
+              ((data.portfolio ?? []).length > 0 ? (
+                <PortfolioGrid items={data.portfolio ?? []} />
+              ) : (
+                <p className="public__muted">Блогер пока не добавил работы.</p>
+              ))}
+            {tab === 'prices' && (
+              <>
       <section className="public__section" aria-labelledby="public-channels">
         <h2 id="public-channels">Площадки и цены</h2>
         {session.status === 'anonymous' && (
@@ -165,10 +177,12 @@ export function BloggerPublicPage() {
         <h2 id="public-dates">Свободные даты</h2>
         <FreeDates profile={data} channels={channels} hasFree={upcoming.length > 0} today={today} onOrder={order} />
       </section>
-
-      <StorySection story={data.story} />
-
-      <ReviewsSection profile={data} />
+              </>
+            )}
+            {tab === 'reviews' && <ReviewsSection profile={data} />}
+          </>
+        )}
+      </ProfileTabs>
 
       {ordering && (
         <OrderDialog
@@ -236,6 +250,12 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
               <li key={price.format}>
                 <span>{priceTerms(channel.platform, price)}</span>
                 <strong>{priceAmount(price)}</strong>
+                {price.exampleUrl && (
+                  <a className="public-channel__example" href={price.exampleUrl} target="_blank" rel="noopener noreferrer nofollow">
+                    Пример
+                    <span className="visually-hidden">: {priceTerms(channel.platform, price)} (откроется в новой вкладке)</span>
+                  </a>
+                )}
                 {onOrder && (
                   <Button variant="secondary" onClick={() => onOrder(price)} aria-label={`Заказать: ${priceTerms(channel.platform, price)}`}>
                     Заказать
@@ -374,5 +394,84 @@ function PreviewHead({ item }: { item: CatalogItem }) {
         {item.city && <span className="public__city">, {item.city}</span>}
       </p>
     </header>
+  );
+}
+
+type ProfileTab = 'overview' | 'works' | 'prices' | 'reviews';
+
+const TAB_IDS: readonly ProfileTab[] = ['overview', 'works', 'prices', 'reviews'];
+const TABS: { id: ProfileTab; label: string }[] = [
+  { id: 'overview', label: 'Обзор' },
+  { id: 'works', label: 'Работы' },
+  { id: 'prices', label: 'Цены и даты' },
+  { id: 'reviews', label: 'Отзывы' },
+];
+
+const isTab = (value: string | null): value is ProfileTab => TABS.some((tab) => tab.id === value);
+
+/**
+ * Вкладки профиля (ADR 0030): шапка всегда сверху, ниже — «Обзор / Работы / Цены и даты / Отзывы».
+ * Вкладка в адресе (?tab=prices) — ссылкой можно поделиться. Блогер ничего о себе не рассказал — открываем цены.
+ */
+function ProfileTabs({ profile, children }: { profile: PublicBloggerProfile; children: (tab: ProfileTab) => ReactNode }) {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab: ProfileTab = isTab(asked) ? asked : hasOverview(profile) ? 'overview' : 'prices';
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const reviews = toNumber(profile.trust.reviews) ?? 0;
+  const works = (profile.portfolio ?? []).length;
+
+  const choose = (next: ProfileTab, focus = false) => {
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        copy.set('tab', next);
+        return copy;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+    if (focus) buttons.current[TABS.findIndex((t) => t.id === next)]?.focus();
+  };
+
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = TAB_IDS.indexOf(tab);
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const target =
+      event.key === 'Home' ? 0 : event.key === 'End' ? TAB_IDS.length - 1 : step === 0 ? null : (index + step + TAB_IDS.length) % TAB_IDS.length;
+    const next = target === null ? undefined : TAB_IDS[target];
+    if (!next) return;
+    event.preventDefault();
+    choose(next, true);
+  };
+
+  const count = (id: ProfileTab) => (id === 'works' && works > 0 ? works : id === 'reviews' && reviews > 0 ? reviews : null);
+
+  return (
+    <div className="public-tabs">
+      <div className="public-tabs__list" role="tablist" aria-label="Разделы профиля" onKeyDown={onKey}>
+        {TABS.map((item, index) => (
+          <button
+            key={item.id}
+            ref={(element) => {
+              buttons.current[index] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`panel-${item.id}`}
+            tabIndex={tab === item.id ? 0 : -1}
+            className="public-tabs__tab"
+            onClick={() => choose(item.id)}
+          >
+            {item.label}
+            {count(item.id) !== null && <span className="public-tabs__count">{count(item.id)}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="public-tabs__panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {children(tab)}
+      </div>
+    </div>
   );
 }

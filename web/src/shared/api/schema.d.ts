@@ -155,6 +155,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blogger/profile/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Галерея аккаунта целиком, в порядке показа: до 5 проверенных файлов (purpose = gallery). */
+        put: operations["SetBloggerGallery"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/profile/intro-video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Видео-визитка до 30 секунд: id проверенного файла (purpose = introVideo) или null. */
+        put: operations["SetBloggerIntroVideo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/company/profile/logo": {
         parameters: {
             query?: never;
@@ -692,6 +726,23 @@ export interface paths {
         put?: never;
         /** Цифры охватов прежние: обновить только дату, на которую они указаны. Уровень проверки не меняется. */
         post: operations["ConfirmChannelStatsActual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/channels/{channelId}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Аудитория аккаунта со слов блогера: пол, возраст, города. Сверить со скриншотами — в заявке на проверку статистики. */
+        put: operations["SetChannelAudience"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1639,6 +1690,17 @@ export interface components {
             size: number | string;
             url: string;
         };
+        AudienceCityDto: {
+            name: string;
+            /** Format: int32 */
+            percent: number | string;
+        };
+        AudienceDto: {
+            /** Format: int32 */
+            femalePercent: number | string;
+            ages: null | (number | string)[];
+            cities: null | components["schemas"]["AudienceCityDto"][];
+        };
         AuditEntryResponse: {
             /** Format: uuid */
             id: string;
@@ -1766,6 +1828,12 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        ChannelAudienceResponse: {
+            audience: components["schemas"]["AudienceDto"];
+            level: components["schemas"]["StatsLevel"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
         ChannelStatsResponse: {
             /** Format: int64 */
             subscribers: number | string;
@@ -1858,7 +1926,7 @@ export interface components {
             expiresAt: string;
         };
         /** @enum {unknown} */
-        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover";
+        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover" | "gallery" | "introVideo";
         FileResponse: {
             /** Format: uuid */
             id: string;
@@ -1876,6 +1944,11 @@ export interface components {
         };
         /** @enum {unknown} */
         FileState: "awaitingUpload" | "scanning" | "ready" | "rejected";
+        GalleryImageDto: {
+            /** Format: uuid */
+            fileId: string;
+            url: string;
+        };
         HomeStatsResponse: {
             /** Format: date-time */
             calculatedAt: string;
@@ -2132,6 +2205,8 @@ export interface components {
             phone?: null | string;
             languages?: null | components["schemas"]["ContentLanguageCode"][];
             story?: null | components["schemas"]["ProfileStoryDto"];
+            gallery?: null | components["schemas"]["GalleryImageDto"][];
+            introVideoUrl?: null | string;
         };
         OwnChannelResponse: {
             /** Format: uuid */
@@ -2144,6 +2219,7 @@ export interface components {
             adsAllowed: boolean;
             prices: components["schemas"]["PriceResponse"][];
             latestStatsReview?: null | components["schemas"]["StatsReviewResponse"];
+            audience?: null | components["schemas"]["ChannelAudienceResponse"];
         };
         OwnershipResponse: {
             status: components["schemas"]["OwnershipState"];
@@ -2256,6 +2332,7 @@ export interface components {
             cash?: null | components["schemas"]["MoneyDto"];
             /** Format: int32 */
             dailyLimit?: null | number | string;
+            exampleUrl?: null | string;
         };
         PriceResponse: {
             format: components["schemas"]["AdFormatCode"];
@@ -2272,6 +2349,7 @@ export interface components {
              * @default 1
              */
             dailyLimit: number | string;
+            exampleUrl?: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -2309,6 +2387,8 @@ export interface components {
             languages?: null | components["schemas"]["ContentLanguageCode"][];
             story?: null | components["schemas"]["ProfileStoryDto"];
             portfolio?: null | components["schemas"]["PortfolioItemResponse"][];
+            gallery?: null | string[];
+            introVideoUrl?: null | string;
         };
         PublicChannelResponse: {
             platform: components["schemas"]["PlatformCode"];
@@ -2319,6 +2399,7 @@ export interface components {
             prices: components["schemas"]["PriceResponse"][];
             /** Format: uuid */
             id: string;
+            audience?: null | components["schemas"]["ChannelAudienceResponse"];
         };
         PublishOrderRequest: {
             url: string;
@@ -2460,6 +2541,12 @@ export interface components {
             ipAddress: null | string;
             current: boolean;
         };
+        SetAudienceRequest: {
+            audience: null | components["schemas"]["AudienceDto"];
+        };
+        SetGalleryRequest: {
+            fileIds: string[];
+        };
         SetMediaRequest: {
             /** Format: uuid */
             fileId: null | string;
@@ -2533,6 +2620,7 @@ export interface components {
             /** Format: date-time */
             reviewedAt: null | string;
             rejectReason: null | string;
+            audience?: null | components["schemas"]["AudienceDto"];
         };
         /** @enum {unknown} */
         StatsReviewState: "pending" | "approved" | "rejected";
@@ -2547,6 +2635,7 @@ export interface components {
             statsPostsCount: null | number | string;
             fileIds: string[];
             note: null | string;
+            audience?: null | components["schemas"]["AudienceDto"];
         };
         TelegramLinkResponse: {
             url: string;
@@ -2889,6 +2978,108 @@ export interface operations {
         };
     };
     SetBloggerCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetBloggerGallery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGalleryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnBloggerProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetBloggerIntroVideo: {
         parameters: {
             query?: never;
             header?: never;
@@ -4416,6 +4607,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetChannelAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAudienceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnChannelResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

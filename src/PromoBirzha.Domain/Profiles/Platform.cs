@@ -85,7 +85,7 @@ public static partial class PlatformRules
         Pattern,
     }
 
-    private static string PlatformName(Platform platform) => platform switch
+    public static string PlatformName(Platform platform) => platform switch
     {
         Platform.Instagram => "Instagram",
         Platform.TikTok => "TikTok",

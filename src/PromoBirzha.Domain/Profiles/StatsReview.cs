@@ -72,6 +72,12 @@ public sealed class StatsReview : Entity
 
     public ChannelStats Claimed => new(Subscribers, AverageViews, PeriodDays, PostsCount);
 
+    /// <summary>Аудитория, которую блогер приложил к заявке (ADR 0030); null — только цифры охвата.</summary>
+    public ChannelAudience? Audience { get; private set; }
+
+    /// <summary>Приложить аудиторию к новой заявке — модератор сверит её вместе с цифрами.</summary>
+    public void ClaimAudience(ChannelAudience? audience) => Audience = audience;
+
     public static Result<StatsReview> Submit(BloggerChannel channel, Guid bloggerUserId, ChannelStats claimed, string? note, DateTimeOffset now)
     {
         if (!channel.IsOwnershipVerified)
@@ -109,6 +115,11 @@ public sealed class StatsReview : Entity
         }
 
         channel.ConfirmStatsByScreenshots(confirmed, now);
+        if (Audience is { } audience)
+        {
+            channel.ConfirmAudienceByScreenshots(audience, now);
+        }
+
         Status = StatsReviewStatus.Approved;
         ReviewedAt = now;
         ReviewedBy = moderatorId;

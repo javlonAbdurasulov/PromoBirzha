@@ -128,7 +128,7 @@ public sealed record SaveChannelRequest(
 /// не указано или 0 — всё через сайт. Через сайт должно остаться не меньше сбора платформы.
 /// </summary>
 /// <c>dailyLimit</c> — сколько реклам этого формата в этом аккаунте блогер берёт в день (1–20, по умолчанию 1).
-public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, int? DailyLimit = null);
+public sealed record PriceItemRequest(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, int? DailyLimit = null, string? ExampleUrl = null);
 
 /// <summary>Прайс площадки целиком: форматы, которых нет в списке, снимаются с продажи.</summary>
 public sealed record ReplacePricesRequest(IReadOnlyList<PriceItemRequest> Prices);
@@ -145,7 +145,8 @@ public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Rang
 /// <c>online</c> — сколько компания платит через сайт (столько спишется с баланса при заказе).
 /// </summary>
 /// <c>dailyLimit</c> — сколько реклам этого формата в день (слоты).
-public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null, int DailyLimit = 1);
+/// <c>exampleUrl</c> — пример такого размещения у блогера, ссылка на публикацию той же площадки (ADR 0030).
+public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null, int DailyLimit = 1, string? ExampleUrl = null);
 
 /// <summary>
 /// Охваты: подписчики и средние просмотры одной публикации за <c>statsPeriodDays</c> дней по <c>statsPostsCount</c>
@@ -172,7 +173,8 @@ public sealed record OwnChannelResponse(
     OwnershipResponse Ownership,
     bool AdsAllowed,
     IReadOnlyList<PriceResponse> Prices,
-    StatsReviewResponse? LatestStatsReview = null);
+    StatsReviewResponse? LatestStatsReview = null,
+    ChannelAudienceResponse? Audience = null);
 
 public sealed record OwnBloggerProfileResponse(
     Guid Id,
@@ -191,7 +193,9 @@ public sealed record OwnBloggerProfileResponse(
     bool PrimaryChannelChosen = false,
     string? Phone = null,
     IReadOnlyList<ContentLanguageCode>? Languages = null,
-    ProfileStoryDto? Story = null);
+    ProfileStoryDto? Story = null,
+    IReadOnlyList<GalleryImageDto>? Gallery = null,
+    string? IntroVideoUrl = null);
 
 /// <summary>Какую площадку показывать как основной аккаунт блогера.</summary>
 public sealed record SetPrimaryChannelRequest(Guid ChannelId);
@@ -205,7 +209,8 @@ public sealed record PublicChannelResponse(
     ChannelStatsResponse Stats,
     bool OwnershipVerified,
     IReadOnlyList<PriceResponse> Prices,
-    Guid Id);
+    Guid Id,
+    ChannelAudienceResponse? Audience = null);
 
 /// <summary>Профиль для заказчика. Цены площадок, где реклама на рынке запрещена, сюда не попадают.</summary>
 public sealed record PublicBloggerProfileResponse(
@@ -227,7 +232,31 @@ public sealed record PublicBloggerProfileResponse(
     IReadOnlyList<Stats.BadgeCode>? Badges = null,
     IReadOnlyList<ContentLanguageCode>? Languages = null,
     ProfileStoryDto? Story = null,
-    IReadOnlyList<PortfolioItemResponse>? Portfolio = null);
+    IReadOnlyList<PortfolioItemResponse>? Portfolio = null,
+    IReadOnlyList<string>? Gallery = null,
+    string? IntroVideoUrl = null);
+
+// ───────── Галерея, видео-визитка, аудитория (ADR 0030) ─────────
+
+/// <summary>Скриншот в галерее: id файла (чтобы убрать или переставить) и адрес.</summary>
+public sealed record GalleryImageDto(Guid FileId, string Url);
+
+/// <summary>Галерея целиком, в порядке показа: до 5 проверенных файлов назначения gallery.</summary>
+public sealed record SetGalleryRequest(IReadOnlyList<Guid> FileIds);
+
+public sealed record AudienceCityDto(string Name, int Percent);
+
+/// <summary>
+/// Аудитория аккаунта: доля женщин, %; доли возрастов 13–17, 18–24, 25–34, 35–44, 45+ (пусто — не указаны;
+/// иначе пять чисел с суммой около 100); до трёх городов с долей.
+/// </summary>
+public sealed record AudienceDto(int FemalePercent, IReadOnlyList<int>? Ages, IReadOnlyList<AudienceCityDto>? Cities);
+
+/// <summary>Аудитория и насколько ей верить: declared — со слов блогера, screenshots — модератор сверил со скриншотами.</summary>
+public sealed record ChannelAudienceResponse(AudienceDto Audience, StatsLevel Level, DateTime UpdatedAt);
+
+/// <summary>Указать аудиторию аккаунта (со слов блогера); null — убрать.</summary>
+public sealed record SetAudienceRequest(AudienceDto? Audience);
 
 // ───────── Портфолио (ADR 0029) ─────────
 
@@ -327,7 +356,8 @@ public sealed record SubmitStatsReviewRequest(
     int? StatsPeriodDays,
     int? StatsPostsCount,
     IReadOnlyList<Guid> FileIds,
-    string? Note);
+    string? Note,
+    AudienceDto? Audience = null);
 
 /// <summary>Заявка глазами блогера: что заявлено, что приложено и чем кончилось.</summary>
 public sealed record StatsReviewResponse(
@@ -342,7 +372,8 @@ public sealed record StatsReviewResponse(
     IReadOnlyList<Files.AttachmentResponse> Files,
     DateTime CreatedAt,
     DateTime? ReviewedAt,
-    string? RejectReason);
+    string? RejectReason,
+    AudienceDto? Audience = null);
 
 /// <summary>Заявка в очереди модератора: кто, какая площадка, что сейчас в профиле и что просят подтвердить.</summary>
 public sealed record PendingStatsReviewResponse(

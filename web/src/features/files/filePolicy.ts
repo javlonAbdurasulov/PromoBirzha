@@ -23,11 +23,16 @@ const LIMITS: Record<FilePurpose, Record<string, number>> = {
   statsProof: { ...images(10 * MB), [MP4]: 100 * MB },
   chatAttachment: { ...images(10 * MB), [PDF]: 20 * MB },
   portfolioCover: images(5 * MB),
+  gallery: images(8 * MB),
+  introVideo: { [MP4]: 50 * MB },
 };
 
 /** Сколько файлов за раз: в заявке на проверку статистики и в одном сообщении (как на сервере). */
 export const MAX_STATS_FILES = 10;
 export const MAX_MESSAGE_FILES = 5;
+/** Галерея аккаунта и длина видео-визитки (ADR 0030). */
+export const MAX_GALLERY = 5;
+export const MAX_INTRO_SECONDS = 30;
 
 const BY_EXTENSION: Record<string, string> = {
   jpg: JPEG,
@@ -96,4 +101,31 @@ export function checkFile(purpose: FilePurpose, file: Pick<File, 'name' | 'type'
   if (file.size === 0) return `«${file.name}» — пустой файл.`;
   if (file.size > max) return `«${file.name}» больше ${formatSize(max)}. Уменьшите файл и загрузите снова.`;
   return null;
+}
+
+/**
+ * Длина видео в секундах — по метаданным, которые читает сам браузер. null — браузер не смог прочитать
+ * (тогда решит сервер: он тоже смотрит длину и не пропустит видео длиннее 30 секунд).
+ */
+export function videoDuration(file: File): Promise<number | null> {
+  if (typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    const done = (value: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(null), 5000);
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      clearTimeout(timer);
+      done(Number.isFinite(video.duration) ? video.duration : null);
+    };
+    video.onerror = () => {
+      clearTimeout(timer);
+      done(null);
+    };
+    video.src = url;
+  });
 }

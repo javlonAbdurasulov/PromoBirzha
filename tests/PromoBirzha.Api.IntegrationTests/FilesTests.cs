@@ -29,6 +29,24 @@ public sealed class FilesTests(MessagingFixture messaging)
         return bytes.ToArray();
     }
 
+    /// <summary>Минимальный MP4: ftyp + moov/mvhd (версия 0) с длиной в секундах + mdat.</summary>
+    internal static byte[] Mp4(int seconds)
+    {
+        static byte[] Box(string type, byte[] body)
+        {
+            var box = new byte[8 + body.Length];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
+            Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
+            body.CopyTo(box, 8);
+            return box;
+        }
+
+        var mvhd = new byte[100];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(12), 1000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(16), (uint)(seconds * 1000));
+        return [.. Box("ftyp", Encoding.ASCII.GetBytes("isom\0\0\0\0isommp41")), .. Box("moov", Box("mvhd", mvhd)), .. Box("mdat", new byte[256])];
+    }
+
     internal static byte[] Pdf(string body = "Макет поста, версия 2") =>
         Encoding.UTF8.GetBytes($"%PDF-1.4\n% {body}\n%%EOF\n");
 
@@ -256,6 +274,39 @@ public sealed class FilesTests(MessagingFixture messaging)
         // Решённую заявку второй раз не решить.
         var late = await client.SendAsync(HttpMethod.Post, $"/api/moderation/stats-reviews/{reviewId}/reject", admin, new { reason = "Поздно." });
         Assert.Equal("stats_review.not_pending", (await AuthClient.ReadProblemAsync(late)).Code);
+    }
+
+    [Fact]
+    public async Task Gallery_and_intro_video_are_shown_publicly_and_a_long_video_is_rejected()
+    {
+        await using var api = messaging.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, 500_000);
+        var token = offer.Blogger.Token;
+
+        var first = await UploadAsync(api, client, token, "gallery", "feed.jpg", "image/jpeg", JpegWithExif());
+        var second = await UploadAsync(api, client, token, "gallery", "story.jpg", "image/jpeg", JpegWithExif());
+        await WaitCheckedAsync(client, token, first);
+        await WaitCheckedAsync(client, token, second);
+
+        var saved = await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/gallery", token, new { fileIds = new[] { second, first } });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var publicProfile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"));
+        Assert.Equal(
+            new[] { $"/api/files/{second}/content", $"/api/files/{first}/content" },
+            publicProfile.GetProperty("gallery").EnumerateArray().Select(url => url.GetString()).ToArray());
+
+        // Убрали из галереи — файл больше не виден посторонним.
+        await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/gallery", token, new { fileIds = new[] { second } });
+        Assert.Equal(HttpStatusCode.NotFound, (await ContentAsync(api, first, null)).Redirect.StatusCode);
+
+        var tooLong = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(45));
+        Assert.Equal("file.too_long", (await WaitCheckedAsync(client, token, tooLong)).GetProperty("rejectReason").GetString());
+
+        var intro = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(20));
+        Assert.Equal("ready", (await WaitCheckedAsync(client, token, intro)).GetProperty("status").GetString());
+        var withVideo = await JsonAsync(await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/intro-video", token, new { fileId = intro }));
+        Assert.Equal($"/api/files/{intro}/content", withVideo.GetProperty("introVideoUrl").GetString());
     }
 
     [Fact]

@@ -14,6 +14,8 @@ public enum FilePurposeCode
     StatsProof = 4,
     ChatAttachment = 5,
     PortfolioCover = 6,
+    Gallery = 7,
+    IntroVideo = 8,
 }
 
 /// <summary>awaitingUpload → scanning → ready или rejected.</summary>

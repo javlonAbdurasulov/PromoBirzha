@@ -768,7 +768,7 @@ internal sealed partial class AuthService(
         var pictures = await db.StoredFiles
             .Where(f => f.OwnerUserId == userId
                 && (f.Purpose == FilePurpose.Avatar || f.Purpose == FilePurpose.Cover || f.Purpose == FilePurpose.CompanyLogo
-                    || f.Purpose == FilePurpose.PortfolioCover))
+                    || f.Purpose == FilePurpose.PortfolioCover || f.Purpose == FilePurpose.Gallery || f.Purpose == FilePurpose.IntroVideo))
             .ToListAsync(cancellationToken);
         foreach (var picture in pictures)
         {

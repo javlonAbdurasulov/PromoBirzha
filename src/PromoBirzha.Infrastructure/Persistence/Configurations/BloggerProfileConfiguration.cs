@@ -58,6 +58,10 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         // Фото и обложка — проверенные файлы; удалили файл — профиль остаётся без фото, а не падает.
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.AvatarFileId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.CoverFileId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.IntroVideoFileId).OnDelete(DeleteBehavior.SetNull);
+
+        // Галерея (ADR 0030) — массив id файлов в порядке показа, без внешних ключей: удалённый файл просто не покажем.
+        builder.PrimitiveCollection(p => p.GalleryFileIds).IsRequired().HasDefaultValueSql("'{}'");
 
         // Поиск в каталоге: ILIKE '%…%' по имени и заголовку профиля использует GIN-индекс на триграммах.
         builder.HasIndex(p => p.DisplayName)
@@ -85,6 +89,10 @@ internal sealed class BloggerChannelConfiguration : IEntityTypeConfiguration<Blo
         builder.Property(c => c.OwnershipStatus).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(c => c.OwnershipCode).HasMaxLength(16).IsRequired();
         builder.Property(c => c.OwnershipRejectReason).HasMaxLength(BloggerChannel.MaxRejectReasonLength);
+
+        // Аудитория (ADR 0030): jsonb и уровень доверия строкой, как у охватов.
+        builder.Property(c => c.Audience).AsAudienceJson();
+        builder.Property(c => c.AudienceVerification).HasConversion<string>().HasMaxLength(16).IsRequired().HasDefaultValue(StatsVerification.Declared);
 
         builder.HasIndex(c => c.ProfileId);
         builder.HasIndex(c => c.OwnershipStatus);
@@ -122,6 +130,7 @@ internal sealed class ChannelPriceConfiguration : IEntityTypeConfiguration<Chann
         builder.Property(p => p.Format).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(p => p.CurrencyCode).HasMaxLength(3).IsRequired();
         builder.Property(p => p.Note).HasMaxLength(ChannelPrice.MaxNoteLength);
+        builder.Property(p => p.ExampleUrl).HasMaxLength(ChannelPrice.ExampleUrlMaxLength);
 
         // Цены до ADR 0023 получают одно место в день — как было, когда заказ занимал весь день.
         builder.Property(p => p.DailyLimit).HasDefaultValue(1);

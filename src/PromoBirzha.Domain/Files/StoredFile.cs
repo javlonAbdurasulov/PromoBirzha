@@ -23,6 +23,12 @@ public enum FilePurpose
 
     /// <summary>Обложка работы в портфолио блогера (ADR 0029). Видна всем.</summary>
     PortfolioCover = 6,
+
+    /// <summary>Скриншот аккаунта в галерее профиля (ADR 0030). Виден всем.</summary>
+    Gallery = 7,
+
+    /// <summary>Видео-визитка блогера до 30 секунд (ADR 0030). Видна всем.</summary>
+    IntroVideo = 8,
 }
 
 /// <summary>Путь файла: ждём загрузку → проверяем → готов к показу или отклонён.</summary>
@@ -79,7 +85,8 @@ public static class FilePolicy
     public static IReadOnlyDictionary<string, long> Allowed(FilePurpose purpose) => purpose switch
     {
         FilePurpose.Avatar or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover => Images.ToDictionary(p => p.Key, _ => 5 * Megabyte),
-        FilePurpose.Cover => Images.ToDictionary(p => p.Key, _ => 8 * Megabyte),
+        FilePurpose.Cover or FilePurpose.Gallery => Images.ToDictionary(p => p.Key, _ => 8 * Megabyte),
+        FilePurpose.IntroVideo => new Dictionary<string, long> { [FileTypes.Mp4] = 50 * Megabyte },
         FilePurpose.StatsProof => new Dictionary<string, long>(Images) { [FileTypes.Mp4] = 100 * Megabyte },
         FilePurpose.ChatAttachment => new Dictionary<string, long>(Images) { [FileTypes.Pdf] = 20 * Megabyte },
         _ => new Dictionary<string, long>(),
@@ -90,7 +97,8 @@ public static class FilePolicy
 
     /// <summary>Аватар, обложка, логотип и обложки работ видны всем без входа.</summary>
     public static bool IsPublic(FilePurpose purpose) =>
-        purpose is FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover;
+        purpose is FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover
+            or FilePurpose.Gallery or FilePurpose.IntroVideo;
 }
 
 public static class FileErrors
@@ -135,6 +143,7 @@ public static class FileRejection
     public const string SizeMismatch = "file.size_mismatch";
     public const string Corrupt = "file.corrupt";
     public const string Infected = "file.infected";
+    public const string TooLong = "file.too_long";
 
     public static string Explain(string code) => code switch
     {
@@ -143,6 +152,7 @@ public static class FileRejection
         SizeMismatch => "Размер загруженного файла не совпал с заявленным. Загрузите его заново.",
         Corrupt => "Файл повреждён или его не удалось прочитать.",
         Infected => "Антивирус нашёл в файле угрозу. Такой файл принять нельзя.",
+        TooLong => "Видео длиннее 30 секунд. Обрежьте его и загрузите снова.",
         _ => "Файл не прошёл проверку.",
     };
 }

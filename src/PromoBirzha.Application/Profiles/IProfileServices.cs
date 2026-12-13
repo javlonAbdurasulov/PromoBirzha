@@ -25,6 +25,9 @@ public interface IBloggerProfileService
 
     Task<Result<OwnChannelResponse>> RequestOwnershipCheckAsync(Guid userId, Guid channelId, CancellationToken cancellationToken);
 
+    /// <summary>Аудитория аккаунта со слов блогера (ADR 0030). Сверить со скриншотами — через заявку на проверку статистики.</summary>
+    Task<Result<OwnChannelResponse>> SetAudienceAsync(Guid userId, Guid channelId, SetAudienceRequest request, CancellationToken cancellationToken);
+
     Task<Result<OwnBloggerProfileResponse>> ReplaceAvailabilityAsync(Guid userId, ReplaceAvailabilityRequest request, CancellationToken cancellationToken);
 
     Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken);
@@ -38,6 +41,12 @@ public interface IProfileMediaService
     Task<Result<OwnBloggerProfileResponse>> SetAvatarAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
 
     Task<Result<OwnBloggerProfileResponse>> SetCoverAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Галерея аккаунта целиком (ADR 0030): до 5 своих проверенных файлов назначения gallery.</summary>
+    Task<Result<OwnBloggerProfileResponse>> SetGalleryAsync(Guid userId, SetGalleryRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Видео-визитка: свой проверенный файл назначения introVideo (не длиннее 30 с); null — убрать.</summary>
+    Task<Result<OwnBloggerProfileResponse>> SetIntroVideoAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
 
     Task<Result<CompanyProfileResponse>> SetLogoAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
 }

@@ -138,7 +138,8 @@ internal sealed class FileService(
     /// <summary>Кто что загружает: фото профиля и статистику — блогер, логотип — компания, вложения — стороны заказа и сотрудники.</summary>
     private static bool MayUpload(string role, FilePurpose purpose) => purpose switch
     {
-        FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.StatsProof or FilePurpose.PortfolioCover => role == Roles.Blogger,
+        FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.StatsProof or FilePurpose.PortfolioCover
+            or FilePurpose.Gallery or FilePurpose.IntroVideo => role == Roles.Blogger,
         FilePurpose.CompanyLogo => role == Roles.Company,
         FilePurpose.ChatAttachment => true,
         _ => false,

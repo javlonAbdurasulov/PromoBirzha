@@ -54,6 +54,19 @@ internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, Notif
         }
 
         var review = submitted.Value;
+
+        // Аудитория к заявке (ADR 0030): модератор сверит её со скриншотами вместе с цифрами охвата.
+        if (request.Audience is { } audienceDto)
+        {
+            var audience = audienceDto.ToDomain();
+            if (audience.IsFailure)
+            {
+                return Result.Failure<StatsReviewResponse>(audience.Error);
+            }
+
+            review.ClaimAudience(audience.Value);
+        }
+
         var files = await db.StoredFiles.Where(f => fileIds.Contains(f.Id)).ToListAsync(cancellationToken);
         if (files.Count != fileIds.Count)
         {
@@ -230,7 +243,8 @@ internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, Notif
         files.Where(f => f.Status == FileStatus.Ready).Select(FileService.ToAttachment).ToList(),
         review.CreatedAt.UtcDateTime,
         review.ReviewedAt?.UtcDateTime,
-        review.RejectReason);
+        review.RejectReason,
+        review.Audience?.ToDto());
 
     private async Task<Result> SaveAsync(CancellationToken cancellationToken)
     {

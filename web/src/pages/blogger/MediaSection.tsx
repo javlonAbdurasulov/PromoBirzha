@@ -3,9 +3,11 @@ import { profileApi } from '@/features/profile/profileApi';
 import type { OwnBloggerProfile } from '@/shared/api/types';
 import { initials } from '@/shared/lib/format';
 import { Card, useToast } from '@/shared/ui';
+import { GallerySection } from './GallerySection';
+import { IntroVideoSection } from './IntroVideoSection';
 import { useProfileCache } from './useProfileCache';
 
-/** Фото профиля и обложка. Фото видно в каталоге рядом с именем, обложка — вверху публичного профиля. */
+/** Фото профиля, обложка, галерея аккаунта и видео-визитка (ADR 0030). Фото видно в каталоге рядом с именем, обложка — вверху публичного профиля. */
 export function MediaSection({ profile }: { profile: OwnBloggerProfile }) {
   const cache = useProfileCache();
   const toast = useToast();
@@ -17,7 +19,7 @@ export function MediaSection({ profile }: { profile: OwnBloggerProfile }) {
 
   return (
     <Card className="cabinet__section" aria-labelledby="media-title">
-      <h2 id="media-title">Фото и обложка</h2>
+      <h2 id="media-title">Фото, галерея и видео</h2>
       <MediaUploader
         purpose="avatar"
         shape="round"
@@ -36,6 +38,8 @@ export function MediaSection({ profile }: { profile: OwnBloggerProfile }) {
         placeholder={<span className="cover-placeholder" />}
         save={saver(profileApi.setCover, 'Обложка обновлена.', 'Обложка убрана.')}
       />
+      <GallerySection profile={profile} />
+      <IntroVideoSection profile={profile} />
     </Card>
   );
 }

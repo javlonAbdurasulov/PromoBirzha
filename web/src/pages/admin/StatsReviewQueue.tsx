@@ -3,6 +3,7 @@ import { Check, ExternalLink, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { describeError } from '@/features/auth/serverErrors';
 import { Attachments } from '@/features/files/Attachments';
+import { audienceLines } from '@/features/profile/audience';
 import { PLATFORM_LABEL, STATS_PERIODS } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
@@ -97,6 +98,19 @@ export function StatsReviewQueue() {
                   <span className="moderation__platform">Пояснение блогера</span>
                   {item.review.note}
                 </p>
+              )}
+              {item.review.audience && (
+                <div className="stats-review__note">
+                  <span className="moderation__platform">Аудитория — сверьте со скриншотами; при подтверждении она станет «по скриншотам»</span>
+                  <dl className="audience-lines">
+                    {audienceLines(item.review.audience).map((line) => (
+                      <div key={line.label}>
+                        <dt>{line.label}</dt>
+                        <dd>{line.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               )}
               <Attachments files={item.review.files} className="stats-review__files" />
             </li>

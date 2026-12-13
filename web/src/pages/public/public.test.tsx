@@ -6,7 +6,7 @@ import { renderApp } from '@/test/renderApp';
 
 describe('публичный профиль блогера', () => {
   it('открывается без входа: площадка в строку, охват с пояснением, цены, даты', async () => {
-    renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+    renderApp(`/bloggers/${DEMO_BLOGGER_ID}?tab=prices`);
 
     // Крупно — основной @аккаунт, имя — под ним; основная площадка — первой в списке.
     expect(await screen.findByRole('heading', { level: 1, name: '@dilnoza_eats' })).toBeInTheDocument();
@@ -76,6 +76,13 @@ describe('публичный профиль блогера', () => {
     renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
 
     expect(await screen.findByText('Контент на узбекском и русском')).toBeInTheDocument();
+    // По умолчанию — «Обзор»: блогер рассказал о себе.
+    expect(screen.getByRole('tab', { name: 'Обзор' })).toHaveAttribute('aria-selected', 'true');
+    const story = screen.getByRole('region', { name: 'Подробнее о блогере' });
+    expect(within(story).getByText('Evos, Safia, Korzinka')).toBeInTheDocument();
+    expect(within(story).queryByText('Как работаю')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /^Работы/ }));
     const works = screen.getByRole('region', { name: 'Лучшие работы' });
     const items = within(works).getAllByRole('listitem');
     expect(within(items[0] as HTMLElement).getByText(/^Сделка через сайт, ноябрь 2026/)).toBeInTheDocument();
@@ -84,10 +91,25 @@ describe('публичный профиль блогера', () => {
 
     await user.click(within(works).getByRole('button', { name: 'Смотреть: Обзор уличной еды Чорсу' }));
     expect(within(works).getByTitle('Обзор уличной еды Чорсу')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+  });
 
-    const story = screen.getByRole('region', { name: 'Подробнее о блогере' });
-    expect(within(story).getByText('Evos, Safia, Korzinka')).toBeInTheDocument();
-    expect(within(story).queryByText('Как работаю')).not.toBeInTheDocument();
+  it('вкладки: аудитория с пометкой, откуда цифры; пример к цене; вкладка в адресе', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
+
+    const audience = await screen.findByRole('region', { name: 'Аудитория' });
+    expect(within(audience).getByText(/модератор сверил по скриншотам статистики/)).toBeInTheDocument();
+    expect(within(audience).getByText('женщины 64 %, мужчины 36 %')).toBeInTheDocument();
+    expect(within(audience).getByText('Ташкент — 62 %, Самарканд — 9 %')).toBeInTheDocument();
+
+    // Стрелка вправо — следующая вкладка, как в обычных вкладках.
+    screen.getByRole('tab', { name: 'Обзор' }).focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Цены и даты' })).toHaveAttribute('aria-selected', 'true');
+    expect(router.state.location.search).toBe('?tab=prices');
+
+    const telegram = screen.getByRole('link', { name: /@dilnoza_eats/ }).closest('li') as HTMLElement;
+    expect(within(telegram).getByRole('link', { name: /^Пример/ })).toHaveAttribute('href', 'https://t.me/dilnoza_eats/412');
   });
 });
 

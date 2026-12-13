@@ -21,6 +21,55 @@ internal sealed class ProfileMediaService(AppDbContext db, IOptions<MarketOption
     public Task<Result<OwnBloggerProfileResponse>> SetCoverAsync(Guid userId, SetMediaRequest request, CancellationToken cancellationToken) =>
         SetBloggerMediaAsync(userId, request.FileId, FilePurpose.Cover, cancellationToken);
 
+    public Task<Result<OwnBloggerProfileResponse>> SetIntroVideoAsync(Guid userId, SetMediaRequest request, CancellationToken cancellationToken) =>
+        SetBloggerMediaAsync(userId, request.FileId, FilePurpose.IntroVideo, cancellationToken);
+
+    /// <summary>
+    /// Галерея целиком (ADR 0030): новые файлы прикрепляются (свои, проверенные, назначения gallery),
+    /// убранные — открепляются, уборщик удалит их из хранилища. Порядок — как прислали.
+    /// </summary>
+    public async Task<Result<OwnBloggerProfileResponse>> SetGalleryAsync(Guid userId, SetGalleryRequest request, CancellationToken cancellationToken)
+    {
+        var profile = await LoadAsync(userId, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var wanted = (request.FileIds ?? []).ToList();
+        var now = time.GetUtcNow();
+        var current = profile.GalleryFileIds.ToHashSet();
+        var set = profile.SetGallery(wanted, now);
+        if (set.IsFailure)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(set.Error);
+        }
+
+        foreach (var added in wanted.Where(id => !current.Contains(id)))
+        {
+            var file = await db.StoredFiles.FirstOrDefaultAsync(f => f.Id == added, cancellationToken);
+            if (file is null)
+            {
+                return Result.Failure<OwnBloggerProfileResponse>(FileErrors.NotFound);
+            }
+
+            var attached = file.AttachTo(userId, FilePurpose.Gallery, profile.Id, now);
+            if (attached.IsFailure)
+            {
+                return Result.Failure<OwnBloggerProfileResponse>(attached.Error);
+            }
+        }
+
+        var removed = current.Except(wanted).ToList();
+        foreach (var old in await db.StoredFiles.Where(f => removed.Contains(f.Id)).ToListAsync(cancellationToken))
+        {
+            old.Detach();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success(await profile.ToOwnAsync(db, market.Value, ProfileValidation.Today(market.Value.DefaultTimeZone, now), cancellationToken));
+    }
+
     public async Task<Result<CompanyProfileResponse>> SetLogoAsync(Guid userId, SetMediaRequest request, CancellationToken cancellationToken)
     {
         var profile = await db.CompanyProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
@@ -43,36 +92,48 @@ internal sealed class ProfileMediaService(AppDbContext db, IOptions<MarketOption
 
     private async Task<Result<OwnBloggerProfileResponse>> SetBloggerMediaAsync(Guid userId, Guid? fileId, FilePurpose purpose, CancellationToken cancellationToken)
     {
-        var profile = await db.BloggerProfiles
-            .Include(p => p.Channels).ThenInclude(c => c.Prices)
-            .Include(p => p.Availability)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        var profile = await LoadAsync(userId, cancellationToken);
         if (profile is null)
         {
             return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
         }
 
         var now = time.GetUtcNow();
-        var current = purpose == FilePurpose.Avatar ? profile.AvatarFileId : profile.CoverFileId;
+        var current = purpose switch
+        {
+            FilePurpose.Avatar => profile.AvatarFileId,
+            FilePurpose.IntroVideo => profile.IntroVideoFileId,
+            _ => profile.CoverFileId,
+        };
         var swapped = await SwapAsync(userId, profile.Id, current, fileId, purpose, now, cancellationToken);
         if (swapped.IsFailure)
         {
             return Result.Failure<OwnBloggerProfileResponse>(swapped.Error);
         }
 
-        if (purpose == FilePurpose.Avatar)
+        switch (purpose)
         {
-            profile.SetAvatar(fileId, now);
-        }
-        else
-        {
-            profile.SetCover(fileId, now);
+            case FilePurpose.Avatar:
+                profile.SetAvatar(fileId, now);
+                break;
+            case FilePurpose.IntroVideo:
+                profile.SetIntroVideo(fileId, now);
+                break;
+            default:
+                profile.SetCover(fileId, now);
+                break;
         }
 
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success(await profile.ToOwnAsync(db, market.Value, ProfileValidation.Today(market.Value.DefaultTimeZone, now), cancellationToken));
     }
+
+    private Task<BloggerProfile?> LoadAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.BloggerProfiles
+            .Include(p => p.Channels).ThenInclude(c => c.Prices)
+            .Include(p => p.Availability)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
     /// <summary>Прикрепить новый файл к профилю и открепить прежний.</summary>
     private async Task<Result> SwapAsync(Guid userId, Guid profileId, Guid? currentId, Guid? newId, FilePurpose purpose, DateTimeOffset now, CancellationToken cancellationToken)

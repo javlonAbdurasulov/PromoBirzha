@@ -29,6 +29,25 @@ internal static class ProfileMapping
             ? null
             : new ProfileStoryDto(profile.Audience, profile.Brands, profile.NotAdvertising, profile.WorkStyle);
 
+    /// <summary>Аудитория аккаунта с уровнем доверия (ADR 0030); null — блогер не указал.</summary>
+    public static ChannelAudienceResponse? ToAudience(this BloggerChannel channel) =>
+        channel.Audience is { } audience
+            ? new ChannelAudienceResponse(
+                audience.ToDto(),
+                (StatsLevel)(int)channel.AudienceVerification,
+                (channel.AudienceUpdatedAt ?? channel.StatsUpdatedAt).UtcDateTime)
+            : null;
+
+    public static AudienceDto ToDto(this ChannelAudience audience) => new(
+        audience.FemalePercent,
+        audience.Ages.ToList(),
+        audience.Cities.Select(c => new AudienceCityDto(c.Name, c.Percent)).ToList());
+
+    public static Result<ChannelAudience> ToDomain(this AudienceDto dto) => ChannelAudience.Create(
+        dto.FemalePercent,
+        dto.Ages,
+        dto.Cities?.Select(c => new AudienceCity(c.Name, c.Percent)).ToList());
+
     public static PortfolioItemResponse ToResponse(this PortfolioItem item) => new(
         item.Id,
         item.Url,
@@ -57,7 +76,7 @@ internal static class ProfileMapping
 
     public static IReadOnlyList<PriceResponse> ToPrices(this BloggerChannel channel) => channel.Prices
         .OrderBy(p => p.Format)
-        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency)), p.DailyLimit))
+        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency)), p.DailyLimit, p.ExampleUrl))
         .ToList();
 
     /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>
@@ -76,7 +95,8 @@ internal static class ProfileMapping
             channel.OwnershipRejectReason),
         market.AdsAllowed(channel.Platform),
         channel.ToPrices(),
-        latestReview);
+        latestReview,
+        channel.ToAudience());
 
     /// <summary>Свой профиль вместе с последней заявкой на проверку статистики по каждой площадке.</summary>
     public static async Task<OwnBloggerProfileResponse> ToOwnAsync(
@@ -111,7 +131,9 @@ internal static class ProfileMapping
         profile.PrimaryChannelId is not null,
         profile.Phone,
         profile.Languages.ToCodes(),
-        profile.ToStory());
+        profile.ToStory(),
+        profile.GalleryFileIds.Select(id => new GalleryImageDto(id, FileUrls.Content(id))).ToList(),
+        MediaUrl(profile.IntroVideoFileId));
 
     /// <summary>Для заказчика: без кода проверки и причин отказа, без цен на запрещённых площадках.</summary>
     public static PublicBloggerProfileResponse ToPublic(
@@ -138,7 +160,8 @@ internal static class ProfileMapping
                 c.ToStats(),
                 c.IsOwnershipVerified,
                 market.AdsAllowed(c.Platform) ? c.ToPrices() : [],
-                c.Id))
+                c.Id,
+                c.ToAudience()))
             .ToList(),
         profile.Availability
             .Where(a => a.To >= today && a.From <= today.AddDays(90))
@@ -153,7 +176,9 @@ internal static class ProfileMapping
         booked ?? [],
         Badges: null,
         Languages: profile.Languages.ToCodes(),
-        Story: profile.ToStory());
+        Story: profile.ToStory(),
+        Gallery: profile.GalleryFileIds.Select(FileUrls.Content).ToList(),
+        IntroVideoUrl: MediaUrl(profile.IntroVideoFileId));
 
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,

@@ -96,3 +96,9 @@ export type PriceHint = Schemas['PriceHintResponse'];
 export type ContentLanguageCode = Schemas['ContentLanguageCode'];
 export type ProfileStory = Schemas['ProfileStoryDto'];
 export type PortfolioItem = Schemas['PortfolioItemResponse'];
+
+// Профиль, этап 2 (ADR 0030)
+export type AudienceInfo = Schemas['AudienceDto'];
+export type AudienceCity = Schemas['AudienceCityDto'];
+export type ChannelAudience = Schemas['ChannelAudienceResponse'];
+export type GalleryImage = Schemas['GalleryImageDto'];

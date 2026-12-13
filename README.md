@@ -240,6 +240,17 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done партии 11 — профиль, этап 2: вкладки, галерея, аудитория, видео (ADR 0030)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Правила аудитории, галереи и примера к цене; подтверждение аудитории модератором | `ProfileMediaDomainTests` |
+| Длина видео из `mvhd` | `MediaMetadataTests.Mp4_duration_is_read_from_mvhd` |
+| Аудитория со слов блогера видна заказчику; пример — публикация той же площадки | `ProfileExtrasTests` |
+| Галерея по порядку и публично, убранный файл скрыт; видео длиннее 30 с отклоняется | `FilesTests.Gallery_and_intro_video_are_shown_publicly_and_a_long_video_is_rejected` |
+| Вкладки, аудитория с пометкой уровня, «Пример» у цены, вкладка в адресе | `public.test.tsx` |
+| Галерея, видео-визитка, аудитория в кабинете и в заявке на проверку | `files.test.tsx`, `audience.test.ts` |
+
 ## Definition of Done партии 10 — профиль блогера подробнее (ADR 0029)
 
 | Пункт | Чем подтверждается |

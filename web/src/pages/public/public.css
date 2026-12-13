@@ -394,3 +394,107 @@
   color: var(--color-text-2);
   white-space: pre-line;
 }
+
+/* Вкладки профиля (ADR 0030). */
+.public-tabs {
+  display: grid;
+  gap: var(--space-5);
+}
+.public-tabs__list {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+.public-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.public-tabs__tab[aria-selected='true'] {
+  border-bottom-color: var(--ishkor-deep);
+  color: var(--color-text);
+}
+.public-tabs__tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+.public-tabs__count {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  font-size: var(--text-xs);
+}
+.public-tabs__panel {
+  display: grid;
+  gap: var(--space-6);
+}
+.public-intro {
+  width: min(100%, 360px);
+  max-height: 560px;
+  border-radius: var(--radius-control);
+  background: #000;
+}
+.public-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-gallery__thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-bg);
+  cursor: zoom-in;
+}
+.public-gallery__thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.public-gallery__view {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+.public-gallery__view img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.public-gallery__nav {
+  display: flex;
+  gap: var(--space-2);
+}
+.public-audience {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-audience__who {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+.public-channel__example {
+  font-size: var(--text-sm);
+  color: var(--ishkor-deep);
+}
