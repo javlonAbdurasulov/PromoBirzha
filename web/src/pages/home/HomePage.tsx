@@ -9,6 +9,7 @@ import { catalogApi, catalogKeys, toSummary } from '@/features/catalog/catalogAp
 import { PLATFORMS, type CatalogApiQuery } from '@/features/catalog/catalogFilters';
 import { TOPICS } from '@/features/catalog/topics';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
+import { ProfileLink } from '@/features/profile/ProfileLink';
 import { useSession } from '@/shared/auth';
 import type { PlatformCode, TopicCode } from '@/shared/api/types';
 import { parseDateOnly, toDateOnly, todayInTashkent } from '@/shared/lib/date';
@@ -160,9 +161,9 @@ function Featured() {
                 blogger={toSummary(item)}
                 headingLevel={3}
                 action={
-                  <Link className="btn btn--secondary" to={`/bloggers/${item.profileId}`} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
+                  <ProfileLink className="btn btn--secondary" profileId={item.profileId} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
                     <span className="btn__label">Профиль</span>
-                  </Link>
+                  </ProfileLink>
                 }
               />
             </li>

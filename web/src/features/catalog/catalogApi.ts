@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import type { BloggerSummary } from '@/entities';
 import { priceTerms } from '@/features/profile/stats';
 import { readTrust } from '@/features/reviews/reviewsApi';
@@ -13,6 +14,7 @@ export type CatalogFacets = Schemas['CatalogFacetsResponse'];
 
 export const catalogKeys = {
   all: ['catalog'] as const,
+  searches: ['catalog', 'search'] as const,
   search: (query: CatalogApiQuery) => ['catalog', 'search', query] as const,
   facets: (platform: string) => ['catalog', 'facets', platform] as const,
 };
@@ -50,4 +52,16 @@ export function toSummary(item: CatalogItem): BloggerSummary {
     nearestFreeDate: item.nextFreeDate,
     avatarUrl: item.avatarUrl ?? null,
   };
+}
+
+/**
+ * Строка блогера из уже загруженного каталога или главной. Профиль показывает по ней шапку сразу,
+ * пока полный профиль едет с сервера (ADR 0027). Нет в кэше — undefined, профиль покажет заглушку.
+ */
+export function findLoadedCatalogItem(queryClient: QueryClient, profileId: string): CatalogItem | undefined {
+  for (const [, page] of queryClient.getQueriesData<CatalogPage>({ queryKey: catalogKeys.searches })) {
+    const item = page?.items.find((row) => row.profileId === profileId);
+    if (item) return item;
+  }
+  return undefined;
 }

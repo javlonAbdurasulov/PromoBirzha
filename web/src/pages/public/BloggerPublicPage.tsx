@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { MonthCalendar, VerificationBadge } from '@/entities';
+import { findLoadedCatalogItem, type CatalogItem } from '@/features/catalog/catalogApi';
 import { topicLabels } from '@/features/catalog/topics';
 import { addDays, expandRanges } from '@/features/profile/calendar';
 import { mainChannelOf } from '@/features/profile/mainChannel';
@@ -26,6 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function BloggerPublicPage() {
   const { profileId = '' } = useParams();
   const session = useSession();
+  const queryClient = useQueryClient();
   const [ordering, setOrdering] = useState<{ channel: PublicChannel; price: PriceInfo; day?: string } | null>(null);
   const role = session.status === 'authenticated' ? session.user.role : null;
   const valid = UUID.test(profileId);
@@ -48,9 +50,12 @@ export function BloggerPublicPage() {
   }
 
   if (profile.isPending) {
+    // Пришли из каталога или с главной — шапка уже известна: показываем её сразу, остальное догружается.
+    const preview = findLoadedCatalogItem(queryClient, profileId);
     return (
-      <div className="page public">
-        <Skeleton height={64} />
+      <div className="page public" aria-busy="true">
+        <BackLink to="/catalog" label="Каталог" />
+        {preview ? <PreviewHead item={preview} /> : <Skeleton height={64} />}
         <Skeleton height={220} />
       </div>
     );
@@ -336,5 +341,23 @@ function SlotsCalendar({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Шапка профиля по строке каталога: @аккаунт, площадка и подписчики, имя, тематика и город — до ответа сервера. */
+function PreviewHead({ item }: { item: CatalogItem }) {
+  return (
+    <header className={`public__head${item.avatarUrl ? ' public__head--avatar' : ''}`}>
+      {item.avatarUrl && <img className="public__avatar" src={item.avatarUrl} alt={`Фото: ${item.displayName}`} />}
+      <h1 className="page__title">@{item.channel.handle}</h1>
+      <p className="public__main">
+        {PLATFORM_LABEL[item.channel.platform]}, {subscribersText(item.channel)}
+      </p>
+      <p className="public__name">{item.displayName}</p>
+      <p className="public__niche">
+        {item.niche}
+        {item.city && <span className="public__city">, {item.city}</span>}
+      </p>
+    </header>
   );
 }
