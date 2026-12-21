@@ -100,5 +100,7 @@ export type PortfolioItem = Schemas['PortfolioItemResponse'];
 // Профиль, этап 2 (ADR 0030)
 export type AudienceInfo = Schemas['AudienceDto'];
 export type AudienceCity = Schemas['AudienceCityDto'];
+export type AudienceLanguageCode = Schemas['AudienceLanguageCode'];
+export type AudienceLanguage = Schemas['AudienceLanguageDto'];
 export type ChannelAudience = Schemas['ChannelAudienceResponse'];
 export type GalleryImage = Schemas['GalleryImageDto'];

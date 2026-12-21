@@ -41,12 +41,17 @@ internal static class ProfileMapping
     public static AudienceDto ToDto(this ChannelAudience audience) => new(
         audience.FemalePercent,
         audience.Ages.ToList(),
-        audience.Cities.Select(c => new AudienceCityDto(c.Name, c.Percent)).ToList());
+        audience.Cities.Select(c => new AudienceCityDto(c.Name, c.Percent)).ToList(),
+        audience.LanguageShares.Select(l => new AudienceLanguageDto((AudienceLanguageCode)(int)l.Language, l.Percent)).ToList(),
+        audience.Ages.Count == 0 ? [] : audience.AgeGroupLabels.ToList());
 
-    public static Result<ChannelAudience> ToDomain(this AudienceDto dto) => ChannelAudience.Create(
+    /// <summary>Аудитория из запроса — по правилам площадки: у Telegram языки, у остальных пол, возраст и города.</summary>
+    public static Result<ChannelAudience> ToDomain(this AudienceDto dto, Platform platform) => ChannelAudience.Create(
+        platform,
         dto.FemalePercent,
         dto.Ages,
-        dto.Cities?.Select(c => new AudienceCity(c.Name, c.Percent)).ToList());
+        dto.Cities?.Select(c => new AudienceCity(c.Name, c.Percent)).ToList(),
+        dto.Languages?.Select(l => new AudienceLanguageShare((AudienceLanguage)(int)l.Language, l.Percent)).ToList());
 
     public static PortfolioItemResponse ToResponse(this PortfolioItem item) => new(
         item.Id,
@@ -98,6 +103,19 @@ internal static class ProfileMapping
     public static IEnumerable<DayLimit> UpcomingDayLimits(this BloggerProfile profile, DateOnly today) =>
         profile.DayLimits.Where(l => l.Day >= today);
 
+    /// <summary>Заказчику — свободные даты на 90 дней вперёд, с сегодняшнего дня.</summary>
+    private static List<DateRangeDto> ToPublicWindow(this IEnumerable<AvailabilityInterval> intervals, DateOnly today) =>
+        intervals.Select(a => new DateRangeDto(a.From, a.To)).ToList().ToPublicWindow(today);
+
+    private static List<DateRangeDto> ToPublicWindow(this List<DateRangeDto> ranges, DateOnly today) =>
+        ranges
+            .Where(r => r.To >= today && r.From <= today.AddDays(PublicAvailabilityDays))
+            .Select(r => new DateRangeDto(r.From < today ? today : r.From, r.To))
+            .ToList();
+
+    /// <summary>На сколько дней вперёд заказчик видит свободные даты.</summary>
+    public const int PublicAvailabilityDays = 90;
+
     /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>
     public static string? MediaUrl(Guid? fileId) => fileId is { } id ? FileUrls.Content(id) : null;
 
@@ -105,7 +123,8 @@ internal static class ProfileMapping
         this BloggerChannel channel,
         MarketOptions market,
         StatsReviewResponse? latestReview = null,
-        IEnumerable<DayLimit>? dayLimits = null) => new(
+        IEnumerable<DayLimit>? dayLimits = null,
+        IEnumerable<AvailabilityInterval>? availability = null) => new(
         channel.Id,
         channel.Platform.ToCode(),
         channel.Handle,
@@ -119,7 +138,8 @@ internal static class ProfileMapping
         market.AdsAllowed(channel.Platform),
         channel.ToPrices(dayLimits),
         latestReview,
-        channel.ToAudience());
+        channel.ToAudience(),
+        (availability ?? []).Select(a => new DateRangeDto(a.From, a.To)).ToList());
 
     /// <summary>Свой профиль вместе с последней заявкой на проверку статистики по каждой площадке.</summary>
     public static async Task<OwnBloggerProfileResponse> ToOwnAsync(
@@ -145,8 +165,11 @@ internal static class ProfileMapping
         profile.City,
         profile.About,
         profile.HasVerifiedChannel,
-        profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id), profile.UpcomingDayLimits(today))).ToList(),
-        profile.Availability.Where(a => a.To >= today).OrderBy(a => a.From).Select(a => new DateRangeDto(a.From, a.To)).ToList(),
+        profile.Channels
+            .OrderBy(c => c.CreatedAt)
+            .Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id), profile.UpcomingDayLimits(today), profile.UpcomingAvailability(c.Id, today)))
+            .ToList(),
+        profile.UpcomingAvailabilityOfAnyChannel(today).Select(r => new DateRangeDto(r.From, r.To)).ToList(),
         profile.Version,
         MediaUrl(profile.AvatarFileId),
         MediaUrl(profile.CoverFileId),
@@ -184,13 +207,10 @@ internal static class ProfileMapping
                 c.IsOwnershipVerified,
                 market.AdsAllowed(c.Platform) ? c.ToPrices(profile.UpcomingDayLimits(today)) : [],
                 c.Id,
-                c.ToAudience()))
+                c.ToAudience(),
+                profile.UpcomingAvailability(c.Id, today).ToPublicWindow(today)))
             .ToList(),
-        profile.Availability
-            .Where(a => a.To >= today && a.From <= today.AddDays(90))
-            .OrderBy(a => a.From)
-            .Select(a => new DateRangeDto(a.From < today ? today : a.From, a.To))
-            .ToList(),
+        profile.UpcomingAvailabilityOfAnyChannel(today).Select(r => new DateRangeDto(r.From, r.To)).ToList().ToPublicWindow(today),
         trust,
         latestReviews,
         MediaUrl(profile.AvatarFileId),

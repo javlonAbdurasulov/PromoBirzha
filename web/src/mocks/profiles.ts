@@ -3,6 +3,8 @@ import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { attachFiles, attachmentOf, contentUrl, resetFileMocks, seedReadyFile } from './files';
 import { latestFor, reviewsPage, trustFor } from './trust';
+import { AGE_GROUPS } from '@/features/profile/audience';
+import { compressDays, expandRanges } from '@/features/profile/calendar';
 import { describeHandleProblem, normalizeHandle } from '@/features/profile/handle';
 
 /**
@@ -69,14 +71,19 @@ function demoProfile(): OwnProfile {
     hasVerifiedChannel: true,
     version: 7,
     primaryChannelChosen: false,
+    // Дни, когда свободна хоть одна площадка: Telegram 2–4 и 9, Instagram 3–6 (ADR 0033).
     availability: [
-      { from: inDays(2), to: inDays(4) },
+      { from: inDays(2), to: inDays(6) },
       { from: inDays(9), to: inDays(9) },
     ],
     channels: [
       {
         id: newId(),
         platform: 'telegram',
+        availability: [
+          { from: inDays(2), to: inDays(4) },
+          { from: inDays(9), to: inDays(9) },
+        ],
         handle: 'dilnoza_eats',
         url: URLS.telegram('dilnoza_eats'),
         adsAllowed: true,
@@ -99,15 +106,18 @@ function demoProfile(): OwnProfile {
             dailyLimit: 1,
           },
         ],
-        // Аудитория сверена по скриншотам (ADR 0030).
+        // Telegram показывает только языки подписчиков (ADR 0033); сверено по скриншотам.
         audience: {
           audience: {
-            femalePercent: 64,
-            ages: [3, 31, 40, 18, 8],
-            cities: [
-              { name: 'Ташкент', percent: 62 },
-              { name: 'Самарканд', percent: 9 },
+            femalePercent: null,
+            ages: [],
+            cities: [],
+            languages: [
+              { language: 'uzbek', percent: 58 },
+              { language: 'russian', percent: 38 },
+              { language: 'other', percent: 4 },
             ],
+            ageGroups: [],
           },
           level: 'screenshots',
           updatedAt: new Date().toISOString(),
@@ -119,6 +129,21 @@ function demoProfile(): OwnProfile {
         handle: 'dilnoza.eats',
         url: URLS.instagram('dilnoza.eats'),
         adsAllowed: true,
+        availability: [{ from: inDays(3), to: inDays(6) }],
+        // Пол, возраст группами Instagram и города — как в его статистике; сверено по скриншотам.
+        audience: {
+          audience: {
+            femalePercent: 64,
+            ages: [2, 29, 40, 18, 7, 3, 1],
+            ageGroups: ['13–17', '18–24', '25–34', '35–44', '45–54', '55–64', '65+'],
+            cities: [
+              { name: 'Ташкент', percent: 62 },
+              { name: 'Самарканд', percent: 9 },
+            ],
+          },
+          level: 'screenshots',
+          updatedAt: new Date().toISOString(),
+        },
         stats: {
           subscribers: 31500,
           averageViews: 9800,
@@ -258,6 +283,8 @@ function channelFrom(body: Record<string, unknown>, previous?: OwnChannel): OwnC
     },
     ownership: sameHandle && previous ? previous.ownership : { status: 'unverified', code: newCode(), requestedAt: null, rejectReason: null },
     prices: previous?.prices ?? [],
+    // Новая площадка — без свободных дат: их отмечают или копируют с другой площадки (ADR 0033).
+    availability: previous?.availability ?? [],
   };
 }
 
@@ -294,6 +321,7 @@ const toPublic = (profile: OwnProfile): S['PublicBloggerProfileResponse'] => ({
     prices: c.adsAllowed ? c.prices : [],
     id: c.id,
     audience: c.audience ?? null,
+    ...(c.availability ? { availability: c.availability } : {}),
   })),
   trust: trustFor(profile.id),
   latestReviews: latestFor(profile.id),
@@ -326,17 +354,41 @@ async function setMedia(request: Request, kind: 'avatar' | 'cover') {
   return HttpResponse.json(saved);
 }
 
-function audienceValid(audience: S['AudienceDto']): boolean {
-  const female = Number(audience.femalePercent);
-  if (!(female >= 0 && female <= 100)) return false;
+/** Аудитория по правилам площадки, как на сервере (ADR 0033): код ошибки или null. */
+function audienceProblem(platform: Platform, audience: S['AudienceDto']): string | null {
   const ages = (audience.ages ?? []).map(Number);
+  const cities = audience.cities ?? [];
+  const languages = audience.languages ?? [];
+  if (platform === 'telegram') {
+    if (audience.femalePercent != null || ages.length > 0 || cities.length > 0) return 'audience.telegram_languages_only';
+    const sum = languages.reduce((a, l) => a + Number(l.percent), 0);
+    const distinct = new Set(languages.map((l) => l.language)).size === languages.length;
+    return languages.length >= 1 && languages.length <= 4 && distinct && sum >= 95 && sum <= 105 ? null : 'audience.languages_invalid';
+  }
+  const female = audience.femalePercent == null ? NaN : Number(audience.femalePercent);
+  if (!(female >= 0 && female <= 100) || languages.length > 0) return 'audience.invalid';
   if (ages.length > 0) {
     const sum = ages.reduce((a, b) => a + b, 0);
-    if (ages.length !== 5 || sum < 95 || sum > 105) return false;
+    if (ages.length !== AGE_GROUPS[platform].length || sum < 95 || sum > 105) return 'audience.invalid';
   }
-  const cities = audience.cities ?? [];
-  return cities.length <= 3 && cities.reduce((a, c) => a + Number(c.percent), 0) <= 100;
+  return cities.length <= 3 && cities.reduce((a, c) => a + Number(c.percent), 0) <= 100 ? null : 'audience.invalid';
 }
+
+const AUDIENCE_PROBLEMS: Record<string, string> = {
+  'audience.invalid': 'Проверьте аудиторию: женщины и мужчины — 0–100 %, возрастные группы в сумме около 100 %, до 3 городов с долей 1–100 %.',
+  'audience.languages_invalid': 'Языки подписчиков: от 1 до 4 языков без повторов, доли 1–100 %, в сумме около 100 % — как в статистике канала.',
+  'audience.telegram_languages_only': 'Telegram не показывает пол, возраст и города подписчиков — для канала укажите языки подписчиков из статистики.',
+};
+
+/** Как отвечает сервер: у сохранённой аудитории — подписи возрастных групп площадки. */
+const withAgeGroups = (platform: Platform, audience: S['AudienceDto']): S['AudienceDto'] => ({
+  ...audience,
+  ageGroups: (audience.ages ?? []).length > 0 ? [...AGE_GROUPS[platform]] : [],
+});
+
+/** Дни, когда свободна хоть одна площадка, — как поле availability профиля на сервере. */
+const unionOf = (channels: readonly OwnChannel[]): S['DateRangeDto'][] =>
+  compressDays(new Set(channels.flatMap((c) => [...expandRanges(c.availability ?? [])])));
 
 const numberOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 
@@ -716,12 +768,11 @@ export const profileHandlers = [
     const previous = findChannel(who.userId, str(params['channelId']));
     if (!previous) return notFound();
     const audience = (await json(request))['audience'] as S['AudienceDto'] | null;
-    if (audience && !audienceValid(audience)) {
-      return problem(400, 'audience.invalid', 'Проверьте аудиторию: доли от 0 до 100, возраст — пять групп в сумме около 100 %.');
-    }
+    const failed = audience ? audienceProblem(previous.platform, audience) : null;
+    if (failed) return problem(400, failed, AUDIENCE_PROBLEMS[failed] ?? 'Проверьте аудиторию.');
     const channel: OwnChannel = {
       ...previous,
-      audience: audience ? { audience, level: 'declared', updatedAt: new Date().toISOString() } : null,
+      audience: audience ? { audience: withAgeGroups(previous.platform, audience), level: 'declared', updatedAt: new Date().toISOString() } : null,
     };
     replaceChannel(who.userId, channel);
     return HttpResponse.json(channel);
@@ -774,7 +825,16 @@ export const profileHandlers = [
     if (!profile) return notFound();
     const body = await json(request);
     if (String(body['version']) !== String(profile.version)) return conflict();
-    const saved = bump({ ...profile, availability: body['ranges'] as S['DateRangeDto'][] });
+    // Даты у каждой площадки свои (ADR 0033): channelIds — каким площадкам, пусто — всем.
+    const ranges = body['ranges'] as S['DateRangeDto'][];
+    const asked = (body['channelIds'] as string[] | null | undefined) ?? [];
+    const targets = asked.length > 0 ? asked : profile.channels.map((c) => c.id);
+    if (targets.some((id) => !profile.channels.some((c) => c.id === id))) return notFound();
+    if (targets.length === 0 && ranges.length > 0) {
+      return problem(400, 'availability.no_channels', 'Сначала добавьте площадку: свободные даты задаются для каждой площадки отдельно.');
+    }
+    const channels = profile.channels.map((c) => (targets.includes(c.id) ? { ...c, availability: ranges } : c));
+    const saved = bump({ ...profile, channels, availability: unionOf(channels) });
     own.set(who.userId, saved);
     return HttpResponse.json(saved);
   }),

@@ -132,6 +132,49 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Free_days_are_set_per_channel_and_orders_follow_them()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await MoneyTestKit.BloggerAsync(client, 1_000_000);
+        var instagram = await AddChannelAsync(client, offer.Blogger.Token, "instagram", "free.days" + Guid.NewGuid().ToString("N")[..6]);
+        var instagramId = instagram.GetProperty("id").GetString()!;
+
+        // Новая площадка без дат: «Telegram свободен» не значит «Instagram свободен».
+        var own = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/blogger/profile", offer.Blogger.Token));
+        var channels = own.GetProperty("channels").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!);
+        Assert.Equal(1, channels[offer.ChannelId].GetProperty("availability").GetArrayLength());
+        Assert.Equal(0, channels[instagramId].GetProperty("availability").GetArrayLength());
+
+        // Даты одной площадки не трогают другую.
+        var day = SafeFutureDay.AddDays(10);
+        var saved = await client.SendAsync(HttpMethod.Put, "/api/blogger/availability", offer.Blogger.Token, new
+        {
+            ranges = new[] { new { from = day.ToString("yyyy-MM-dd"), to = day.AddDays(2).ToString("yyyy-MM-dd") } },
+            channelIds = new[] { instagramId },
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var after = (await JsonAsync(saved)).GetProperty("channels").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!);
+        Assert.Equal(day.ToString("yyyy-MM-dd"), after[instagramId].GetProperty("availability")[0].GetProperty("from").GetString());
+        Assert.Equal(offer.FreeDay.AddDays(-1).ToString("yyyy-MM-dd"), after[offer.ChannelId].GetProperty("availability")[0].GetProperty("from").GetString());
+
+        // Заказчик видит даты каждой площадки; заказ в Telegram на день, свободный только в Instagram, не пройдёт.
+        var publicProfile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"));
+        Assert.All(publicProfile.GetProperty("channels").EnumerateArray(), c => Assert.Equal(1, c.GetProperty("availability").GetArrayLength()));
+        var company = await MoneyTestKit.CompanyAsync(client, topUpSums: 2_000_000);
+        var busy = await MoneyTestKit.OrderAsync(client, company, offer, day: day);
+        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
+        Assert.Equal("order.day_not_free", (await AuthClient.ReadProblemAsync(busy)).Code);
+
+        var unknown = await client.SendAsync(HttpMethod.Put, "/api/blogger/availability", offer.Blogger.Token, new
+        {
+            ranges = Array.Empty<object>(),
+            channelIds = new[] { Guid.NewGuid() },
+        });
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task Calendar_rejects_overlapping_and_past_ranges()
     {
         await using var api = postgres.CreateApi();

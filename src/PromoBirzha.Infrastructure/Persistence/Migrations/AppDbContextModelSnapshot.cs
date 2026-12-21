@@ -904,6 +904,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("From")
                         .HasColumnType("date");
 
@@ -914,6 +917,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChannelId", "From");
 
                     b.HasIndex("ProfileId", "From");
 

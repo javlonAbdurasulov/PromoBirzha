@@ -392,7 +392,7 @@ internal sealed partial class OrderService(
     /// </summary>
     private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, CancellationToken cancellationToken)
     {
-        if (!profile.IsFreeOn(day))
+        if (!profile.IsFreeOn(channelId, day))
         {
             return Result.Failure<int>(OrderErrors.DayNotFree);
         }

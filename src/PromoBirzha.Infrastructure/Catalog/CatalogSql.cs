@@ -143,7 +143,7 @@ internal static class CatalogSql
                     pr."Note",
                     (SELECT min(greatest(a."From", @today))
                        FROM availability_intervals a
-                      WHERE a."ProfileId" = p."Id" AND a."To" >= @today) AS "NextFreeDate",
+                      WHERE a."ChannelId" = c."Id" AND a."To" >= @today) AS "NextFreeDate",
                     (SELECT round(avg(r."Rating")::numeric, 1)
                        FROM reviews r
                       WHERE r."TargetProfileId" = p."Id" AND r."Side" = 'Company') AS "RatingAverage",
@@ -278,7 +278,7 @@ internal static class CatalogSql
             where.Append("""
 
                       AND EXISTS (SELECT 1 FROM availability_intervals f
-                                   WHERE f."ProfileId" = p."Id" AND f."From" <= @freeTo AND f."To" >= @freeFrom)
+                                   WHERE f."ChannelId" = c."Id" AND f."From" <= @freeTo AND f."To" >= @freeFrom)
                 """);
         }
     }

@@ -127,7 +127,7 @@ public static class ProfileEndpoints
         blogger.MapPut("/availability", async (ReplaceAvailabilityRequest request, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
                 (await service.ReplaceAvailabilityAsync(http.User.GetUserId(), request, ct)).ToOk())
             .WithName("ReplaceAvailability")
-            .WithSummary("Свободные даты с сегодняшнего дня целиком. Периоды без пересечений, соседние склеиваются.")
+            .WithSummary("Свободные даты площадок с сегодняшнего дня целиком: channelIds — каким площадкам (пусто — всем). Периоды без пересечений, соседние склеиваются.")
             .Produces<OwnBloggerProfileResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)

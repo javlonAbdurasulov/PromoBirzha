@@ -180,7 +180,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Видео-визитка до 30 секунд: id проверенного файла (purpose = introVideo) или null. */
+        /** Видео-визитка до минуты: id проверенного файла (purpose = introVideo) или null. */
         put: operations["SetBloggerIntroVideo"];
         post?: never;
         delete?: never;
@@ -774,7 +774,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Свободные даты с сегодняшнего дня целиком. Периоды без пересечений, соседние склеиваются. */
+        /** Свободные даты площадок с сегодняшнего дня целиком: channelIds — каким площадкам (пусто — всем). Периоды без пересечений, соседние склеиваются. */
         put: operations["ReplaceAvailability"];
         post?: never;
         delete?: never;
@@ -1714,9 +1714,18 @@ export interface components {
         };
         AudienceDto: {
             /** Format: int32 */
-            femalePercent: number | string;
-            ages: null | (number | string)[];
-            cities: null | components["schemas"]["AudienceCityDto"][];
+            femalePercent: null | number | string;
+            ages?: null | (number | string)[];
+            cities?: null | components["schemas"]["AudienceCityDto"][];
+            languages?: null | components["schemas"]["AudienceLanguageDto"][];
+            ageGroups?: null | string[];
+        };
+        /** @enum {unknown} */
+        AudienceLanguageCode: "uzbek" | "russian" | "english" | "other";
+        AudienceLanguageDto: {
+            language: components["schemas"]["AudienceLanguageCode"];
+            /** Format: int32 */
+            percent: number | string;
         };
         AuditEntryResponse: {
             /** Format: uuid */
@@ -2243,6 +2252,7 @@ export interface components {
             prices: components["schemas"]["PriceResponse"][];
             latestStatsReview?: null | components["schemas"]["StatsReviewResponse"];
             audience?: null | components["schemas"]["ChannelAudienceResponse"];
+            availability?: null | components["schemas"]["DateRangeDto"][];
         };
         OwnershipResponse: {
             status: components["schemas"]["OwnershipState"];
@@ -2424,6 +2434,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             audience?: null | components["schemas"]["ChannelAudienceResponse"];
+            availability?: null | components["schemas"]["DateRangeDto"][];
         };
         PublishOrderRequest: {
             url: string;
@@ -2464,6 +2475,7 @@ export interface components {
             ranges: components["schemas"]["DateRangeDto"][];
             /** Format: uint32 */
             version?: null | number | string;
+            channelIds?: null | string[];
         };
         ReplacePricesRequest: {
             prices: components["schemas"]["PriceItemRequest"][];

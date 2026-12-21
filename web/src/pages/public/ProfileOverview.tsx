@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { audienceLevelText, audienceLines } from '@/features/profile/audience';
+import { audienceLevelText } from '@/features/profile/audience';
+import { AudienceView } from '@/features/profile/AudienceView';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { hasOverview } from '@/features/profile/overview';
 import type { PublicBloggerProfile } from '@/shared/api/types';
@@ -67,7 +68,7 @@ function Gallery({ urls, name }: { urls: string[]; name: string }) {
   );
 }
 
-/** Аудитория по площадкам — с пометкой, откуда цифры: со слов блогера или сверено по скриншотам. */
+/** Аудитория по площадкам — как в их статистике, с пометкой, откуда цифры: со слов блогера или сверено по скриншотам. */
 function AudienceBlock({ profile }: { profile: PublicBloggerProfile }) {
   const channels = profile.channels.filter((channel) => channel.audience);
   if (channels.length === 0) return null;
@@ -82,14 +83,7 @@ function AudienceBlock({ profile }: { profile: PublicBloggerProfile }) {
                 {PLATFORM_LABEL[channel.platform]} @{channel.handle}
                 <span className="public__muted"> — {audienceLevelText(channel.audience)}</span>
               </p>
-              <dl className="audience-lines">
-                {audienceLines(channel.audience.audience).map((line) => (
-                  <div key={line.label}>
-                    <dt>{line.label}</dt>
-                    <dd>{line.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <AudienceView audience={channel.audience.audience} />
             </li>
           ) : null,
         )}

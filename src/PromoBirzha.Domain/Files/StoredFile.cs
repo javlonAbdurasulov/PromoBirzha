@@ -27,7 +27,7 @@ public enum FilePurpose
     /// <summary>Скриншот аккаунта в галерее профиля (ADR 0030). Виден всем.</summary>
     Gallery = 7,
 
-    /// <summary>Видео-визитка блогера до 30 секунд (ADR 0030). Видна всем.</summary>
+    /// <summary>Видео-визитка блогера до минуты (ADR 0030, 0034). Видна всем.</summary>
     IntroVideo = 8,
 }
 
@@ -86,7 +86,7 @@ public static class FilePolicy
     {
         FilePurpose.Avatar or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover => Images.ToDictionary(p => p.Key, _ => 5 * Megabyte),
         FilePurpose.Cover or FilePurpose.Gallery => Images.ToDictionary(p => p.Key, _ => 8 * Megabyte),
-        FilePurpose.IntroVideo => new Dictionary<string, long> { [FileTypes.Mp4] = 50 * Megabyte },
+        FilePurpose.IntroVideo => new Dictionary<string, long> { [FileTypes.Mp4] = StoredFile.IntroVideoMaxMegabytes * Megabyte },
         FilePurpose.StatsProof => new Dictionary<string, long>(Images) { [FileTypes.Mp4] = 100 * Megabyte },
         FilePurpose.ChatAttachment => new Dictionary<string, long>(Images) { [FileTypes.Pdf] = 20 * Megabyte },
         _ => new Dictionary<string, long>(),
@@ -152,7 +152,7 @@ public static class FileRejection
         SizeMismatch => "Размер загруженного файла не совпал с заявленным. Загрузите его заново.",
         Corrupt => "Файл повреждён или его не удалось прочитать.",
         Infected => "Антивирус нашёл в файле угрозу. Такой файл принять нельзя.",
-        TooLong => "Видео длиннее 30 секунд. Обрежьте его и загрузите снова.",
+        TooLong => $"Видео длиннее {StoredFile.IntroVideoMaxSeconds} секунд. Обрежьте его и загрузите снова.",
         _ => "Файл не прошёл проверку.",
     };
 }
@@ -164,6 +164,14 @@ public static class FileRejection
 /// </summary>
 public sealed class StoredFile : Entity
 {
+    /// <summary>
+    /// Видео-визитка — до минуты и 150 МБ (ADR 0034): минута ролика 1080p с телефона — 60–130 МБ, так снятое видео
+    /// загружается без пережатия. Пределы прокси файлов и антивируса — 160 МБ (deploy/files-proxy, deploy/clamav).
+    /// </summary>
+    public const int IntroVideoMaxSeconds = 60;
+
+    public const int IntroVideoMaxMegabytes = 150;
+
     public const int FileNameMaxLength = 120;
     public const int ContentTypeMaxLength = 64;
 

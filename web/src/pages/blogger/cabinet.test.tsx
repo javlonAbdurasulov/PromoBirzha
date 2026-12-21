@@ -8,10 +8,29 @@ import { addDays } from '@/features/profile/calendar';
 import { todayInTashkent } from '@/shared/lib/date';
 import { startSession } from '@/shared/auth';
 import { parseDateOnly } from '@/shared/lib/date';
+import type { OwnChannel } from '@/shared/api/types';
 import { renderApp } from '@/test/renderApp';
 
 const BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
 const dayLabel = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+const TG_ID = '0190f7a4-5555-7000-8000-000000000001';
+const IG_ID = '0190f7a4-5555-7000-8000-000000000002';
+
+/** Площадка в кабинете: свободные даты теперь у каждой площадки свои (ADR 0033). */
+function ownChannel(id: string, platform: OwnChannel['platform'], handle: string, availability: OwnChannel['availability'] = []): OwnChannel {
+  return {
+    id,
+    platform,
+    handle,
+    url: platform === 'telegram' ? `https://t.me/${handle}` : `https://instagram.com/${handle}`,
+    adsAllowed: true,
+    stats: { subscribers: 15000, averageViews: 4200, statsPeriodDays: 30, statsPostsCount: 20, statsUpdatedAt: new Date().toISOString(), statsLevel: 'declared' },
+    ownership: { status: 'verified', code: 'PB-AAAA11', requestedAt: null, rejectReason: null },
+    prices: [],
+    latestStatsReview: null,
+    availability,
+  };
+}
 
 async function openCabinet(path = '/blogger/channels') {
   mockSignedIn('blogger@example.com');
@@ -301,7 +320,7 @@ describe('кабинет блогера', () => {
     server.events.on('request:start', async ({ request }) => {
       if (request.url.endsWith('/api/blogger/availability')) sent = await request.clone().json();
     });
-    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    mockOwnProfile(BLOGGER_ID, { version: 4, channels: [ownChannel(TG_ID, 'telegram', 'aziz_tech')] });
     await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
 
@@ -319,7 +338,7 @@ describe('кабинет блогера', () => {
 
     await user.click(screen.getByRole('button', { name: 'Сохранить даты' }));
     expect(await screen.findByText('Свободные даты сохранены.')).toBeInTheDocument();
-    expect(sent).toEqual({ ranges: [{ from: tomorrow, to: tomorrow }], version: 4 });
+    expect(sent).toEqual({ ranges: [{ from: tomorrow, to: tomorrow }], version: 4, channelIds: [TG_ID] });
     server.events.removeAllListeners();
   });
 
@@ -329,7 +348,7 @@ describe('кабинет блогера', () => {
     server.events.on('request:start', async ({ request }) => {
       if (request.url.endsWith('/api/blogger/availability')) sent = await request.clone().json();
     });
-    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    mockOwnProfile(BLOGGER_ID, { version: 4, channels: [ownChannel(TG_ID, 'telegram', 'aziz_tech')] });
     await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
 
@@ -346,13 +365,14 @@ describe('кабинет блогера', () => {
         { from: addDays(today, 3), to: addDays(today, 365) },
       ],
       version: 4,
+      channelIds: [TG_ID],
     });
     server.events.removeAllListeners();
   });
 
   it('календарь: «заняты все, кроме выбранных» оставляет свободным только выбранное, Shift — диапазон', async () => {
     const user = userEvent.setup();
-    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    mockOwnProfile(BLOGGER_ID, { version: 4, channels: [ownChannel(TG_ID, 'telegram', 'aziz_tech')] });
     await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
 
@@ -365,16 +385,71 @@ describe('кабинет блогера', () => {
     expect(screen.getByText('Выбрано: 3 дня')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Заняты все, кроме выбранных' }));
-    expect(screen.getByText(/^Свободно 3 дня, ближайший —/)).toBeInTheDocument();
+    expect(screen.getByText(/^Telegram @aziz_tech: свободно 3 дня, ближайший —/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: name(4) })).toHaveAccessibleName(/, занято$/);
+  });
+
+  it('календарь по площадкам: даты Telegram копируются в Instagram и применяются ко всем одним запросом', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.url.endsWith('/api/blogger/availability')) sent.push(await request.clone().json());
+    });
+    const today = todayInTashkent();
+    const name = (offset: number) => new RegExp(`^${dayLabel.format(parseDateOnly(addDays(today, offset)))},`);
+    mockOwnProfile(BLOGGER_ID, {
+      version: 4,
+      channels: [
+        ownChannel(TG_ID, 'telegram', 'aziz_tech', [{ from: addDays(today, 1), to: addDays(today, 2) }]),
+        ownChannel(IG_ID, 'instagram', 'aziz.tech'),
+      ],
+    });
+    await openCabinet('/blogger/calendar');
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+
+    const channels = screen.getByRole('group', { name: 'Чьи даты показать' });
+    expect(within(channels).getByRole('button', { name: /Telegram @aziz_tech.*свободно 2 дня/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(channels).getByRole('button', { name: /Instagram @aziz\.tech.*нет свободных дней/ }));
+    expect(screen.getByRole('button', { name: name(1) })).toHaveAccessibleName(/, занято$/);
+
+    // «Сделать как в Telegram»: даты Telegram переносятся в Instagram, пока только в черновик.
+    await user.click(screen.getByRole('button', { name: 'Сделать как в Telegram @aziz_tech' }));
+    expect(screen.getByRole('button', { name: name(1) })).toHaveAccessibleName(/, свободно$/);
+    expect(within(channels).getByRole('button', { name: /Instagram @aziz\.tech.*не сохранено/ })).toBeInTheDocument();
+
+    // Ещё день в Instagram — и эти даты всем площадкам: одинаковые даты уходят одним запросом.
+    await user.click(screen.getByRole('button', { name: name(5) }));
+    await user.click(screen.getByRole('button', { name: 'Сделать свободными' }));
+    await user.click(screen.getByRole('button', { name: 'Даты Instagram @aziz.tech — всем площадкам' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить даты (2 площадки)' }));
+
+    expect(await screen.findByText('Свободные даты сохранены: 2 площадки.')).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        ranges: [
+          { from: addDays(today, 1), to: addDays(today, 2) },
+          { from: addDays(today, 5), to: addDays(today, 5) },
+        ],
+        version: 4,
+        channelIds: [TG_ID, IG_ID],
+      },
+    ]);
+    server.events.removeAllListeners();
+  });
+
+  it('календарь без площадок объясняет, что даты — у каждой площадки', async () => {
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet('/blogger/calendar');
+    expect(await screen.findByText(/Свободные даты задаются для каждой площадки отдельно/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'К площадкам' })).toHaveAttribute('href', '/blogger/channels');
   });
 
   it('правка из другой вкладки: 409 и кнопка загрузить свежую версию', async () => {
     const user = userEvent.setup();
-    mockOwnProfile(BLOGGER_ID, { version: 4 });
+    mockOwnProfile(BLOGGER_ID, { version: 4, channels: [ownChannel(TG_ID, 'telegram', 'aziz_tech')] });
     await openCabinet('/blogger/calendar');
     await screen.findByRole('heading', { name: 'Свободные даты' });
-    mockOwnProfile(BLOGGER_ID, { version: 9 });
+    mockOwnProfile(BLOGGER_ID, { version: 9, channels: [ownChannel(TG_ID, 'telegram', 'aziz_tech')] });
 
     await user.click(screen.getAllByRole('button', { name: /, занято$/ }).find((b) => !(b as HTMLButtonElement).disabled) as HTMLElement);
     await user.click(screen.getByRole('button', { name: 'Сделать свободными' }));

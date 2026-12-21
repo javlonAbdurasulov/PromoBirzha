@@ -20,7 +20,15 @@ public static class ProfileErrors
 
     public static readonly Error AudienceInvalid = Error.Validation(
         "audience.invalid",
-        "Проверьте аудиторию: доля женщин 0–100 %, возрастные группы в сумме около 100 %, до 3 городов с долей 1–100 %.");
+        "Проверьте аудиторию: женщины и мужчины — 0–100 %, возрастные группы в сумме около 100 %, до 3 городов с долей 1–100 %.");
+
+    public static readonly Error AudienceLanguagesInvalid = Error.Validation(
+        "audience.languages_invalid",
+        "Языки подписчиков: от 1 до 4 языков без повторов, доли 1–100 %, в сумме около 100 % — как в статистике канала.");
+
+    public static readonly Error AudienceTelegramLanguagesOnly = Error.Validation(
+        "audience.telegram_languages_only",
+        "Telegram не показывает пол, возраст и города подписчиков — для канала укажите языки подписчиков из статистики.");
 
     public static readonly Error GalleryInvalid =
         Error.Validation("gallery.invalid", $"В галерее — до {BloggerProfile.MaxGallery} разных скриншотов.");
@@ -113,6 +121,10 @@ public static class ProfileErrors
 
     public static Error IntervalTooFar(int horizonDays) =>
         Error.Validation("availability.too_far", $"Отмечать даты можно не дальше чем на {horizonDays} дней вперёд.");
+
+    public static readonly Error AvailabilityNeedsChannel = Error.Validation(
+        "availability.no_channels",
+        "Сначала добавьте площадку: свободные даты задаются для каждой площадки отдельно.");
 
     public static Error TooManyIntervals(int max) =>
         Error.Validation("availability.too_many", $"Не больше {max} периодов.");

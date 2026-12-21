@@ -422,6 +422,66 @@
   gap: var(--space-3);
 }
 
+/* Чьи даты: у каждой площадки свой календарь (ADR 0033) */
+.calendar-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.calendar-channels__item {
+  display: grid;
+  gap: 2px;
+  min-width: 11rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.calendar-channels__item[aria-pressed='true'] {
+  border-color: var(--ishkor);
+  box-shadow: 0 0 0 1px var(--ishkor);
+  background: color-mix(in srgb, var(--ishkor-wash) 55%, var(--color-surface));
+}
+.calendar-channels__item:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.calendar-channels__name {
+  font-weight: 700;
+}
+.calendar-channels__meta {
+  font-size: var(--text-xs);
+  color: var(--color-text-2);
+}
+.calendar-channels__dirty {
+  color: var(--anor);
+  font-weight: 600;
+}
+.calendar-copy {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.calendar-copy h3 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.calendar-copy__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.calendar-copy__row .field {
+  flex: 1 1 260px;
+}
+
 /* Основной аккаунт */
 .main-account {
   display: flex;
@@ -737,6 +797,23 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
   gap: var(--space-2);
+}
+.audience-form__gender {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: var(--space-2);
+}
+.audience-form__slider {
+  width: min(100%, 360px);
+  accent-color: var(--saffron-deep);
+}
+.audience-form__sum {
+  margin: 0;
+  color: var(--anor);
+  font-variant-numeric: tabular-nums;
+}
+.audience-form__sum--ok {
+  color: var(--color-text-2);
 }
 .audience-form__city {
   display: grid;

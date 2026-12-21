@@ -307,7 +307,7 @@ internal sealed class BloggerProfileService(
         ChannelAudience? audience = null;
         if (request.Audience is { } dto)
         {
-            var parsed = dto.ToDomain();
+            var parsed = dto.ToDomain(channel.Platform);
             if (parsed.IsFailure)
             {
                 return Result.Failure<OwnChannelResponse>(parsed.Error);
@@ -362,7 +362,7 @@ internal sealed class BloggerProfileService(
         ExpectVersion(profile, request.Version);
         var now = time.GetUtcNow();
         var ranges = (request.Ranges ?? []).Select(r => new DateRange(r.From, r.To)).ToList();
-        var replaced = profile.ReplaceAvailability(ranges, ProfileValidation.Today(Market.DefaultTimeZone, now), now);
+        var replaced = profile.ReplaceAvailability(request.ChannelIds ?? [], ranges, ProfileValidation.Today(Market.DefaultTimeZone, now), now);
         return replaced.IsFailure
             ? Result.Failure<OwnBloggerProfileResponse>(replaced.Error)
             : await SaveAndMapAsync(profile, cancellationToken);
@@ -522,7 +522,8 @@ internal sealed class BloggerProfileService(
 
         var reviews = await StatsReviewService.LatestByChannelAsync(db, [channelId], cancellationToken);
         var today = ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow());
-        return Result.Success(profile.FindChannel(channelId)!.ToOwn(Market, reviews.GetValueOrDefault(channelId), profile.UpcomingDayLimits(today)));
+        return Result.Success(profile.FindChannel(channelId)!.ToOwn(
+            Market, reviews.GetValueOrDefault(channelId), profile.UpcomingDayLimits(today), profile.UpcomingAvailability(channelId, today)));
     }
 
     private async Task<Result> TrySaveAsync(CancellationToken cancellationToken)

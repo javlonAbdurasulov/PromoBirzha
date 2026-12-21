@@ -300,10 +300,10 @@ public sealed class FilesTests(MessagingFixture messaging)
         await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/gallery", token, new { fileIds = new[] { second } });
         Assert.Equal(HttpStatusCode.NotFound, (await ContentAsync(api, first, null)).Redirect.StatusCode);
 
-        var tooLong = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(45));
+        var tooLong = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(75));
         Assert.Equal("file.too_long", (await WaitCheckedAsync(client, token, tooLong)).GetProperty("rejectReason").GetString());
 
-        var intro = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(20));
+        var intro = await UploadAsync(api, client, token, "introVideo", "hello.mp4", "video/mp4", Mp4(50));
         Assert.Equal("ready", (await WaitCheckedAsync(client, token, intro)).GetProperty("status").GetString());
         var withVideo = await JsonAsync(await client.SendAsync(HttpMethod.Put, "/api/blogger/profile/intro-video", token, new { fileId = intro }));
         Assert.Equal($"/api/files/{intro}/content", withVideo.GetProperty("introVideoUrl").GetString());

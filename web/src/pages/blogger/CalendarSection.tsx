@@ -1,12 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
+import { Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { MonthCalendar } from '@/entities';
 import { addDays, compressDays, expandRanges } from '@/features/profile/calendar';
-import { formatLabel } from '@/features/profile/labels';
+import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
-import type { AdFormatCode, OwnBloggerProfile } from '@/shared/api/types';
+import type { AdFormatCode, OwnBloggerProfile, OwnChannel } from '@/shared/api/types';
 import { daysBetween, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
 import { Button, Card, FormAlert, Select, UnsavedMark, useToast, useUnsavedChanges } from '@/shared/ui';
@@ -42,9 +44,31 @@ function pricedFormats(profile: OwnBloggerProfile): PricedFormat[] {
   );
 }
 
-/** Свободные даты. Сетка сбрасывается, только когда на сервере поменялись сами даты. */
+/** Свободные даты площадки «как было на сервере»: старый ответ без дат у площадки — общие даты профиля. */
+const savedDaysOf = (profile: OwnBloggerProfile, channel: OwnChannel) => expandRanges(channel.availability ?? profile.availability);
+
+/**
+ * Свободные даты — у каждой площадки свои (ADR 0033): в Instagram блогер может быть свободен, а в Telegram — нет.
+ * Сетка сбрасывается, только когда на сервере поменялись сами даты.
+ */
 export function CalendarSection({ profile }: { profile: OwnBloggerProfile }) {
-  return <Calendar key={JSON.stringify(profile.availability)} profile={profile} />;
+  if (profile.channels.length === 0) {
+    return (
+      <Card className="cabinet__section" aria-labelledby="calendar-title">
+        <h2 id="calendar-title">Календарь</h2>
+        <p className="cabinet__text">
+          Свободные даты задаются для каждой площадки отдельно. Сначала добавьте площадку в разделе «Площадки и цены».
+        </p>
+        <div>
+          <Link className="btn btn--secondary" to="/blogger/channels">
+            <span className="btn__label">К площадкам</span>
+          </Link>
+        </div>
+      </Card>
+    );
+  }
+  const savedKey = JSON.stringify([profile.availability, profile.channels.map((channel) => [channel.id, channel.availability])]);
+  return <Calendar key={savedKey} profile={profile} />;
 }
 
 function Calendar({ profile }: { profile: OwnBloggerProfile }) {
@@ -52,21 +76,47 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
   const cache = useProfileCache();
   const today = todayInTashkent();
   const lastDay = addDays(today, HORIZON_DAYS);
-  const initial = useMemo(() => expandRanges(profile.availability), [profile.availability]);
-  const [days, setDays] = useState<Set<string>>(() => new Set(initial));
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-
+  const channels = profile.channels;
   const upcoming = (set: ReadonlySet<string>) => [...set].filter((day) => day >= today && day <= lastDay).sort();
-  const freeDays = upcoming(days);
-  const changed = freeDays.join() !== upcoming(initial).join();
-  const ranges = compressDays(freeDays);
-  const tooFragmented = ranges.length > MAX_RANGES;
 
+  const initial = useMemo(() => new Map(channels.map((channel) => [channel.id, savedDaysOf(profile, channel)])), [channels, profile]);
+  // Черновик дат по каждой площадке: можно переключаться между площадками, не теряя отмеченного.
+  const [drafts, setDrafts] = useState<Map<string, Set<string>>>(() => new Map([...initial].map(([id, days]) => [id, new Set(days)])));
+  const [channelId, setChannelId] = useState(() => profile.primaryChannelId ?? channels[0]?.id ?? '');
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [copyFrom, setCopyFrom] = useState('');
+
+  const channel = channels.find((c) => c.id === channelId) ?? (channels[0] as OwnChannel);
+  const days = drafts.get(channel.id) ?? new Set<string>();
+  const draftOf = (id: string) => upcoming(drafts.get(id) ?? new Set());
+  const changedIds = channels.filter((c) => draftOf(c.id).join() !== upcoming(initial.get(c.id) ?? new Set()).join()).map((c) => c.id);
+  const changed = changedIds.length > 0;
+  const freeDays = draftOf(channel.id);
+  const tooFragmented = channels.find((c) => compressDays(draftOf(c.id)).length > MAX_RANGES);
+
+  const setDays = (update: (current: Set<string>) => Set<string>) =>
+    setDrafts((all) => new Map(all).set(channel.id, update(all.get(channel.id) ?? new Set())));
+
+  /**
+   * Сохраняются все площадки с изменениями. Площадки с одинаковыми датами — одним запросом («применить ко всем»):
+   * каждый ответ — новая версия профиля, следующий запрос идёт уже с ней.
+   */
   const save = useMutation({
-    mutationFn: () => profileApi.replaceAvailability({ ranges, version: profile.version }),
+    mutationFn: async () => {
+      const groups = new Map<string, string[]>();
+      for (const id of changedIds) groups.set(draftOf(id).join(), [...(groups.get(draftOf(id).join()) ?? []), id]);
+      let version = profile.version;
+      let updated: OwnBloggerProfile | null = null;
+      for (const ids of groups.values()) {
+        const first = ids[0] ?? '';
+        updated = await profileApi.replaceAvailability({ ranges: compressDays(draftOf(first)), version, channelIds: ids });
+        version = updated.version;
+      }
+      return updated;
+    },
     onSuccess: (updated) => {
-      cache.setProfile(updated);
-      toast.show('Свободные даты сохранены.', 'success');
+      if (updated) cache.setProfile(updated);
+      toast.show(changedIds.length > 1 ? `Свободные даты сохранены: ${plural(changedIds.length, CHANNELS)}.` : 'Свободные даты сохранены.', 'success');
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
@@ -92,13 +142,26 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
   const allFreeExcept = () => act((_, picked) => new Set(daysBetween(today, lastDay).filter((day) => !picked.has(day))));
   const allBusyExcept = () => act((_, picked) => new Set(picked));
 
+  const others = channels.filter((c) => c.id !== channel.id);
+  const source = others.find((c) => c.id === copyFrom) ?? others[0];
+  const copyHere = () => {
+    if (!source) return;
+    setDrafts((all) => new Map(all).set(channel.id, new Set(all.get(source.id) ?? [])));
+    setSelected(new Set());
+    toast.show(`Даты ${channelName(source)} скопированы в ${channelName(channel)}. Не забудьте сохранить.`, 'success');
+  };
+  const applyToAll = () => {
+    setDrafts((all) => new Map(channels.map((c) => [c.id, new Set(all.get(channel.id) ?? [])])));
+    toast.show(`Даты ${channelName(channel)} применены ко всем площадкам. Не забудьте сохранить.`, 'success');
+  };
+
   const nearest = freeDays[0];
   const count = selected.size;
   useUnsavedChanges(changed);
 
-  // Для какого формата показываем и меняем «реклам в день» по дням.
-  const formats = pricedFormats(profile);
-  const [formatKey, setFormatKey] = useState(formats[0]?.key ?? '');
+  // Для какого формата показываем и меняем «реклам в день» по дням — форматы выбранной площадки.
+  const formats = pricedFormats(profile).filter((f) => f.channelId === channel.id);
+  const [formatKey, setFormatKey] = useState('');
   const chosenFormat = formats.find((f) => f.key === formatKey) ?? formats[0];
   const notes = new Map(
     [...(chosenFormat?.special ?? [])].map(([day, limit]) => [day, { short: `${limit} в день`, full: `реклам в этот день: ${limit}` }]),
@@ -112,10 +175,37 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
           <UnsavedMark dirty={changed} />
         </div>
         <p className="cabinet__text">
-          Залитые дни — свободные: компания выберет день выхода рекламы только из них. Выделите дни щелчком или протяните
-          мышью, Shift+щелчок — диапазон. Потом скажите, что с ними сделать. Время — ташкентское.
+          У каждой площадки свои свободные дни: компания выберет день выхода рекламы только из них. Выделите дни щелчком
+          или протяните мышью, Shift+щелчок — диапазон. Потом скажите, что с ними сделать. Время — ташкентское.
         </p>
       </div>
+
+      {channels.length > 1 && (
+        <div className="calendar-channels" role="group" aria-label="Чьи даты показать">
+          {channels.map((c) => {
+            const free = draftOf(c.id).length;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className="calendar-channels__item"
+                aria-pressed={c.id === channel.id}
+                onClick={() => {
+                  setChannelId(c.id);
+                  setSelected(new Set());
+                  setFormatKey('');
+                }}
+              >
+                <span className="calendar-channels__name">{channelName(c)}</span>
+                <span className="calendar-channels__meta">
+                  {free === 0 ? 'нет свободных дней' : `свободно ${plural(free, DAYS)}`}
+                  {changedIds.includes(c.id) && <span className="calendar-channels__dirty"> · не сохранено</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {save.isError && (
         <FormAlert>
@@ -139,7 +229,7 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
         free={days}
         selected={selected}
         onSelectedChange={(update) => setSelected((picked) => update(picked))}
-        label="Свободные даты"
+        label={`Свободные даты: ${channelName(channel)}`}
         notes={notes}
       />
 
@@ -169,6 +259,32 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
         <p className="cabinet__text">«Все» — с сегодняшнего дня на год вперёд.</p>
       </div>
 
+      {source && (
+        <section className="calendar-copy" aria-labelledby="calendar-copy-title">
+          <h3 id="calendar-copy-title">Как у другой площадки</h3>
+          <p className="cabinet__text">
+            Отметили дни в одной площадке — перенесите их в другую или сразу во все. Даты меняются здесь, на сервер уйдут
+            по кнопке «Сохранить даты».
+          </p>
+          <div className="calendar-copy__row">
+            {others.length > 1 ? (
+              <Select
+                label={`Взять даты для ${channelName(channel)} с площадки`}
+                value={source.id}
+                options={others.map((c) => ({ value: c.id, label: `${channelName(c)} — ${freeText(draftOf(c.id).length)}` }))}
+                onChange={(event) => setCopyFrom(event.target.value)}
+              />
+            ) : null}
+            <Button variant="secondary" icon={<Copy size={16} strokeWidth={1.75} />} onClick={copyHere}>
+              {`Сделать как в ${channelName(source)}`}
+            </Button>
+            <Button variant="ghost" onClick={applyToAll}>
+              {`Даты ${channelName(channel)} — всем площадкам`}
+            </Button>
+          </div>
+        </section>
+      )}
+
       {chosenFormat && (
         <DayLimitPanel
           profile={profile}
@@ -183,29 +299,29 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
       <div className="calendar__summary">
         <p className="cabinet__text">
           {nearest
-            ? `Свободно ${plural(freeDays.length, DAYS)}, ближайший — ${formatWeekdayDayMonth(nearest)}.`
-            : 'Свободных дней нет — компании не смогут предложить вам сделку.'}
+            ? `${channelName(channel)}: свободно ${plural(freeDays.length, DAYS)}, ближайший — ${formatWeekdayDayMonth(nearest)}.`
+            : `${channelName(channel)}: свободных дней нет — заказать рекламу здесь не смогут.`}
         </p>
-        {changed && <p className="unsaved-mark">Не забудьте сохранить даты</p>}
+        {changed && (
+          <p className="unsaved-mark">
+            Не забудьте сохранить даты{channels.length > 1 ? `: ${channels.filter((c) => changedIds.includes(c.id)).map(channelName).join(', ')}` : ''}
+          </p>
+        )}
         {tooFragmented && (
           <FormAlert>
-            Слишком много отдельных периодов ({ranges.length}). Объедините соседние дни — не больше {MAX_RANGES} периодов.
+            {channelName(tooFragmented)}: слишком много отдельных периодов ({compressDays(draftOf(tooFragmented.id)).length}). Объедините соседние
+            дни — не больше {MAX_RANGES} периодов.
           </FormAlert>
         )}
         <div className="cabinet__actions">
-          <Button
-            disabled={!changed || tooFragmented}
-            loading={save.isPending}
-            loadingLabel="Сохраняем"
-            onClick={() => save.mutate()}
-          >
-            Сохранить даты
+          <Button disabled={!changed || Boolean(tooFragmented)} loading={save.isPending} loadingLabel="Сохраняем" onClick={() => save.mutate()}>
+            {changedIds.length > 1 ? `Сохранить даты (${plural(changedIds.length, CHANNELS)})` : 'Сохранить даты'}
           </Button>
           {changed && (
             <Button
               variant="ghost"
               onClick={() => {
-                setDays(new Set(initial));
+                setDrafts(new Map([...initial].map(([id, saved]) => [id, new Set(saved)])));
                 setSelected(new Set());
               }}
             >
@@ -217,6 +333,13 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
     </Card>
   );
 }
+
+const CHANNELS = { one: 'площадка', few: 'площадки', many: 'площадок' };
+
+/** «Telegram @tashkent_food» — так площадка названа в кнопках и подсказках календаря. */
+const channelName = (channel: OwnChannel) => `${PLATFORM_LABEL[channel.platform]} @${channel.handle}`;
+
+const freeText = (count: number) => (count === 0 ? 'нет свободных дней' : `свободно ${plural(count, DAYS)}`);
 
 /**
  * «Реклам в день» на выбранные дни: обычно столько, сколько в прайсе, но на отдельные дни можно меньше или больше.

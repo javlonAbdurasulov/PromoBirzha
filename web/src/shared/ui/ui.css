@@ -555,6 +555,104 @@ select.field__control {
   margin: 0;
 }
 
+/* ───────── Аудитория как в соцсетях (ADR 0033) ───────── */
+.audience-view {
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.audience-view__row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+.audience-view__label {
+  color: var(--color-text-3);
+}
+@media (max-width: 520px) {
+  .audience-view__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+.gender-bar {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 360px;
+}
+.gender-bar__track {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--ishkor);
+}
+.gender-bar__female {
+  display: block;
+  height: 100%;
+  background: var(--saffron);
+}
+.gender-bar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-2);
+}
+.gender-bar__legend b {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.gender-bar__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.gender-bar__dot--female {
+  background: var(--saffron);
+}
+.gender-bar__dot--male {
+  background: var(--ishkor);
+}
+.share-bars {
+  display: grid;
+  gap: 4px;
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.share-bars li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 3rem;
+  gap: var(--space-2);
+  align-items: center;
+}
+.share-bars__name {
+  color: var(--color-text-2);
+}
+.share-bars__bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+}
+.share-bars__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--ishkor);
+}
+.share-bars__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ───────── Несохранённые изменения в форме ───────── */
 .unsaved-mark {
   display: inline-flex;

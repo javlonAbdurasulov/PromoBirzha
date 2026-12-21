@@ -131,7 +131,7 @@ public static class FileEndpoints
             .RequireAuthorization(AuthorizationPolicies.Blogger)
             .WithTags("Blogger profile")
             .WithName("SetBloggerIntroVideo")
-            .WithSummary("Видео-визитка до 30 секунд: id проверенного файла (purpose = introVideo) или null.")
+            .WithSummary("Видео-визитка до минуты: id проверенного файла (purpose = introVideo) или null.")
             .Produces<OwnBloggerProfileResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
