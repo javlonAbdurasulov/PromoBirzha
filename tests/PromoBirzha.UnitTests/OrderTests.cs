@@ -147,17 +147,17 @@ public sealed class OrderTests
     }
 
     [Fact]
-    public void Reserving_a_day_splits_the_free_period()
+    public void A_day_is_free_only_for_the_channel_it_was_marked_for()
     {
         var profile = BloggerProfile.Create(Guid.CreateVersion7(), Now);
-        profile.ReplaceAvailability([new DateRange(Day.AddDays(-2), Day.AddDays(2))], Day.AddDays(-4), Now);
+        var stats = ChannelStats.Create(10_000, 3_000, 30, 20).Value;
+        var telegram = profile.AddChannel(Platform.Telegram, "tashkent_food", stats, "PB-AAAAAA", Now).Value;
+        var tiktok = profile.AddChannel(Platform.TikTok, "tashkent_food", stats, "PB-BBBBBB", Now).Value;
+        profile.ReplaceAvailability([telegram.Id], [new DateRange(Day.AddDays(-2), Day.AddDays(2))], Day.AddDays(-4), Now);
 
-        Assert.True(profile.ReserveDay(Day, Now).IsSuccess);
-
-        Assert.False(profile.IsFreeOn(Day));
-        Assert.True(profile.IsFreeOn(Day.AddDays(-1)));
-        Assert.True(profile.IsFreeOn(Day.AddDays(1)));
-        Assert.Equal(OrderErrors.DayNotFree, profile.ReserveDay(Day, Now).Error);
+        Assert.True(profile.IsFreeOn(telegram.Id, Day));
+        Assert.False(profile.IsFreeOn(telegram.Id, Day.AddDays(3)));
+        Assert.False(profile.IsFreeOn(tiktok.Id, Day));
     }
 
     [Theory]

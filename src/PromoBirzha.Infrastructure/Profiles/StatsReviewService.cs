@@ -58,7 +58,7 @@ internal sealed class StatsReviewService(AppDbContext db, IAuditLog audit, Notif
         // Аудитория к заявке (ADR 0030): модератор сверит её со скриншотами вместе с цифрами охвата.
         if (request.Audience is { } audienceDto)
         {
-            var audience = audienceDto.ToDomain();
+            var audience = audienceDto.ToDomain(channel.Platform);
             if (audience.IsFailure)
             {
                 return Result.Failure<StatsReviewResponse>(audience.Error);

@@ -240,6 +240,17 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: даты по площадкам и аудитория по площадке (ADR 0033)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Даты у каждой площадки, пустой список — всем, без площадок нельзя, удаление площадки убирает её даты | `ProfileDomainTests.Each_channel_has_its_own_free_days…`, `Free_days_need_a_channel` |
+| Заказ — только на свободный день своей площадки; даты площадок в ответах | `BloggerProfileTests.Free_days_are_set_per_channel_and_orders_follow_them`, `OrderTests.A_day_is_free_only…` |
+| Аудитория: группы площадки, Telegram — только языки | `ProfileMediaDomainTests`, `ProfileExtrasTests` (Telegram, Instagram) |
+| Кабинет: площадки, «Сделать как в …», «всем площадкам», один запрос | `pages/blogger/cabinet.test.tsx` → «календарь по площадкам…» |
+| Форма: мужчины → женщины сами, ползунок, 7 групп, языки Telegram | `pages/blogger/files.test.tsx`, `features/profile/audience.test.ts` |
+| Профиль: полоса пола, возраст полосками, языки | `pages/public/public.test.tsx` |
+
 ## Definition of Done: чей ход в заказе и список заказов (ADR 0032)
 
 | Пункт | Чем подтверждается |

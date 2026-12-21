@@ -9,7 +9,7 @@ export interface DaySlots {
 }
 
 /**
- * Свободные места по дням для площадки и формата: день отмечен у блогера свободным и он ещё может взять
+ * Свободные места по дням для площадки и формата: день отмечен свободным у этой площадки и блогер ещё может взять
  * рекламу этого формата (сколько в день — задаёт сам блогер, занятое считает сервер). Сегодня — тоже можно, прошлое — нет.
  */
 export function slotsFor(profile: PublicBloggerProfile, channelId: string, price: PriceInfo, today: string): Map<string, DaySlots> {
@@ -19,8 +19,10 @@ export function slotsFor(profile: PublicBloggerProfile, channelId: string, price
     if (booked.channelId === channelId && booked.format === price.format) taken.set(booked.day, toNumber(booked.taken) ?? 0);
   }
 
+  // Даты у каждой площадки свои (ADR 0033); старый ответ без дат площадки — общие даты профиля.
+  const channel = profile.channels.find((c) => c.id === channelId);
   const slots = new Map<string, DaySlots>();
-  for (const day of expandRanges(profile.availability)) {
+  for (const day of expandRanges(channel?.availability ?? profile.availability)) {
     if (day < today) continue;
     const total = limitOn(day);
     slots.set(day, { free: Math.max(0, total - (taken.get(day) ?? 0)), total });

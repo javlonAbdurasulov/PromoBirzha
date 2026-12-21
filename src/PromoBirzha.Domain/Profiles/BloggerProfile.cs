@@ -296,6 +296,7 @@ public sealed class BloggerProfile : Entity
 
         _channels.Remove(channel);
         _dayLimits.RemoveAll(l => l.ChannelId == channelId);
+        _availability.RemoveAll(a => a.ChannelId == channelId);
         if (PrimaryChannelId == channelId)
         {
             PrimaryChannelId = null;
@@ -462,10 +463,11 @@ public sealed class BloggerProfile : Entity
     }
 
     /// <summary>
-    /// Свободные даты с сегодняшнего дня заменяются целиком. Прошедшие периоды остаются как история.
-    /// Пересечения — ошибка (поиск по свободным слотам на них ломается), соседние периоды склеиваются.
+    /// Свободные даты площадок с сегодняшнего дня заменяются целиком (ADR 0033): у каждой площадки свой календарь.
+    /// <paramref name="channelIds"/> пусто — всем площадкам блогера сразу («применить ко всем»). Прошедшие периоды
+    /// остаются как история. Пересечения — ошибка (поиск по свободным слотам на них ломается), соседние периоды склеиваются.
     /// </summary>
-    public Result ReplaceAvailability(IReadOnlyList<DateRange> ranges, DateOnly today, DateTimeOffset now)
+    public Result ReplaceAvailability(IReadOnlyCollection<Guid> channelIds, IReadOnlyList<DateRange> ranges, DateOnly today, DateTimeOffset now)
     {
         var normalized = NormalizeRanges(ranges, today);
         if (normalized.IsFailure)
@@ -473,10 +475,55 @@ public sealed class BloggerProfile : Entity
             return normalized;
         }
 
-        _availability.RemoveAll(a => a.To >= today);
-        _availability.AddRange(normalized.Value.Select(r => new AvailabilityInterval(Id, r.From, r.To)));
+        var targets = channelIds.Count == 0 ? _channels.Select(c => c.Id).ToList() : channelIds.Distinct().ToList();
+        if (targets.Exists(id => FindChannel(id) is null))
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        if (targets.Count == 0 && normalized.Value.Count > 0)
+        {
+            return Result.Failure(ProfileErrors.AvailabilityNeedsChannel);
+        }
+
+        foreach (var channelId in targets)
+        {
+            _availability.RemoveAll(a => a.ChannelId == channelId && a.To >= today);
+            _availability.AddRange(normalized.Value.Select(r => new AvailabilityInterval(Id, channelId, r.From, r.To)));
+        }
+
         Touch(now);
         return Result.Success();
+    }
+
+    /// <summary>Свободные периоды площадки, которые ещё не прошли, по порядку.</summary>
+    public IReadOnlyList<AvailabilityInterval> UpcomingAvailability(Guid channelId, DateOnly today) =>
+        _availability.Where(a => a.ChannelId == channelId && a.To >= today).OrderBy(a => a.From).ToList();
+
+    /// <summary>
+    /// Дни, когда свободна хоть одна площадка, — склеенными периодами: «ближайшая свободная дата» в профиле,
+    /// заполненность анкеты и прежний ответ <c>availability</c> на уровне профиля.
+    /// </summary>
+    public IReadOnlyList<DateRange> UpcomingAvailabilityOfAnyChannel(DateOnly today)
+    {
+        var merged = new List<DateRange>();
+        foreach (var interval in _availability.Where(a => a.To >= today).OrderBy(a => a.From))
+        {
+            var from = interval.From < today ? today : interval.From;
+            if (merged.Count > 0 && from <= merged[^1].To.AddDays(1))
+            {
+                if (interval.To > merged[^1].To)
+                {
+                    merged[^1] = merged[^1] with { To = interval.To };
+                }
+
+                continue;
+            }
+
+            merged.Add(new DateRange(from, interval.To));
+        }
+
+        return merged;
     }
 
     public static Result<IReadOnlyList<DateRange>> NormalizeRanges(IReadOnlyList<DateRange> ranges, DateOnly today)
@@ -532,35 +579,9 @@ public sealed class BloggerProfile : Entity
 
     public BloggerChannel? FindChannel(Guid channelId) => _channels.Find(c => c.Id == channelId);
 
-    /// <summary>День отмечен свободным.</summary>
-    public bool IsFreeOn(DateOnly day) => _availability.Exists(a => a.From <= day && day <= a.To);
-
-    /// <summary>
-    /// Занять день под принятый заказ: период, в который он попадает, делится на два.
-    /// Другие заказы на этот день блогер уже не сможет принять.
-    /// </summary>
-    public Result ReserveDay(DateOnly day, DateTimeOffset now)
-    {
-        var interval = _availability.Find(a => a.From <= day && day <= a.To);
-        if (interval is null)
-        {
-            return Result.Failure(Orders.OrderErrors.DayNotFree);
-        }
-
-        _availability.Remove(interval);
-        if (interval.From < day)
-        {
-            _availability.Add(new AvailabilityInterval(Id, interval.From, day.AddDays(-1)));
-        }
-
-        if (day < interval.To)
-        {
-            _availability.Add(new AvailabilityInterval(Id, day.AddDays(1), interval.To));
-        }
-
-        Touch(now);
-        return Result.Success();
-    }
+    /// <summary>День отмечен свободным у этой площадки.</summary>
+    public bool IsFreeOn(Guid channelId, DateOnly day) =>
+        _availability.Exists(a => a.ChannelId == channelId && a.From <= day && day <= a.To);
 
     /// <summary>
     /// Заказ занял место в дне (ADR 0023). Свободные дни не меняются — меняется версия профиля, чтобы два одновременных

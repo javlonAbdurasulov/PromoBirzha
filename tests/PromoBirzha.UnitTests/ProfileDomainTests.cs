@@ -89,14 +89,54 @@ public sealed class ProfileDomainTests
     public void Replacing_calendar_keeps_history_and_rewrites_future()
     {
         var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
-        profile.ReplaceAvailability([new DateRange(Today, Today.AddDays(1))], Today, Now);
+        var channel = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now).Value;
+        profile.ReplaceAvailability([channel.Id], [new DateRange(Today, Today.AddDays(1))], Today, Now);
 
         var tomorrow = Today.AddDays(1);
-        profile.ReplaceAvailability([new DateRange(tomorrow.AddDays(3), tomorrow.AddDays(3))], tomorrow, Now);
+        profile.ReplaceAvailability([channel.Id], [new DateRange(tomorrow.AddDays(3), tomorrow.AddDays(3))], tomorrow, Now);
 
         Assert.Collection(
             profile.Availability.OrderBy(a => a.From),
             interval => Assert.Equal(tomorrow.AddDays(3), interval.From));
+    }
+
+    [Fact]
+    public void Each_channel_has_its_own_free_days_and_empty_list_means_all_channels()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        var telegram = profile.AddChannel(Platform.Telegram, "tashkent_food", Stats(), "PB-AAAAAA", Now).Value;
+        var instagram = profile.AddChannel(Platform.Instagram, "tashkent.food", Stats(), "PB-BBBBBB", Now).Value;
+        var day = Today.AddDays(3);
+
+        Assert.True(profile.ReplaceAvailability([instagram.Id], [new DateRange(day, day.AddDays(2))], Today, Now).IsSuccess);
+        Assert.True(profile.IsFreeOn(instagram.Id, day));
+        Assert.False(profile.IsFreeOn(telegram.Id, day));
+
+        // «Применить ко всем»: пустой список — все площадки получают те же дни.
+        Assert.True(profile.ReplaceAvailability([], [new DateRange(day.AddDays(10), day.AddDays(10))], Today, Now).IsSuccess);
+        Assert.True(profile.IsFreeOn(telegram.Id, day.AddDays(10)));
+        Assert.True(profile.IsFreeOn(instagram.Id, day.AddDays(10)));
+        Assert.False(profile.IsFreeOn(instagram.Id, day));
+
+        // Дни, когда свободна хоть одна площадка, — склеенными периодами.
+        Assert.True(profile.ReplaceAvailability([telegram.Id], [new DateRange(day, day.AddDays(1))], Today, Now).IsSuccess);
+        Assert.Equal(
+            new[] { new DateRange(day, day.AddDays(1)), new DateRange(day.AddDays(10), day.AddDays(10)) },
+            profile.UpcomingAvailabilityOfAnyChannel(Today));
+
+        Assert.Equal(ProfileErrors.ChannelNotFound, profile.ReplaceAvailability([Guid.NewGuid()], [], Today, Now).Error);
+        Assert.True(profile.RemoveChannel(instagram.Id, Now).IsSuccess);
+        Assert.DoesNotContain(profile.Availability, a => a.ChannelId == instagram.Id);
+    }
+
+    [Fact]
+    public void Free_days_need_a_channel()
+    {
+        var profile = BloggerProfile.Create(Guid.NewGuid(), Now);
+        Assert.Equal(
+            ProfileErrors.AvailabilityNeedsChannel,
+            profile.ReplaceAvailability([], [new DateRange(Today.AddDays(1), Today.AddDays(2))], Today, Now).Error);
+        Assert.True(profile.ReplaceAvailability([], [], Today, Now).IsSuccess);
     }
 
     [Fact]
@@ -255,7 +295,7 @@ public sealed class ProfileDomainTests
         var price = Money.Create(100_000_00, Currency.UZS);
         Assert.True(profile.ReplacePrices(channel.Id, [new PriceDraft(AdFormat.Video, price, null, null, null)], Currency.UZS, _ => true, Now).IsSuccess);
         var today = DateOnly.FromDateTime(Now.UtcDateTime);
-        Assert.True(profile.ReplaceAvailability([new DateRange(today.AddDays(1), today.AddDays(5))], today, Now).IsSuccess);
+        Assert.True(profile.ReplaceAvailability([channel.Id], [new DateRange(today.AddDays(1), today.AddDays(5))], today, Now).IsSuccess);
 
         profile.Anonymize(Now);
 

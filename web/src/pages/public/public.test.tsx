@@ -98,9 +98,15 @@ describe('публичный профиль блогера', () => {
     const { router } = renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
 
     const audience = await screen.findByRole('region', { name: 'Аудитория' });
-    expect(within(audience).getByText(/модератор сверил по скриншотам статистики/)).toBeInTheDocument();
-    expect(within(audience).getByText('женщины 64 %, мужчины 36 %')).toBeInTheDocument();
+    expect(within(audience).getAllByText(/модератор сверил по скриншотам статистики/)).toHaveLength(2);
+    // Instagram — как в его статистике: пол полосой, возраст его группами, города.
+    expect(within(audience).getByRole('img', { name: 'женщины 64 %, мужчины 36 %' })).toBeInTheDocument();
+    expect(within(within(audience).getByRole('list', { name: 'Возраст' })).getAllByRole('listitem')).toHaveLength(7);
     expect(within(audience).getByText('Ташкент — 62 %, Самарканд — 9 %')).toBeInTheDocument();
+    // Telegram пол и возраст не показывает — у канала языки подписчиков.
+    const languages = within(audience).getByRole('list', { name: 'Языки подписчиков' });
+    expect(within(languages).getByText('Узбекский')).toBeInTheDocument();
+    expect(within(languages).getByText('58 %')).toBeInTheDocument();
 
     // Стрелка вправо — следующая вкладка, как в обычных вкладках.
     screen.getByRole('tab', { name: 'Обзор' }).focus();

@@ -125,30 +125,51 @@ describe('галерея и видео-визитка', () => {
 });
 
 describe('аудитория площадки', () => {
-  it('со слов блогера: проверка сумм, сохранение и сверка в заявке на охваты', async () => {
+  it('Instagram: пол обеими долями, возраст семью группами, как в его статистике', async () => {
+    const user = userEvent.setup();
+    mockOwnProfile(BLOGGER_ID, {
+      channels: [channel('verified', { platform: 'instagram', handle: 'aziz.tech', url: 'https://instagram.com/aziz.tech' })],
+    });
+    await openChannels();
+
+    await user.click(await screen.findByRole('button', { name: 'Указать аудиторию' }));
+    expect(screen.getByText(/профессиональная панель → Статистика/)).toBeInTheDocument();
+    // У кого больше мужчин — вписывает мужчин, женщины считаются сами.
+    await user.type(screen.getByLabelText('Мужчины, %'), '72');
+    expect(screen.getByLabelText('Женщины, %')).toHaveValue('28');
+    expect(screen.getByRole('slider', { name: 'Доля женщин' })).toHaveValue('28');
+    for (const [group, value] of [['13–17', '2'], ['18–24', '30'], ['25–34', '41'], ['35–44', '16'], ['45–54', '6'], ['55–64', '3'], ['65+', '2']] as const) {
+      await user.type(screen.getByLabelText(group), value);
+    }
+    expect(screen.getByText('Сумма: 100 %')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Сохранить аудиторию' }));
+
+    expect(await screen.findByText(/Аудитория сохранена/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'женщины 28 %, мужчины 72 %' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Возраст' })).getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('Telegram: языки подписчиков; проверка суммы, сохранение и сверка в заявке на охваты', async () => {
     const user = userEvent.setup();
     let review: Record<string, unknown> | null = null;
     mockOwnProfile(BLOGGER_ID, { channels: [channel('verified')] });
     await openChannels();
 
     await user.click(await screen.findByRole('button', { name: 'Указать аудиторию' }));
-    await user.type(screen.getByLabelText('Женщин, %'), '64');
-    for (const [group, value] of [['13–17', '3'], ['18–24', '31'], ['25–34', '40'], ['35–44', '18'], ['45+', '1']] as const) {
-      await user.type(screen.getByLabelText(group), value);
-    }
+    expect(screen.getByText(/Пол, возраст и города Telegram не показывает/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Женщины, %')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Узбекский'), '58');
+    await user.type(screen.getByLabelText('Русский'), '30');
     await user.click(screen.getByRole('button', { name: 'Сохранить аудиторию' }));
-    expect(screen.getByText('Возраст: в сумме должно быть около 100 %, сейчас 93 %.')).toBeInTheDocument();
+    expect(screen.getByText('Языки: в сумме должно быть около 100 %, сейчас 88 %.')).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText('45+'));
-    await user.type(screen.getByLabelText('45+'), '8');
-    await user.click(screen.getByRole('button', { name: 'Добавить город' }));
-    await user.type(screen.getByLabelText('Город 1'), 'Ташкент');
-    await user.type(screen.getByLabelText('Доля, % (город 1)'), '62');
+    await user.clear(screen.getByLabelText('Русский'));
+    await user.type(screen.getByLabelText('Русский'), '42');
     await user.click(screen.getByRole('button', { name: 'Сохранить аудиторию' }));
 
     expect(await screen.findByText(/Аудитория сохранена/)).toBeInTheDocument();
     expect(screen.getByText('— со слов блогера')).toBeInTheDocument();
-    expect(screen.getByText('женщины 64 %, мужчины 36 %')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Языки подписчиков' })).getByText('58 %')).toBeInTheDocument();
 
     // В заявке на проверку охватов аудиторию можно отдать модератору на сверку — по умолчанию да.
     server.events.on('request:start', async ({ request }) => {
@@ -160,7 +181,18 @@ describe('аудитория площадки', () => {
     await waitFor(() => expect(screen.getByText(/Готово/)).toBeInTheDocument(), WAIT);
     await user.click(screen.getByRole('button', { name: 'Отправить на проверку' }));
     expect(await screen.findByText(/Охваты на проверке у модератора/)).toBeInTheDocument();
-    await waitFor(() => expect(review?.['audience']).toEqual({ femalePercent: 64, ages: [3, 31, 40, 18, 8], cities: [{ name: 'Ташкент', percent: 62 }] }));
+    await waitFor(() =>
+      expect(review?.['audience']).toEqual({
+        femalePercent: null,
+        ages: [],
+        cities: [],
+        languages: [
+          { language: 'uzbek', percent: 58 },
+          { language: 'russian', percent: 42 },
+        ],
+        ageGroups: [],
+      }),
+    );
     server.events.removeAllListeners();
   });
 });

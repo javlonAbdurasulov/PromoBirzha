@@ -118,7 +118,12 @@ public sealed partial class DemoDataSeeder(
             }
 
             AddChannels(profile, Latin[i], random, currency, now);
-            profile.ReplaceAvailability(RandomRanges(random, today), today, now);
+
+            // Даты у каждой площадки свои (ADR 0033): где-то блогер свободен, а где-то уже нет.
+            foreach (var channel in profile.Channels)
+            {
+                profile.ReplaceAvailability([channel.Id], RandomRanges(random, today), today, now);
+            }
 
             db.BloggerProfiles.Add(profile);
         }
@@ -155,11 +160,24 @@ public sealed partial class DemoDataSeeder(
             var handle = platform == Platform.YouTube ? $"{latin}vlog" : $"{latin}_{platform.ToString().ToLowerInvariant()}";
             var channel = profile.AddChannel(platform, handle, stats, "PB-DEMO" + random.Next(10, 99), now).Value;
 
-            // Аудитория со слов блогера (ADR 0030) — у половины аккаунтов.
+            // Аудитория со слов блогера (ADR 0030, 0033) — у половины аккаунтов, как показывает статистика площадки:
+            // у Telegram — языки подписчиков, у остальных — пол, возраст группами площадки и города.
             if (random.Next(2) == 0)
             {
-                var female = random.Next(30, 80);
-                channel.SetAudience(ChannelAudience.Create(female, [3, 30, 40, 18, 9], [new AudienceCity("Ташкент", random.Next(40, 70))]).Value, now);
+                var uzbek = random.Next(40, 80);
+                var audience = platform == Platform.Telegram
+                    ? ChannelAudience.Create(
+                        platform,
+                        null,
+                        null,
+                        null,
+                        [new AudienceLanguageShare(AudienceLanguage.Uzbek, uzbek), new AudienceLanguageShare(AudienceLanguage.Russian, 100 - uzbek)])
+                    : ChannelAudience.Create(
+                        platform,
+                        random.Next(30, 80),
+                        platform == Platform.TikTok ? [34, 38, 16, 8, 4] : [3, 30, 38, 16, 7, 4, 2],
+                        [new AudienceCity("Ташкент", random.Next(40, 70))]);
+                channel.SetAudience(audience.Value, now);
             }
 
             if (random.Next(10) < 6)

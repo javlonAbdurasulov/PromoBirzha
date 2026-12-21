@@ -285,15 +285,29 @@ function FreeDates({
   const [expanded, setExpanded] = useState<{ month: string; day?: string } | null>(null);
   // Какой месяц сейчас листнут в маленьком календаре — большой откроется там же.
   const [month, setMonth] = useState(today);
+  // Чьи даты показать: у каждой площадки свои (ADR 0033), «all» — дни, когда свободна хоть одна.
+  const [which, setWhich] = useState('all');
   if (!hasFree) {
     return <p className="public__muted">Свободных дат пока нет.</p>;
   }
+  const shown = channels.find((channel) => channel.id === which);
   // Заявку можно отправить и на сегодня, если блогер отметил его свободным: время выхода обговорят в переписке.
-  const free = new Set([...expandRanges(profile.availability)].filter((day) => day >= today));
+  const free = new Set([...expandRanges(shown ? (shown.availability ?? profile.availability) : profile.availability)].filter((day) => day >= today));
   const nearest = [...free].sort()[0];
   const sellable = channels.some((channel) => channel.prices.length > 0);
   return (
     <>
+      {channels.length > 1 && (
+        <Select
+          label="Чьи даты показать"
+          value={which}
+          options={[
+            { value: 'all', label: 'Все площадки — дни, когда свободна хоть одна' },
+            ...channels.map((channel) => ({ value: channel.id, label: `${PLATFORM_LABEL[channel.platform]} @${channel.handle}` })),
+          ]}
+          onChange={(event) => setWhich(event.target.value)}
+        />
+      )}
       {nearest ? (
         <p>
           {nearest === today ? 'Свободен сегодня' : `Ближайший свободный день — ${formatWeekdayDayMonth(nearest)}`}.
@@ -306,7 +320,7 @@ function FreeDates({
         today={today}
         lastDay={addDays(today, 365)}
         free={free}
-        label="Свободные даты блогера"
+        label={shown ? `Свободные даты: ${PLATFORM_LABEL[shown.platform]} @${shown.handle}` : 'Свободные даты блогера'}
         onMonthChange={setMonth}
         {...(sellable && { onPick: (day: string) => setExpanded({ month, day }) })}
       />
@@ -321,6 +335,7 @@ function FreeDates({
         <SlotsCalendar
           profile={profile}
           channels={channels}
+          {...(shown && { channelId: shown.id })}
           today={today}
           month={expanded.month}
           {...(expanded.day && { highlight: expanded.day })}
@@ -342,6 +357,7 @@ function FreeDates({
 function SlotsCalendar({
   profile,
   channels,
+  channelId,
   today,
   month,
   highlight,
@@ -350,6 +366,8 @@ function SlotsCalendar({
 }: {
   profile: PublicBloggerProfile;
   channels: PublicChannel[];
+  /** Площадка, выбранная в маленьком календаре: большой откроется на её первом формате. */
+  channelId?: string;
   today: string;
   /** С какого месяца открыть — с того, что был виден в маленьком календаре, или с нажатого дня. */
   month: string;
@@ -361,7 +379,7 @@ function SlotsCalendar({
   const options = channels.flatMap((channel) =>
     channel.prices.map((price) => ({ key: `${channel.id}:${price.format}`, channel, price })),
   );
-  const [key, setKey] = useState(options[0]?.key ?? '');
+  const [key, setKey] = useState((options.find((option) => option.channel.id === channelId) ?? options[0])?.key ?? '');
   const chosen = options.find((option) => option.key === key) ?? options[0];
   const slots = chosen ? slotsFor(profile, chosen.channel.id, chosen.price, today) : new Map<string, DaySlots>();
   const free = new Set(freeDays(slots));

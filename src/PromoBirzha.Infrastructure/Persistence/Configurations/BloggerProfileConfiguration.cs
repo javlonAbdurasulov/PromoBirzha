@@ -153,6 +153,10 @@ internal sealed class AvailabilityIntervalConfiguration : IEntityTypeConfigurati
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.HasIndex(a => new { a.ProfileId, a.From });
+
+        // Даты у каждой площадки свои (ADR 0033): каталог ищет свободных по площадке, заказ проверяет день площадки.
+        // Внешнего ключа на площадку нет, как и у особых дней: при удалении площадки её даты убирает профиль.
+        builder.HasIndex(a => new { a.ChannelId, a.From });
         builder.ToTable(table => table.HasCheckConstraint("ck_availability_order", "\"To\" >= \"From\""));
     }
 }

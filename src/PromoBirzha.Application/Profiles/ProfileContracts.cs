@@ -135,8 +135,11 @@ public sealed record ReplacePricesRequest(IReadOnlyList<PriceItemRequest> Prices
 
 public sealed record DateRangeDto(DateOnly From, DateOnly To);
 
-/// <summary>Свободные даты с сегодняшнего дня (в часовом поясе блогера) целиком.</summary>
-public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Ranges, uint? Version = null);
+/// <summary>
+/// Свободные даты площадок (ADR 0033): одни и те же периоды — указанным площадкам. <c>channelIds</c> не передан или пуст —
+/// всем площадкам блогера («применить ко всем»).
+/// </summary>
+public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Ranges, uint? Version = null, IReadOnlyList<Guid>? ChannelIds = null);
 
 // ───────── Профиль блогера: ответы ─────────
 
@@ -185,7 +188,8 @@ public sealed record OwnChannelResponse(
     bool AdsAllowed,
     IReadOnlyList<PriceResponse> Prices,
     StatsReviewResponse? LatestStatsReview = null,
-    ChannelAudienceResponse? Audience = null);
+    ChannelAudienceResponse? Audience = null,
+    IReadOnlyList<DateRangeDto>? Availability = null);
 
 public sealed record OwnBloggerProfileResponse(
     Guid Id,
@@ -221,7 +225,8 @@ public sealed record PublicChannelResponse(
     bool OwnershipVerified,
     IReadOnlyList<PriceResponse> Prices,
     Guid Id,
-    ChannelAudienceResponse? Audience = null);
+    ChannelAudienceResponse? Audience = null,
+    IReadOnlyList<DateRangeDto>? Availability = null);
 
 /// <summary>Профиль для заказчика. Цены площадок, где реклама на рынке запрещена, сюда не попадают.</summary>
 public sealed record PublicBloggerProfileResponse(
@@ -257,11 +262,30 @@ public sealed record SetGalleryRequest(IReadOnlyList<Guid> FileIds);
 
 public sealed record AudienceCityDto(string Name, int Percent);
 
+/// <summary>Язык подписчиков Telegram-канала, как в разделе «Языки» его статистики; остальные — «other».</summary>
+public enum AudienceLanguageCode
+{
+    Uzbek = 1,
+    Russian = 2,
+    English = 3,
+    Other = 4,
+}
+
+public sealed record AudienceLanguageDto(AudienceLanguageCode Language, int Percent);
+
 /// <summary>
-/// Аудитория аккаунта: доля женщин, %; доли возрастов 13–17, 18–24, 25–34, 35–44, 45+ (пусто — не указаны;
-/// иначе пять чисел с суммой около 100); до трёх городов с долей.
+/// Аудитория аккаунта — что показывает статистика площадки (ADR 0033).
+/// Instagram, TikTok, YouTube: <c>femalePercent</c> — доля женщин (мужчины — остальное); <c>ages</c> — доли возрастных
+/// групп площадки по порядку (Instagram и YouTube: 13–17, 18–24, 25–34, 35–44, 45–54, 55–64, 65+; TikTok: 18–24, 25–34,
+/// 35–44, 45–54, 55+), пусто — не указаны; до трёх городов с долей. Telegram: только <c>languages</c> — пол, возраст
+/// и города Telegram не показывает. <c>ageGroups</c> — только в ответе: подписи к <c>ages</c>.
 /// </summary>
-public sealed record AudienceDto(int FemalePercent, IReadOnlyList<int>? Ages, IReadOnlyList<AudienceCityDto>? Cities);
+public sealed record AudienceDto(
+    int? FemalePercent,
+    IReadOnlyList<int>? Ages,
+    IReadOnlyList<AudienceCityDto>? Cities,
+    IReadOnlyList<AudienceLanguageDto>? Languages = null,
+    IReadOnlyList<string>? AgeGroups = null);
 
 /// <summary>Аудитория и насколько ей верить: declared — со слов блогера, screenshots — модератор сверил со скриншотами.</summary>
 public sealed record ChannelAudienceResponse(AudienceDto Audience, StatsLevel Level, DateTime UpdatedAt);

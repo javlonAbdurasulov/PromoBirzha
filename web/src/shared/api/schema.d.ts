@@ -1714,9 +1714,18 @@ export interface components {
         };
         AudienceDto: {
             /** Format: int32 */
-            femalePercent: number | string;
+            femalePercent: null | number | string;
             ages: null | (number | string)[];
             cities: null | components["schemas"]["AudienceCityDto"][];
+            languages?: null | components["schemas"]["AudienceLanguageDto"][];
+            ageGroups?: null | string[];
+        };
+        /** @enum {unknown} */
+        AudienceLanguageCode: "uzbek" | "russian" | "english" | "other";
+        AudienceLanguageDto: {
+            language: components["schemas"]["AudienceLanguageCode"];
+            /** Format: int32 */
+            percent: number | string;
         };
         AuditEntryResponse: {
             /** Format: uuid */
@@ -2243,6 +2252,7 @@ export interface components {
             prices: components["schemas"]["PriceResponse"][];
             latestStatsReview?: null | components["schemas"]["StatsReviewResponse"];
             audience?: null | components["schemas"]["ChannelAudienceResponse"];
+            availability?: null | components["schemas"]["DateRangeDto"][];
         };
         OwnershipResponse: {
             status: components["schemas"]["OwnershipState"];
@@ -2424,6 +2434,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             audience?: null | components["schemas"]["ChannelAudienceResponse"];
+            availability?: null | components["schemas"]["DateRangeDto"][];
         };
         PublishOrderRequest: {
             url: string;
@@ -2464,6 +2475,7 @@ export interface components {
             ranges: components["schemas"]["DateRangeDto"][];
             /** Format: uint32 */
             version?: null | number | string;
+            channelIds?: null | string[];
         };
         ReplacePricesRequest: {
             prices: components["schemas"]["PriceItemRequest"][];
