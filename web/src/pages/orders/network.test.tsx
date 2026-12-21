@@ -26,7 +26,7 @@ describe('заказ при обрыве связи', () => {
     await user.click(await screen.findByRole('button', { name: 'Принять заявку' }));
 
     // Кнопка «Принять» исчезла: на экране уже настоящее состояние заказа.
-    expect(await screen.findByText('Принят, ждём пост', undefined, { timeout: 5_000 })).toBeInTheDocument();
+    expect(await screen.findByText('Пост запланирован', undefined, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Принять заявку' })).not.toBeInTheDocument();
   });
 

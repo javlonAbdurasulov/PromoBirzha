@@ -47,7 +47,7 @@ export function OrderDialog({ profile, channel, price, initialDay, onClose }: Or
   // Только дни, где у блогера ещё есть место для этого формата (ADR 0023).
   const slots = useMemo(() => slotsFor(profile, channel.id, price, todayInTashkent()), [profile, channel.id, price]);
   const days = useMemo(() => freeDays(slots).slice(0, MAX_DAYS), [slots]);
-  const several = (toNumber(price.dailyLimit) ?? 1) > 1;
+  const several = (toNumber(price.dailyLimit) ?? 1) > 1 || [...slots.values()].some((slot) => slot.total > 1);
 
   const online = priceOnline(price);
 

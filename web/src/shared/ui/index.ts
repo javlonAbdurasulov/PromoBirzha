@@ -13,5 +13,7 @@ export { Spinner } from './Spinner';
 export { EmptyState, ErrorState } from './States';
 export { TextArea, type TextAreaProps } from './TextArea';
 export { TextField, type TextFieldProps } from './TextField';
+export { UnsavedChangesGuard, UnsavedMark } from './Unsaved';
+export { confirmLeaveIfUnsaved, useUnsavedChanges } from './unsavedStore';
 export { ToastProvider } from './toast';
 export { useToast } from './toastContext';

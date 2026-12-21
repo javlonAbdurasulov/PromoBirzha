@@ -47,12 +47,12 @@ describe('переписка заказа', () => {
 
     const row = await screen.findByRole('link', { name: /Kofe Lab/ });
     expect(within(row).getByText(/новое сообщение/)).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /^Заказы, непрочитанных сообщений:\s*1$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Заказы, ждут вашего действия:\s*1, непрочитанных сообщений:\s*1$/ })).toBeInTheDocument();
 
     await user.click(row);
     expect(await screen.findByText('Логотип пришлём завтра утром.')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Сообщения' })).getByText('Kofe Lab')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /^Заказы$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Заказы, ждут вашего действия:\s*1$/ })).toBeInTheDocument();
   });
 
   it('новое сообщение приходит само, без перезагрузки', async () => {

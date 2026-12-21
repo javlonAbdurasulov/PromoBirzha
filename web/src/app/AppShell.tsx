@@ -3,10 +3,14 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { bindNotificationLive } from '@/features/notifications/notificationLive';
 import { bindOrderLive } from '@/features/orders/orderLive';
+import { needsAttention, nextStep } from '@/features/orders/orderNext';
+import { sideOf } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { toNumber } from '@/shared/api/required';
+import type { AccountRole } from '@/shared/api/types';
 import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub';
 import { useSession } from '@/shared/auth';
+import { useNow } from '@/shared/lib/useNow';
 import { AccountChip } from './AccountChip';
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './OfflineBanner';
@@ -76,7 +80,7 @@ export function AccountMenu() {
         <>
           <NavLink to="/orders" className="appbar__link">
             Заказы
-            <UnreadTotal />
+            <OrderCounters role={user.role} />
           </NavLink>
           <NavLink to="/wallet" className="appbar__link">
             Баланс
@@ -123,15 +127,31 @@ function LiveUpdates() {
   return null;
 }
 
-/** Сколько непрочитанных сообщений во всех заказах — рядом со ссылкой «Заказы». */
-function UnreadTotal() {
+/**
+ * Рядом со ссылкой «Заказы»: сколько заказов ждут вашего действия (ответить, оплатить, выложить или проверить пост,
+ * новые сообщения) и, отдельным жёлтым значком, сколько непрочитанных сообщений. Заказы, где ждём другую сторону,
+ * не считаются — число в шапке означает «есть что сделать».
+ */
+function OrderCounters({ role }: { role: AccountRole }) {
   const orders = useQuery({ queryKey: orderKeys.list, queryFn: ordersApi.list, staleTime: 30_000 });
-  const total = (orders.data ?? []).reduce((sum, order) => sum + (toNumber(order.unreadMessages) ?? 0), 0);
-  if (total === 0) return null;
+  const now = useNow();
+  const list = orders.data ?? [];
+  const active = list.filter((order) => needsAttention(order, nextStep(order, sideOf(order, role), now))).length;
+  const unread = list.reduce((sum, order) => sum + (toNumber(order.unreadMessages) ?? 0), 0);
   return (
-    <span className="appbar__badge">
-      <span className="visually-hidden">, непрочитанных сообщений: </span>
-      {total}
-    </span>
+    <>
+      {active > 0 && (
+        <span className="appbar__count appbar__count--hot" title="Ждут вашего действия">
+          <span className="visually-hidden">, ждут вашего действия: </span>
+          {active}
+        </span>
+      )}
+      {unread > 0 && (
+        <span className="appbar__badge" title="Непрочитанные сообщения">
+          <span className="visually-hidden">, непрочитанных сообщений: </span>
+          {unread}
+        </span>
+      )}
+    </>
   );
 }

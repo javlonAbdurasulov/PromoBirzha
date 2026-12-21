@@ -76,7 +76,7 @@ internal sealed class CatalogInvalidationInterceptor(ICatalogCache cache) : Save
 
     private static bool TouchesCatalog(DbContext context) => context.ChangeTracker.Entries().Any(entry =>
         (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-            && entry.Entity is BloggerProfile or BloggerChannel or ChannelPrice or AvailabilityInterval or Review)
+            && entry.Entity is BloggerProfile or BloggerChannel or ChannelPrice or AvailabilityInterval or DayLimit or Review)
         || (entry.Entity is Order && entry.State == EntityState.Modified
                 && entry.Property(nameof(Order.Status)).IsModified
                 && (OrderStatus)entry.Property(nameof(Order.Status)).CurrentValue! == OrderStatus.Completed));

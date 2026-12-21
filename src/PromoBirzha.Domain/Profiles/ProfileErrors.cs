@@ -116,4 +116,18 @@ public static class ProfileErrors
 
     public static Error TooManyIntervals(int max) =>
         Error.Validation("availability.too_many", $"Не больше {max} периодов.");
+
+    public static readonly Error DayLimitNoPrice =
+        Error.Validation("day_limit.no_price", "Сначала укажите цену этого формата в прайсе площадки.");
+
+    public static Error DayLimitInvalid(int max) =>
+        Error.Validation("day_limit.invalid", $"Реклам в день — от 1 до {max}.");
+
+    public static Error DayLimitDaysInvalid(int horizonDays, int maxDays) =>
+        Error.Validation(
+            "day_limit.days_invalid",
+            $"Выберите от 1 до {maxDays} дней, начиная с сегодняшнего и не дальше чем на {horizonDays} дней вперёд.");
+
+    public static Error TooManyDayLimits(int max) =>
+        Error.Validation("day_limit.too_many", $"Особых дней не больше {max}. Верните прошедшие или лишние дни к числу из прайса.");
 }

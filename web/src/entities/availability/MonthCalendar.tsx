@@ -26,6 +26,15 @@ export interface MonthCalendarProps {
   onPick?: (day: string) => void;
   /** Крупные клетки — для большого календаря во весь экран. */
   large?: boolean;
+  /**
+   * Короткая пометка под датой (например, «1 в день» у дня с особым числом реклам) и её полный текст для экранного читателя.
+   * Без `slots`: там под датой уже места.
+   */
+  notes?: ReadonlyMap<string, { short: string; full: string }>;
+  /** С какого месяца открыть (любой день месяца). По умолчанию — текущий. */
+  initialMonth?: string;
+  /** Листнули месяц: первый день левого видимого месяца — чтобы другой календарь открылся там же. */
+  onMonthChange?: (firstDay: string) => void;
 }
 
 function shiftDays(day: string, count: number): string {
@@ -71,10 +80,20 @@ export function MonthCalendar({
   slots,
   onPick,
   large = false,
+  notes,
+  initialMonth,
+  onMonthChange,
 }: MonthCalendarProps) {
   const selectable = Boolean(onSelectedChange);
-  const [offset, setOffset] = useState(0);
   const maxOffset = Math.max(0, monthsBetween(today, lastDay) - (months - 1));
+  const [offset, setOffsetState] = useState(() =>
+    initialMonth ? Math.min(maxOffset, Math.max(0, monthsBetween(today, initialMonth))) : 0,
+  );
+  const setOffset = (update: (value: number) => number) => {
+    const next = update(offset);
+    setOffsetState(next);
+    onMonthChange?.(monthStart(today, next));
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: 'add' | 'remove' } | null>(null);
   const anchor = useRef<string | null>(null);
@@ -246,9 +265,15 @@ export function MonthCalendar({
                         {daySlots.free} из {daySlots.total}
                       </small>
                     )}
+                    {!daySlots && available && notes?.has(day) && (
+                      <small className="mcal__slots mcal__note" aria-hidden="true">
+                        {notes.get(day)?.short}
+                      </small>
+                    )}
                   </>
                 );
-                const name = `${dayTitle.format(date)}, ${status}`;
+                const note = !daySlots && available ? notes?.get(day) : undefined;
+                const name = `${dayTitle.format(date)}, ${status}${note ? `, ${note.full}` : ''}`;
                 const style = index === 0 ? { gridColumnStart: ((date.getDay() + 6) % 7) + 1 } : undefined;
 
                 return selectable ? (

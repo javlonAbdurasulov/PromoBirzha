@@ -42,13 +42,6 @@ export function formatPhone(phone: string): string {
   return match ? `+998 ${match[1]} ${match[2]} ${match[3]} ${match[4]}` : phone;
 }
 
-/** Заказ ждёт действия именно этого участника. */
-export function needsMyAction(order: Order, role: AccountRole): boolean {
-  if (role === 'blogger') return order.status === 'awaitingBlogger' || order.status === 'accepted';
-  if (role === 'company') return order.status === 'published' || order.status === 'awaitingPayment';
-  return false;
-}
-
 const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLATFORM_TIME_ZONE });
 
 export const formatMoment = (iso: string) => moment.format(new Date(iso));

@@ -48,6 +48,7 @@ internal static class AccountExport
         var blogger = await db.BloggerProfiles.AsNoTracking()
             .Include(p => p.Channels).ThenInclude(c => c.Prices)
             .Include(p => p.Availability)
+            .Include(p => p.DayLimits)
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
@@ -151,6 +152,7 @@ internal static class AccountExport
                     prices = c.Prices.Select(p => new { p.Format, amount = Sums(p.AmountMinor), cash = p.CashMinor.HasValue ? Sums(p.CashMinor.Value) : (decimal?)null, currency = p.CurrencyCode, p.PinHours, p.KeepDays, p.Note }),
                 }),
                 freeDays = blogger.Availability.Select(a => new { a.From, a.To }),
+                dayLimits = blogger.DayLimits.Select(l => new { l.ChannelId, l.Format, l.Day, l.Limit }),
             },
             companyProfile = company is null ? null : new
             {

@@ -175,16 +175,63 @@ describe('заказы', () => {
     expect(screen.getByText('Причина: В этот день уже есть интеграция.')).toBeInTheDocument();
   });
 
-  it('список: сначала заказы, где ход за мной', async () => {
-    mockOrder({ status: 'published' });
+  it('список вкладками: сначала то, где ход за мной, с тем, что сделать', async () => {
+    const user = userEvent.setup();
+    mockOrder({ status: 'published', paymentDue: false, autoCompleteAt: new Date(Date.now() + 48 * 3_600_000).toISOString() });
     mockOrder({ status: 'awaitingBlogger' });
-    mockOrder({ status: 'completed' });
+    mockOrder({ status: 'completed', paymentDue: false, closedAt: new Date().toISOString() });
     await signIn('company@example.com');
     renderApp('/orders');
 
-    const mine = await screen.findByRole('region', { name: /Ждут вашего действия/ });
-    expect(within(mine).getByText('Пост вышел, нужна проверка')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /В работе/ })).getByText('Заявка ждёт ответа блогера')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /Закрытые/ })).getByText('Выполнен')).toBeInTheDocument();
+    const action = await screen.findByRole('tab', { name: /Нужно ваше действие/ });
+    expect(action).toHaveAttribute('aria-selected', 'true');
+    expect(action).toHaveTextContent('1');
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByText('Проверьте пост')).toBeInTheDocument();
+    expect(within(panel).getByText(/потом засчитается сам/)).toBeInTheDocument();
+    expect(within(panel).queryByText('Ждём ответа блогера')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /В работе/ }));
+    expect(within(screen.getByRole('tabpanel')).getByText('Ждём ответа блогера')).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText(/^до /)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Закрытые/ }));
+    expect(within(screen.getByRole('tabpanel')).getByText('Выполнен')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Все/ }));
+    expect(screen.getByRole('region', { name: /Нужно ваше действие/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /В работе/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Закрытые/ })).toBeInTheDocument();
+  });
+
+  it('блогер: заявка со сроком меньше суток — сверху и срочно; запланированный пост — «В работе»', async () => {
+    const user = userEvent.setup();
+    mockOrder({ companyName: 'Yashil Bog', publishOn: today(), respondBy: new Date(Date.now() + 3 * 3_600_000 + 60_000).toISOString() });
+    mockOrder({ companyName: 'Non Uyi', status: 'accepted', paymentDue: false });
+    await signIn('blogger@example.com');
+    renderApp('/orders');
+
+    const urgent = await screen.findByRole('link', { name: /Yashil Bog/ });
+    expect(within(urgent).getByText('Ответьте на заявку')).toBeInTheDocument();
+    expect(within(urgent).getByText(/осталось 3 ч/)).toBeInTheDocument();
+    expect(urgent).toHaveClass('order-row--urgent');
+    expect(screen.queryByRole('link', { name: /Non Uyi/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Заказы, ждут вашего действия:\s*1$/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /В работе/ }));
+    const planned = screen.getByRole('link', { name: /Non Uyi/ });
+    expect(within(planned).getByText('Пост запланирован')).toBeInTheDocument();
+    expect(within(planned).getByText(/^выложить /)).toBeInTheDocument();
+  });
+
+  it('нечего делать — открывается «В работе», а пустая вкладка объясняет, что сюда попадёт', async () => {
+    const user = userEvent.setup();
+    mockOrder({ status: 'awaitingBlogger' });
+    await signIn('company@example.com');
+    renderApp('/orders');
+
+    expect(await screen.findByRole('tab', { name: /В работе/ })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: /Нужно ваше действие/ }));
+    expect(screen.getByText('Сейчас ничего не ждёт вашего действия')).toBeInTheDocument();
   });
 });

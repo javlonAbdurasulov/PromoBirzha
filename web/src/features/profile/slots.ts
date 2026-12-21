@@ -10,10 +10,10 @@ export interface DaySlots {
 
 /**
  * Свободные места по дням для площадки и формата: день отмечен у блогера свободным и он ещё может взять
- * рекламу этого формата (сколько в день — задаёт сам блогер, занятое считает сервер). Сегодня и раньше — не в счёт.
+ * рекламу этого формата (сколько в день — задаёт сам блогер, занятое считает сервер). Сегодня — тоже можно, прошлое — нет.
  */
 export function slotsFor(profile: PublicBloggerProfile, channelId: string, price: PriceInfo, today: string): Map<string, DaySlots> {
-  const total = Math.max(1, toNumber(price.dailyLimit) ?? 1);
+  const limitOn = dailyLimitOn(price);
   const taken = new Map<string, number>();
   for (const booked of profile.booked ?? []) {
     if (booked.channelId === channelId && booked.format === price.format) taken.set(booked.day, toNumber(booked.taken) ?? 0);
@@ -21,7 +21,8 @@ export function slotsFor(profile: PublicBloggerProfile, channelId: string, price
 
   const slots = new Map<string, DaySlots>();
   for (const day of expandRanges(profile.availability)) {
-    if (day <= today) continue;
+    if (day < today) continue;
+    const total = limitOn(day);
     slots.set(day, { free: Math.max(0, total - (taken.get(day) ?? 0)), total });
   }
   return slots;
@@ -33,3 +34,13 @@ export const freeDays = (slots: ReadonlyMap<string, DaySlots>): string[] =>
 
 /** «свободно 2 из 3» или «мест нет». */
 export const slotsText = (slots: DaySlots): string => (slots.free > 0 ? `свободно ${slots.free} из ${slots.total}` : 'мест нет');
+
+/** Сколько реклам формата блогер берёт в день: особое число на этот день, иначе из прайса. */
+export function dailyLimitOn(price: PriceInfo): (day: string) => number {
+  const usual = Math.max(1, toNumber(price.dailyLimit) ?? 1);
+  const special = new Map((price.dayLimits ?? []).map((limit) => [limit.day, toNumber(limit.dailyLimit) ?? usual]));
+  return (day) => special.get(day) ?? usual;
+}
+
+/** У формата есть дни, где реклам в день не столько, сколько в прайсе. */
+export const hasSpecialDays = (price: PriceInfo): boolean => (price.dayLimits ?? []).length > 0;

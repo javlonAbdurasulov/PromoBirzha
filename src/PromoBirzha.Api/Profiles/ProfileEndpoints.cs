@@ -132,6 +132,15 @@ public static class ProfileEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        blogger.MapPut("/day-limits", async (SetDayLimitRequest request, HttpContext http, IBloggerProfileService service, CancellationToken ct) =>
+                (await service.SetDayLimitAsync(http.User.GetUserId(), request, ct)).ToOk())
+            .WithName("SetDayLimit")
+            .WithSummary("«Реклам в день» на выбранные дни для формата площадки; dailyLimit = null — как в прайсе.")
+            .Produces<OwnBloggerProfileResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static void MapCompany(RouteGroupBuilder company)

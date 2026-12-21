@@ -12,6 +12,9 @@ public sealed class BloggerProfile : Entity
     public const int MaxChannels = 10;
     public const int MaxIntervals = 200;
     public const int AvailabilityHorizonDays = 365;
+
+    /// <summary>Сколько дней с особым числом «реклам в день» можно держать на все площадки и форматы.</summary>
+    public const int MaxDayLimits = 1000;
     public const int DisplayNameMaxLength = 80;
     public const int NicheMaxLength = 60;
     public const int CityMaxLength = 80;
@@ -32,6 +35,7 @@ public sealed class BloggerProfile : Entity
 
     private readonly List<BloggerChannel> _channels = [];
     private readonly List<AvailabilityInterval> _availability = [];
+    private readonly List<DayLimit> _dayLimits = [];
 
     private BloggerProfile()
     {
@@ -126,6 +130,9 @@ public sealed class BloggerProfile : Entity
     }
 
     public IReadOnlyList<AvailabilityInterval> Availability => _availability;
+
+    /// <summary>Дни, где «реклам в день» у формата площадки не такое, как в прайсе.</summary>
+    public IReadOnlyList<DayLimit> DayLimits => _dayLimits;
 
     /// <summary>Хотя бы один аккаунт подтверждён модератором. Без этого профиль не поднимается в каталоге.</summary>
     public bool HasVerifiedChannel => _channels.Exists(c => c.IsOwnershipVerified);
@@ -288,6 +295,7 @@ public sealed class BloggerProfile : Entity
         }
 
         _channels.Remove(channel);
+        _dayLimits.RemoveAll(l => l.ChannelId == channelId);
         if (PrimaryChannelId == channelId)
         {
             PrimaryChannelId = null;
@@ -386,8 +394,71 @@ public sealed class BloggerProfile : Entity
         }
 
         channel.ReplacePrices(prices);
+
+        // Формат убрали из прайса — его особые дни больше ни к чему. Особый день, совпавший с новым числом из прайса, — тоже.
+        _dayLimits.RemoveAll(l => l.ChannelId == channelId && prices.Find(p => p.Format == l.Format)?.DailyLimit is var daily && (daily is null || daily == l.Limit));
         Touch(now);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// «Реклам в день» на выбранные дни для формата площадки. <paramref name="limit"/> = null или равно числу из прайса —
+    /// дни возвращаются к прайсу. Уже принятые заказы не трогаются: если мест стало меньше, новых заявок просто не будет.
+    /// Прошедшие особые дни заодно удаляются.
+    /// </summary>
+    public Result SetDayLimit(Guid channelId, AdFormat format, IReadOnlyCollection<DateOnly> days, int? limit, DateOnly today, DateTimeOffset now)
+    {
+        var channel = FindChannel(channelId);
+        if (channel is null)
+        {
+            return Result.Failure(ProfileErrors.ChannelNotFound);
+        }
+
+        var price = channel.Prices.FirstOrDefault(p => p.Format == format);
+        if (price is null)
+        {
+            return Result.Failure(ProfileErrors.DayLimitNoPrice);
+        }
+
+        if (limit is < 1 or > ChannelPrice.MaxDailyLimit)
+        {
+            return Result.Failure(ProfileErrors.DayLimitInvalid(ChannelPrice.MaxDailyLimit));
+        }
+
+        var horizon = today.AddDays(AvailabilityHorizonDays);
+        if (days.Count is 0 or > AvailabilityHorizonDays + 1 || days.Any(d => d < today || d > horizon))
+        {
+            return Result.Failure(ProfileErrors.DayLimitDaysInvalid(AvailabilityHorizonDays, AvailabilityHorizonDays + 1));
+        }
+
+        var chosen = days.ToHashSet();
+        bool Replaced(DayLimit l) => l.Day < today || (l.ChannelId == channelId && l.Format == format && chosen.Contains(l.Day));
+        var special = limit is not null && limit != price.DailyLimit;
+        if (special && _dayLimits.Count(l => !Replaced(l)) + chosen.Count > MaxDayLimits)
+        {
+            return Result.Failure(ProfileErrors.TooManyDayLimits(MaxDayLimits));
+        }
+
+        _dayLimits.RemoveAll(Replaced);
+        if (special)
+        {
+            _dayLimits.AddRange(chosen.Order().Select(day => new DayLimit(Id, channelId, format, day, limit!.Value)));
+        }
+
+        Touch(now);
+        return Result.Success();
+    }
+
+    /// <summary>Сколько реклам формата площадки блогер берёт в этот день: особое число на день, иначе из прайса; нет цены — 0.</summary>
+    public int DailyLimitOn(Guid channelId, AdFormat format, DateOnly day)
+    {
+        var special = _dayLimits.Find(l => l.ChannelId == channelId && l.Format == format && l.Day == day);
+        if (special is not null)
+        {
+            return special.Limit;
+        }
+
+        return FindChannel(channelId)?.Prices.FirstOrDefault(p => p.Format == format)?.DailyLimit ?? 0;
     }
 
     /// <summary>

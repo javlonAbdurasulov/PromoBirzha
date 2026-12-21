@@ -31,6 +31,7 @@ describe('баланс', () => {
     const held = await screen.findByRole('list', { name: 'Заморожено в заказах' });
     expect(within(held).getAllByRole('listitem')).toHaveLength(1);
     expect(within(held).getByRole('link', { name: /@dilnoza_eats/ })).toBeInTheDocument();
+    expect(within(held).getByText(/Принят, ждём пост/)).toBeInTheDocument();
     expect(within(held).getByText(/1\s200\s000\sсум/)).toBeInTheDocument();
   });
 

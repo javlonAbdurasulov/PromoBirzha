@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, FileCheck2, Megaphone, Search, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { BloggerRow } from '@/entities';
 import { PageLoader } from '@/app/guards';
-import { homeFor } from '@/features/auth/homeFor';
 import { catalogApi, catalogKeys, toSummary } from '@/features/catalog/catalogApi';
 import { PLATFORMS, type CatalogApiQuery } from '@/features/catalog/catalogFilters';
 import { TOPICS } from '@/features/catalog/topics';
@@ -22,15 +21,18 @@ const FEATURED: CatalogApiQuery = { platform: 'telegram', format: 'post', pageSi
 /** Сколько тематик видно сразу; остальные — по кнопке. */
 const TOPICS_SHOWN = 10;
 
-/** Главная: гостю — поиск блогеров и как это работает, вошедшему — сразу его кабинет. */
+/**
+ * Главная сайта — одна для всех: поиск по тематикам, подборки, как это работает.
+ * Вошедший попадает сюда по названию сайта в шапке; в кабинет — через аватар или меню аккаунта.
+ * Блоки с регистрацией вошедшему не показываем.
+ */
 export function HomePage() {
   const session = useSession();
   if (session.status === 'loading') return <PageLoader />;
-  if (session.status === 'authenticated') return <Navigate to={homeFor(session.user.role)} replace />;
-  return <Landing />;
+  return <Landing guest={session.status === 'anonymous'} />;
 }
 
-function Landing() {
+function Landing({ guest }: { guest: boolean }) {
   const [week] = useState(weekAhead);
   return (
     <div className="home">
@@ -39,9 +41,9 @@ function Landing() {
       <Picks freeWeek={week} />
       <Featured />
       <Steps />
-      <Audiences />
+      {guest && <Audiences />}
       <Guarantees />
-      <Closing />
+      <Closing guest={guest} />
     </div>
   );
 }
@@ -269,20 +271,26 @@ function Guarantees() {
   );
 }
 
-function Closing() {
+function Closing({ guest }: { guest: boolean }) {
   return (
     <section className="home-closing" aria-labelledby="closing-title">
       <h2 id="closing-title" className="home-closing__title">
         {`Первая заявка блогеру — за${NB}пару минут`}
       </h2>
-      <p className="home-closing__lead">Регистрация бесплатная. Деньги замораживаются, только когда блогер принял заявку.</p>
+      <p className="home-closing__lead">
+        {guest
+          ? 'Регистрация бесплатная. Деньги замораживаются, только когда блогер принял заявку.'
+          : 'Деньги замораживаются, только когда блогер принял заявку.'}
+      </p>
       <div className="home-closing__actions">
         <Link className="btn btn--primary" to="/catalog">
           <span className="btn__label">Найти блогера</span>
         </Link>
-        <Link className="btn btn--secondary" to="/register?as=blogger">
-          <span className="btn__label">Я блогер</span>
-        </Link>
+        {guest && (
+          <Link className="btn btn--secondary" to="/register?as=blogger">
+            <span className="btn__label">Я блогер</span>
+          </Link>
+        )}
       </div>
     </section>
   );

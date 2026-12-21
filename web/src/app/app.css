@@ -21,6 +21,10 @@
 }
 
 .appbar {
+  /* Шапка и её окна (меню аккаунта, уведомления) — поверх содержимого страницы: календаря, карточек.
+     backdrop-filter делает свой слой, без z-index он уходил под элементы ниже по странице. */
+  position: relative;
+  z-index: 40;
   border-bottom: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface) 80%, transparent);
   backdrop-filter: blur(8px);
@@ -122,6 +126,23 @@ a.btn {
   line-height: 20px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+/* Сколько заказов в работе — спокойнее, чем жёлтый значок сообщений */
+.appbar__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ishkor-wash);
+  color: var(--ishkor-deep);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.appbar__count--hot {
+  background: var(--anor);
+  color: #fff;
 }
 
 /* Колокольчик уведомлений */
@@ -415,25 +436,50 @@ a.btn {
 .account-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  max-width: 220px;
-  padding: 4px var(--space-3) 4px 4px;
+  max-width: 240px;
+  padding: 3px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
-  color: var(--color-text);
-  font-size: var(--text-xs);
-  font-weight: 600;
   background: var(--color-surface);
-  cursor: pointer;
-  font-family: inherit;
 }
-.account-chip[aria-expanded='true'] {
+.account-chip[data-open] {
   border-color: var(--color-primary);
 }
 .account-chip:hover {
   border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-line));
 }
-.account-chip:focus-visible {
+/* Аватар — отдельная ссылка в профиль */
+.account-chip__avatar {
+  flex: none;
+  display: block;
+  border-radius: var(--radius-pill);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+.account-chip__avatar:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+/* Имя со стрелкой — открывает меню */
+.account-chip__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+.account-chip__toggle:hover {
+  background: var(--color-bg);
+}
+.account-chip__avatar:focus-visible,
+.account-chip__toggle:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
@@ -462,7 +508,7 @@ a.btn {
   color: var(--color-text-2);
   transition: transform var(--duration-fast) var(--ease-out);
 }
-.account-chip[aria-expanded='true'] .account-chip__chevron {
+.account-chip__toggle[aria-expanded='true'] .account-chip__chevron {
   transform: rotate(180deg);
 }
 .account-menu__panel {

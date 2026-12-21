@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AccountRole } from '@/shared/api/types';
 import { logout } from '@/shared/auth';
+import { confirmLeaveIfUnsaved } from '@/shared/ui';
 
 export interface Section {
   to: string;
@@ -65,6 +66,8 @@ export function useSignOut() {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const signOut = async () => {
+    // Несохранённая анкета: сначала спросить, иначе правки пропадут вместе с выходом.
+    if (!(await confirmLeaveIfUnsaved())) return;
     setLeaving(true);
     void navigate('/', { replace: true });
     await logout();
