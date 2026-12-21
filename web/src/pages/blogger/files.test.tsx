@@ -108,12 +108,12 @@ describe('галерея и видео-визитка', () => {
     await openCabinet();
 
     await user.upload(screen.getByLabelText('Видео-визитка: выбрать файл'), png('me.png'));
-    expect(await screen.findByText('«me.png» — такой файл сюда не подходит. Можно: MP4 до 50 МБ.')).toBeInTheDocument();
+    expect(await screen.findByText('«me.png» — такой файл сюда не подходит. Можно: MP4 до 150 МБ.')).toBeInTheDocument();
 
     const mp4 = (name: string) => new File([new Uint8Array(4096)], name, { type: 'video/mp4' });
-    video.seconds = 45;
+    video.seconds = 75;
     await user.upload(screen.getByLabelText('Видео-визитка: выбрать файл'), mp4('long.mp4'));
-    expect(await screen.findByText('Видео длится 45 секунд, а можно до 30. Обрежьте его и загрузите снова.')).toBeInTheDocument();
+    expect(await screen.findByText('Видео длится 75 секунд, а можно до 60. Обрежьте его и загрузите снова.')).toBeInTheDocument();
 
     video.seconds = 12;
     await user.upload(screen.getByLabelText('Видео-визитка: выбрать файл'), mp4('hello.mp4'));

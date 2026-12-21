@@ -33,7 +33,7 @@ public sealed class ProfileExtrasTests(PostgresFixture postgres)
                 languages = new[] { new { language = "uzbek", percent = 58 }, new { language = "russian", percent = 42 } },
             },
         });
-        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
         Assert.Equal("declared", (await JsonAsync(saved)).GetProperty("audience").GetProperty("level").GetString());
 
         var profile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"));

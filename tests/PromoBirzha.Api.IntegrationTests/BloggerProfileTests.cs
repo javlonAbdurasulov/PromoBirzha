@@ -156,7 +156,7 @@ public sealed class BloggerProfileTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var after = (await JsonAsync(saved)).GetProperty("channels").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!);
         Assert.Equal(day.ToString("yyyy-MM-dd"), after[instagramId].GetProperty("availability")[0].GetProperty("from").GetString());
-        Assert.Equal(offer.Day.AddDays(-1).ToString("yyyy-MM-dd"), after[offer.ChannelId].GetProperty("availability")[0].GetProperty("from").GetString());
+        Assert.Equal(offer.FreeDay.AddDays(-1).ToString("yyyy-MM-dd"), after[offer.ChannelId].GetProperty("availability")[0].GetProperty("from").GetString());
 
         // Заказчик видит даты каждой площадки; заказ в Telegram на день, свободный только в Instagram, не пройдёт.
         var publicProfile = await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"));

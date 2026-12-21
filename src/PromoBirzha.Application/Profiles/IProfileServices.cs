@@ -47,7 +47,7 @@ public interface IProfileMediaService
     /// <summary>Галерея аккаунта целиком (ADR 0030): до 5 своих проверенных файлов назначения gallery.</summary>
     Task<Result<OwnBloggerProfileResponse>> SetGalleryAsync(Guid userId, SetGalleryRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Видео-визитка: свой проверенный файл назначения introVideo (не длиннее 30 с); null — убрать.</summary>
+    /// <summary>Видео-визитка: свой проверенный файл назначения introVideo (не длиннее минуты); null — убрать.</summary>
     Task<Result<OwnBloggerProfileResponse>> SetIntroVideoAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);
 
     Task<Result<CompanyProfileResponse>> SetLogoAsync(Guid userId, Files.SetMediaRequest request, CancellationToken cancellationToken);

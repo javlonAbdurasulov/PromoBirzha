@@ -479,7 +479,7 @@
         "tags": [
           "Blogger profile"
         ],
-        "summary": "\u0412\u0438\u0434\u0435\u043E-\u0432\u0438\u0437\u0438\u0442\u043A\u0430 \u0434\u043E 30 \u0441\u0435\u043A\u0443\u043D\u0434: id \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430 (purpose = introVideo) \u0438\u043B\u0438 null.",
+        "summary": "\u0412\u0438\u0434\u0435\u043E-\u0432\u0438\u0437\u0438\u0442\u043A\u0430 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B: id \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430 (purpose = introVideo) \u0438\u043B\u0438 null.",
         "operationId": "SetBloggerIntroVideo",
         "requestBody": {
           "content": {
@@ -2367,7 +2367,7 @@
         "tags": [
           "Blogger profile"
         ],
-        "summary": "\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0435 \u0434\u0430\u0442\u044B \u0441 \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u0435\u0433\u043E \u0434\u043D\u044F \u0446\u0435\u043B\u0438\u043A\u043E\u043C. \u041F\u0435\u0440\u0438\u043E\u0434\u044B \u0431\u0435\u0437 \u043F\u0435\u0440\u0435\u0441\u0435\u0447\u0435\u043D\u0438\u0439, \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0435 \u0441\u043A\u043B\u0435\u0438\u0432\u0430\u044E\u0442\u0441\u044F.",
+        "summary": "\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0435 \u0434\u0430\u0442\u044B \u043F\u043B\u043E\u0449\u0430\u0434\u043E\u043A \u0441 \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u0435\u0433\u043E \u0434\u043D\u044F \u0446\u0435\u043B\u0438\u043A\u043E\u043C: channelIds \u2014 \u043A\u0430\u043A\u0438\u043C \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0430\u043C (\u043F\u0443\u0441\u0442\u043E \u2014 \u0432\u0441\u0435\u043C). \u041F\u0435\u0440\u0438\u043E\u0434\u044B \u0431\u0435\u0437 \u043F\u0435\u0440\u0435\u0441\u0435\u0447\u0435\u043D\u0438\u0439, \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0435 \u0441\u043A\u043B\u0435\u0438\u0432\u0430\u044E\u0442\u0441\u044F.",
         "operationId": "ReplaceAvailability",
         "requestBody": {
           "content": {
@@ -5544,15 +5544,14 @@
       },
       "AudienceDto": {
         "required": [
-          "femalePercent",
-          "ages",
-          "cities"
+          "femalePercent"
         ],
         "type": "object",
         "properties": {
           "femalePercent": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "null",
               "integer",
               "string"
             ],
@@ -5580,6 +5579,52 @@
             "items": {
               "$ref": "#/components/schemas/AudienceCityDto"
             }
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AudienceLanguageDto"
+            }
+          },
+          "ageGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AudienceLanguageCode": {
+        "enum": [
+          "uzbek",
+          "russian",
+          "english",
+          "other"
+        ]
+      },
+      "AudienceLanguageDto": {
+        "required": [
+          "language",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/AudienceLanguageCode"
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -7817,6 +7862,15 @@
                 "$ref": "#/components/schemas/ChannelAudienceResponse"
               }
             ]
+          },
+          "availability": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DateRangeDto"
+            }
           }
         }
       },
@@ -8619,6 +8673,15 @@
                 "$ref": "#/components/schemas/ChannelAudienceResponse"
               }
             ]
+          },
+          "availability": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DateRangeDto"
+            }
           }
         }
       },
@@ -8772,6 +8835,16 @@
               "string"
             ],
             "format": "uint32"
+          },
+          "channelIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

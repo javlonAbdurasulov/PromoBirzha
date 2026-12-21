@@ -97,7 +97,7 @@ public sealed class BloggerProfile : Entity
     /// <summary>Галерея аккаунта: до <see cref="MaxGallery"/> скриншотов, в порядке показа (ADR 0030).</summary>
     public Guid[] GalleryFileIds { get; private set; } = [];
 
-    /// <summary>Видео-визитка до 30 секунд — проверенный файл; null — без видео (ADR 0030).</summary>
+    /// <summary>Видео-визитка до минуты — проверенный файл; null — без видео (ADR 0030).</summary>
     public Guid? IntroVideoFileId { get; private set; }
 
     public IReadOnlyList<BloggerChannel> Channels => _channels;

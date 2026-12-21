@@ -263,6 +263,7 @@ public sealed record SetGalleryRequest(IReadOnlyList<Guid> FileIds);
 public sealed record AudienceCityDto(string Name, int Percent);
 
 /// <summary>Язык подписчиков Telegram-канала, как в разделе «Языки» его статистики; остальные — «other».</summary>
+[JsonConverter(typeof(CamelCaseEnumConverter<AudienceLanguageCode>))]
 public enum AudienceLanguageCode
 {
     Uzbek = 1,
@@ -282,8 +283,8 @@ public sealed record AudienceLanguageDto(AudienceLanguageCode Language, int Perc
 /// </summary>
 public sealed record AudienceDto(
     int? FemalePercent,
-    IReadOnlyList<int>? Ages,
-    IReadOnlyList<AudienceCityDto>? Cities,
+    IReadOnlyList<int>? Ages = null,
+    IReadOnlyList<AudienceCityDto>? Cities = null,
     IReadOnlyList<AudienceLanguageDto>? Languages = null,
     IReadOnlyList<string>? AgeGroups = null);
 

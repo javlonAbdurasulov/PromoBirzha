@@ -16,7 +16,7 @@ function stageText(stage: string, progress: number): string | null {
 }
 
 /**
- * Видео-визитка (ADR 0030): до 30 секунд о себе и своей аудитории. Длину проверяем сразу в браузере,
+ * Видео-визитка (ADR 0030): до минуты о себе и своей аудитории. Длину проверяем сразу в браузере,
  * сервер проверит её ещё раз по самому файлу.
  */
 export function IntroVideoSection({ profile }: { profile: OwnBloggerProfile }) {
