@@ -708,3 +708,35 @@ export function mockMessage(orderId: string, side: 'company' | 'blogger', text: 
   messages.push({ body: message, authorUserId: side === 'company' ? MOCK_COMPANY_ID : MOCK_BLOGGER_ID, clientId: message.id });
   return message;
 }
+
+/**
+ * Для `npm run dev:mocks`: заказы между company@example.com и blogger@example.com во всех состояниях,
+ * чтобы экран «Заказы» было видно с обеих сторон — срочные, ждущие, запланированные и закрытые.
+ */
+export function seedDemoOrders(): void {
+  if (orders.length > 0) return;
+  const day = (shift: number) => new Date(Date.now() + 5 * 3_600_000 + shift * 86_400_000).toISOString().slice(0, 10);
+  // Полночь дня выхода по Ташкенту: до неё блогер отвечает на заявку.
+  const midnight = (date: string) => new Date(`${date}T00:00:00+05:00`).toISOString();
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  mockOrder({ companyName: 'Non Uyi', publishOn: day(1), respondBy: midnight(day(1)), topic: 'Пекарня, утренние скидки' });
+  mockOrder({ companyName: 'Yashil Bog', publishOn: day(6), respondBy: midnight(day(6)), topic: 'Садовый центр, весенние саженцы' });
+  mockOrder({ companyName: 'Toza Suv', status: 'awaitingPayment', publishOn: day(3), payBy: hoursFromNow(20), acceptedAt: ago(0.2) });
+  mockOrder({ companyName: 'Shirin Shokolad', status: 'accepted', paymentDue: false, publishOn: day(0), acceptedAt: ago(2) });
+  const planned = mockOrder({ status: 'accepted', paymentDue: false, publishOn: day(4), acceptedAt: ago(1) });
+  mockMessage(planned.id, 'company', 'Здравствуйте! Логотип пришлём завтра утром.');
+  mockOrder({
+    companyName: 'Oltin Choy',
+    status: 'published',
+    paymentDue: false,
+    publishOn: day(-1),
+    publicationUrl: 'https://t.me/dilnoza_eats/120',
+    publishedAt: ago(1),
+    autoCompleteAt: hoursFromNow(48),
+  });
+  mockOrder({ companyName: 'Non Uyi', status: 'completed', paymentDue: false, publishOn: day(-5), closedAt: ago(4), canReview: true });
+  mockOrder({ companyName: 'Toza Suv', status: 'declined', publishOn: day(-8), closedAt: ago(9), closeReason: 'В этот день уже есть интеграция.' });
+  mockOrder({ companyName: 'Yashil Bog', status: 'expired', publishOn: day(-12), closedAt: ago(12) });
+}

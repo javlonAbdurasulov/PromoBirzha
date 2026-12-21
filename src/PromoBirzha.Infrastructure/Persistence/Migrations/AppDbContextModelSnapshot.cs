@@ -425,6 +425,12 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "RespondBy");
 
+                    b.HasIndex(new[] { "BloggerUserId" }, "ix_orders_open_blogger")
+                        .HasFilter("\"Status\" IN ('AwaitingBlogger', 'AwaitingPayment', 'Accepted', 'Published', 'Disputed')");
+
+                    b.HasIndex(new[] { "CompanyUserId" }, "ix_orders_open_company")
+                        .HasFilter("\"Status\" IN ('AwaitingBlogger', 'AwaitingPayment', 'Accepted', 'Published', 'Disputed')");
+
                     b.ToTable("orders", (string)null);
                 });
 
@@ -1266,6 +1272,41 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("company_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.DayLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Limit")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("ChannelId", "Format", "Day")
+                        .IsUnique();
+
+                    b.ToTable("day_limits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_day_limits_limit", "\"Limit\" BETWEEN 1 AND 20");
+                        });
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.PortfolioItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1903,6 +1944,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.DayLimit", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
+                        .WithMany("DayLimits")
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.PortfolioItem", b =>
                 {
                     b.HasOne("PromoBirzha.Domain.Files.StoredFile", null)
@@ -1991,6 +2041,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Navigation("Availability");
 
                     b.Navigation("Channels");
+
+                    b.Navigation("DayLimits");
                 });
 #pragma warning restore 612, 618
         }

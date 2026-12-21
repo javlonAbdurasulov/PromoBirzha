@@ -274,6 +274,11 @@
   display: grid;
   gap: var(--space-4);
 }
+.prices-editor__intro {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .prices-editor__row {
   display: grid;
   gap: var(--space-3);
@@ -282,27 +287,116 @@
   margin: 0;
   border-bottom: 1px solid var(--color-line);
 }
-.prices-editor__fields {
+/* Формат | цена | реклам в день — в одну строку. */
+.prices-editor__main {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 17rem) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+.prices-editor__spacer {
+  visibility: hidden;
+}
+.prices-editor__title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--control-height);
+  font-weight: 700;
+}
+.prices-editor__row--off .prices-editor__title {
+  color: var(--color-text-2);
+}
+.prices-editor__extra,
+.prices-editor__more {
+  margin-left: calc(10rem + var(--space-4));
+}
+.prices-editor__extra {
   display: grid;
   gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  padding-left: var(--space-6);
+  max-width: 32rem;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+.prices-editor__extra--cash {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prices-editor__extra--cash .field {
+  max-width: 24rem;
+}
+.prices-editor__extra-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.prices-editor__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.prices-editor__more .btn {
+  padding-inline: var(--space-2);
 }
 
-.prices-editor__cash {
+/* − 2 + */
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+}
+.stepper__btn {
   display: grid;
-  gap: var(--space-3);
-  padding-left: var(--space-6);
-  max-width: 28rem;
+  place-items: center;
+  width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0;
+  border: 1.5px solid var(--thread-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.stepper__btn:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.stepper__btn:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.stepper__btn:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.stepper__btn:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+.stepper .stepper__input {
+  width: 3.5rem;
+  padding: 0;
+  text-align: center;
+  border-radius: 0;
+  border-inline-width: 0;
 }
 
 @media (max-width: 560px) {
-  .prices-editor__fields {
-    grid-template-columns: 1fr;
-    padding-left: 0;
+  .prices-editor__main {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  .prices-editor__cash {
-    padding-left: 0;
+  .prices-editor__name {
+    grid-column: 1 / -1;
+  }
+  .prices-editor__spacer {
+    display: none;
+  }
+  .prices-editor__title {
+    min-height: 0;
+  }
+  .prices-editor__extra,
+  .prices-editor__more {
+    margin-left: 0;
   }
 }
 
@@ -685,4 +779,26 @@
   max-height: 480px;
   border-radius: var(--radius-control);
   background: #000;
+}
+
+/* «Реклам в день» на выбранные дни календаря */
+.day-limits {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.day-limits h3 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.day-limits__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.day-limits__row .field {
+  flex: 1 1 220px;
 }

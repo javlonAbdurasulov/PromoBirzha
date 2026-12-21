@@ -51,16 +51,18 @@ describe('главная', () => {
     expect(screen.getByLabelText('Тематика')).toHaveValue('beauty');
   });
 
-  it('вошедшего сразу ведёт в кабинет, в шапке — название компании, а не почта', async () => {
+  it('вошедший видит главную сайта без блоков регистрации, в шапке — название компании, а не почта', async () => {
     mockSignedIn('company@example.com');
     await startSession();
     const { router } = renderApp('/');
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/company'));
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('search', { name: 'Поиск блогеров' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Я блогер' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Зарегистрировать компанию' })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Аккаунт: Компания' })).toBeInTheDocument();
     expect(screen.queryByText('company@example.com', { selector: '.appbar *' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Разделы кабинета' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 
   it('регистрация с главной уже знает роль', async () => {

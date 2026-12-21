@@ -141,7 +141,7 @@ describe('кабинет блогера', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('цены уходят в минимальных единицах, только по форматам площадки', async () => {
+  it('цены без галочек: вписал цену — формат продаётся; закреп и «реклам в день» рядом', async () => {
     const user = userEvent.setup();
     let sent: unknown = null;
     server.events.on('request:start', async ({ request }) => {
@@ -153,16 +153,73 @@ describe('кабинет блогера', () => {
     await addTelegram(user);
 
     await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
-    expect(screen.queryByRole('checkbox', { name: /Сторис/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: /Пост/ }));
-    await user.type(screen.getByLabelText('Цена, сум'), '1200000');
-    expect(screen.getByLabelText('Цена, сум')).toHaveValue('1 200 000');
-    await user.type(screen.getByLabelText('Закреп, часов'), '24');
+    // У Telegram один формат — сразу поле цены, без выбора формата.
+    expect(screen.queryByRole('group', { name: 'Сторис' })).not.toBeInTheDocument();
+    const post = screen.getByRole('group', { name: 'Пост в канале' });
+    expect(within(post).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(post).getByLabelText('Цена, сум')).toHaveAttribute('placeholder', 'Не продаю');
+    expect(within(post).queryByLabelText('Реклам в день')).not.toBeInTheDocument();
+
+    await user.type(within(post).getByLabelText('Цена, сум'), '1200000');
+    expect(within(post).getByLabelText('Цена, сум')).toHaveValue('1 200 000');
+    expect(screen.getByText('Не забудьте сохранить')).toBeInTheDocument();
+
+    expect(within(post).getByLabelText('Реклам в день')).toHaveValue('1');
+    expect(within(post).getByRole('button', { name: /^Меньше реклам в день/ })).toBeDisabled();
+    await user.click(within(post).getByRole('button', { name: /^Больше реклам в день/ }));
+    expect(within(post).getByLabelText('Реклам в день')).toHaveValue('2');
+
+    await user.click(within(post).getByRole('button', { name: /^Закреп и срок/ }));
+    expect(within(post).getByLabelText('Закреп, часов')).toHaveFocus();
+    await user.type(within(post).getByLabelText('Закреп, часов'), '24');
     await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
 
     expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
     expect(sent).toEqual({
-      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null, dailyLimit: 1, exampleUrl: null }],
+      prices: [{ format: 'post', price: { amount: '120000000', currency: 'UZS' }, pinHours: 24, keepDays: null, note: null, cash: null, dailyLimit: 2 }],
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('у Instagram все форматы сразу: уходят только те, где вписана цена', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/prices')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Добавить площадку' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Новая площадка' });
+    await user.selectOptions(within(dialog).getByLabelText('Площадка'), 'instagram');
+    await user.type(within(dialog).getByLabelText('Аккаунт'), 'aziz.reviews');
+    await user.type(within(dialog).getByLabelText('Подписчики'), '9000');
+    await user.type(within(dialog).getByLabelText('Просмотры'), '2100');
+    await user.type(within(dialog).getByLabelText('По скольким публикациям'), '12');
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
+    const reels = screen.getByRole('group', { name: 'Reels' });
+    const story = screen.getByRole('group', { name: 'Сторис' });
+    expect(screen.getByRole('group', { name: 'Пост в ленте' })).toBeInTheDocument();
+    expect(screen.getByText('Впишите цену у форматов, которые продаёте. Пустое поле — формат не продаётся.', { exact: false })).toBeInTheDocument();
+
+    await user.type(within(reels).getByLabelText('Цена, сум'), '900000');
+    // У сторис закрепа и срока нет — только наличная часть.
+    await user.type(within(story).getByLabelText('Цена, сум'), '300000');
+    expect(within(story).queryByRole('button', { name: /^Закреп и срок/ })).not.toBeInTheDocument();
+    expect(within(story).getByRole('button', { name: /^Часть цены наличными/ })).toBeInTheDocument();
+    // Передумал продавать сторис — стёр цену.
+    await user.clear(within(story).getByLabelText('Цена, сум'));
+    expect(within(story).queryByLabelText('Реклам в день')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
+    expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
+    expect(sent).toEqual({
+      prices: [{ format: 'video', price: { amount: '90000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null, cash: null, dailyLimit: 1 }],
     });
     server.events.removeAllListeners();
   });
@@ -179,9 +236,9 @@ describe('кабинет блогера', () => {
     await addTelegram(user);
 
     await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
-    await user.click(screen.getByRole('checkbox', { name: /Пост/ }));
     await user.type(screen.getByLabelText('Цена, сум'), '10000000');
-    await user.click(screen.getByRole('checkbox', { name: 'Часть цены — наличными от заказчика' }));
+    await user.click(screen.getByRole('button', { name: /^Часть цены наличными/ }));
+    expect(screen.getByLabelText('Из цены наличными, сум')).toHaveFocus();
 
     await user.type(screen.getByLabelText('Из цены наличными, сум'), '10000000');
     expect(screen.getByText('Наличными — меньше полной цены')).toBeInTheDocument();
@@ -206,9 +263,34 @@ describe('кабинет блогера', () => {
           note: null,
           cash: { amount: '400000000', currency: 'UZS' },
           dailyLimit: 1,
-          exampleUrl: null,
         },
       ],
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('наличную часть можно убрать: тогда через сайт идёт вся цена', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/prices')) sent = await request.clone().json();
+    });
+    mockOwnProfile(BLOGGER_ID);
+    await openCabinet();
+    await screen.findByRole('heading', { name: 'Площадки и цены' });
+    await addTelegram(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Указать цены' }));
+    await user.type(screen.getByLabelText('Цена, сум'), '500000');
+    await user.click(screen.getByRole('button', { name: /^Часть цены наличными/ }));
+    await user.type(screen.getByLabelText('Из цены наличными, сум'), '100000');
+    await user.click(screen.getByRole('button', { name: /^Убрать наличную часть/ }));
+    expect(screen.queryByLabelText('Из цены наличными, сум')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Сохранить цены' }));
+
+    expect(await screen.findByRole('button', { name: 'Изменить цены' })).toBeInTheDocument();
+    expect(sent).toEqual({
+      prices: [{ format: 'post', price: { amount: '50000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null, cash: null, dailyLimit: 1 }],
     });
     server.events.removeAllListeners();
   });

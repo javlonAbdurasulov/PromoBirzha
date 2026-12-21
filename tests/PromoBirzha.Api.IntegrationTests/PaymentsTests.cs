@@ -612,6 +612,80 @@ public sealed class PaymentsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_free_today_can_be_ordered_and_the_blogger_answers_until_the_end_of_the_day()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, priceSums: 300_000);
+        var today = TashkentToday();
+        var calendar = await client.SendAsync(HttpMethod.Put, "/api/blogger/availability", offer.Blogger.Token, new
+        {
+            ranges = new[] { new { from = today.ToString("yyyy-MM-dd"), to = today.ToString("yyyy-MM-dd") } },
+        });
+        Assert.Equal(HttpStatusCode.OK, calendar.StatusCode);
+
+        var company = await CompanyAsync(client, topUpSums: 1_000_000);
+        var past = await OrderAsync(client, company, offer, day: today.AddDays(-1));
+        Assert.Equal(HttpStatusCode.BadRequest, past.StatusCode);
+
+        var placed = await OrderAsync(client, company, offer, day: today);
+        Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
+        var order = await JsonAsync(placed);
+        Assert.True(order.GetProperty("respondBy").GetDateTimeOffset() > DateTimeOffset.UtcNow);
+
+        var accepted = await ActAsync(client, offer.Blogger, order.GetProperty("id").GetString()!, "accept");
+        Assert.Equal("accepted", accepted.GetProperty("status").GetString());
+        await AssertLedgerBalancedAsync(api);
+    }
+
+    [Fact]
+    public async Task A_special_day_takes_fewer_ads_than_the_price_says()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, priceSums: 300_000);
+        var setLimit = await client.SendAsync(HttpMethod.Put, $"/api/blogger/channels/{offer.ChannelId}/prices", offer.Blogger.Token, new
+        {
+            prices = new[] { new { format = "post", price = Amount(300_000), pinHours = (int?)null, keepDays = (int?)null, note = (string?)null, dailyLimit = 2 } },
+        });
+        Assert.Equal(HttpStatusCode.OK, setLimit.StatusCode);
+
+        // Обычно 2 поста в день, а в этот день — только 1.
+        var special = await client.SendAsync(HttpMethod.Put, "/api/blogger/day-limits", offer.Blogger.Token, new
+        {
+            channelId = offer.ChannelId,
+            format = "post",
+            days = new[] { offer.FreeDay.ToString("yyyy-MM-dd") },
+            dailyLimit = 1,
+        });
+        Assert.Equal(HttpStatusCode.OK, special.StatusCode);
+        var dayLimit = (await JsonAsync(special)).GetProperty("channels")[0].GetProperty("prices")[0].GetProperty("dayLimits")[0];
+        Assert.Equal(1, dayLimit.GetProperty("dailyLimit").GetInt32());
+
+        var publicPrice = (await JsonAsync(await client.Http.GetAsync($"/api/bloggers/{offer.ProfileId}"))).GetProperty("channels")[0].GetProperty("prices")[0];
+        Assert.Equal(offer.FreeDay.ToString("yyyy-MM-dd"), publicPrice.GetProperty("dayLimits")[0].GetProperty("day").GetString());
+
+        var noPrice = await client.SendAsync(HttpMethod.Put, "/api/blogger/day-limits", offer.Blogger.Token, new
+        {
+            channelId = offer.ChannelId,
+            format = "story",
+            days = new[] { offer.FreeDay.ToString("yyyy-MM-dd") },
+            dailyLimit = 1,
+        });
+        Assert.Equal("day_limit.no_price", (await AuthClient.ReadProblemAsync(noPrice)).Code);
+
+        var first = await CompanyAsync(client, topUpSums: 1_000_000);
+        var second = await CompanyAsync(client, topUpSums: 1_000_000);
+        var a = await PlaceOrderAsync(client, first, offer);
+        var b = await PlaceOrderAsync(client, second, offer);
+
+        // Единственное место занято — вторая заявка закрывается, хотя по прайсу мест два.
+        Assert.Equal("accepted", (await ActAsync(client, offer.Blogger, a, "accept")).GetProperty("status").GetString());
+        Assert.Equal("declined", (await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/orders/{b}", second.Token))).GetProperty("status").GetString());
+        await AssertLedgerBalancedAsync(api);
+    }
+
+    [Fact]
     public async Task A_blogger_orders_an_ad_of_their_channel_from_another_blogger()
     {
         await using var api = postgres.CreateApi();

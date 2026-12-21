@@ -77,6 +77,10 @@ export const profileApi = {
   replaceAvailability: async (body: Schemas['ReplaceAvailabilityRequest']): Promise<OwnBloggerProfile> =>
     required((await api.PUT('/api/blogger/availability', { body })).data),
 
+  /** «Реклам в день» на выбранные дни для формата площадки; dailyLimit = null — как в прайсе. */
+  setDayLimit: async (body: Schemas['SetDayLimitRequest']): Promise<OwnBloggerProfile> =>
+    required((await api.PUT('/api/blogger/day-limits', { body })).data),
+
   /** Фото профиля и обложка: id проверенного файла или null — убрать. */
   setAvatar: async (fileId: string | null): Promise<OwnBloggerProfile> =>
     required((await api.PUT('/api/blogger/profile/avatar', { body: { fileId } })).data),

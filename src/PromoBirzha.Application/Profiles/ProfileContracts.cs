@@ -145,8 +145,19 @@ public sealed record ReplaceAvailabilityRequest(IReadOnlyList<DateRangeDto> Rang
 /// <c>online</c> — сколько компания платит через сайт (столько спишется с баланса при заказе).
 /// </summary>
 /// <c>dailyLimit</c> — сколько реклам этого формата в день (слоты).
-/// <c>exampleUrl</c> — пример такого размещения у блогера, ссылка на публикацию той же площадки (ADR 0030).
-public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null, int DailyLimit = 1, string? ExampleUrl = null);
+/// <c>exampleUrl</c> — пример такого размещения у блогера, ссылка на публикацию той же площадки (ADR 0030); в интерфейсе
+/// больше не показывается (решение владельца 13.12), поле осталось до миграции, которая уберёт столбец.
+/// <c>dayLimits</c> — дни с сегодняшнего, где «реклам в день» не такое, как <c>dailyLimit</c>.
+public sealed record PriceResponse(AdFormatCode Format, MoneyDto Price, int? PinHours, int? KeepDays, string? Note, MoneyDto? Cash = null, MoneyDto? Online = null, int DailyLimit = 1, string? ExampleUrl = null, IReadOnlyList<DayLimitDto>? DayLimits = null);
+
+/// <summary>Особое число «реклам в день» на один день.</summary>
+public sealed record DayLimitDto(DateOnly Day, int DailyLimit);
+
+/// <summary>
+/// «Реклам в день» на выбранные дни для формата площадки. <c>dailyLimit</c> = null — как в прайсе.
+/// Дни — с сегодняшнего (по Ташкенту), не дальше чем на год вперёд.
+/// </summary>
+public sealed record SetDayLimitRequest(Guid ChannelId, AdFormatCode Format, IReadOnlyList<DateOnly> Days, int? DailyLimit, uint? Version = null);
 
 /// <summary>
 /// Охваты: подписчики и средние просмотры одной публикации за <c>statsPeriodDays</c> дней по <c>statsPostsCount</c>

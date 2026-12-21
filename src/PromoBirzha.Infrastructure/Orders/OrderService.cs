@@ -125,9 +125,10 @@ internal sealed partial class OrderService(
 
             var now = time.GetUtcNow();
             var bloggerToday = ProfileValidation.Today(Market.DefaultTimeZone, now);
-            if (request.PublishOn <= bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
+            // Можно и на сегодня, если блогер отметил день свободным: время выхода стороны обговорят сами (решение владельца 13.12).
+            if (request.PublishOn < bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
             {
-                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше завтрашнего (по Ташкенту) и не дальше чем через год."));
+                return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше сегодняшнего (по Ташкенту) и не дальше чем через год."));
             }
 
             var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, cancellationToken);
@@ -136,7 +137,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(slot.Error);
             }
 
-            var respondBy = Min(now.AddHours(orders.Value.RespondHours), StartOfDay(request.PublishOn, Market.DefaultTimeZone));
+            var respondBy = Min(now.AddHours(orders.Value.RespondHours), DecideBy(request.PublishOn, now));
             var order = Order.Place(
                 new OrderDraft(
                     request.RequestId,
@@ -201,16 +202,37 @@ internal sealed partial class OrderService(
         return Result.Success(await RespondAsync(placed, companyUserId, cancellationToken));
     }
 
+    /// <summary>
+    /// Мои заказы: все открытые и последние <see cref="ClosedShown"/> закрытых. Раньше брались последние 100 любых —
+    /// у блогера с длинной историей старый, но ещё открытый заказ мог пропасть из списка.
+    /// </summary>
+    /// <remarks>
+    /// Открытые ищутся частичными индексами <c>ix_orders_open_company</c> и <c>ix_orders_open_blogger</c>: сколько бы
+    /// закрытых заказов ни накопилось, запрос читает только открытые. Статусы записаны константами, а не списком-параметром,
+    /// иначе PostgreSQL не узнает в условии фильтр индекса.
+    /// </remarks>
     public async Task<IReadOnlyList<OrderResponse>> ListAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var list = await db.Orders.AsNoTracking()
-            .Where(o => o.CompanyUserId == userId || o.BloggerUserId == userId)
+        var mine = db.Orders.AsNoTracking().Where(o => o.CompanyUserId == userId || o.BloggerUserId == userId);
+        var open = await mine
+            .Where(o => o.Status == OrderStatus.AwaitingBlogger || o.Status == OrderStatus.AwaitingPayment
+                || o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Published || o.Status == OrderStatus.Disputed)
             .OrderByDescending(o => o.CreatedAt)
-            .Take(100)
             .ToListAsync(cancellationToken);
+        var closed = await mine
+            .Where(o => o.Status == OrderStatus.Completed || o.Status == OrderStatus.Declined || o.Status == OrderStatus.Cancelled
+                || o.Status == OrderStatus.Expired || o.Status == OrderStatus.Refunded)
+            .OrderByDescending(o => o.CreatedAt)
+            .Take(ClosedShown)
+            .ToListAsync(cancellationToken);
+
+        List<Order> list = [.. open, .. closed];
         var views = await ViewsAsync(userId, list, cancellationToken);
         return list.Select(o => ToResponse(o, views[o.Id])).ToList();
     }
+
+    /// <summary>Сколько последних закрытых заказов отдаёт список (открытые — все).</summary>
+    public const int ClosedShown = 50;
 
     public async Task<Result<OrderResponse>> GetAsync(Guid userId, Guid orderId, CancellationToken cancellationToken)
     {
@@ -279,7 +301,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(OrderErrors.TooManyUnpaid);
             }
 
-            var payBy = Min(now.AddHours(orders.Value.PayHours), StartOfDay(order.PublishOn, Market.DefaultTimeZone));
+            var payBy = Min(now.AddHours(orders.Value.PayHours), DecideBy(order.PublishOn, now));
             var waiting = order.AcceptAwaitingPayment(now, payBy);
             return waiting.IsFailure ? Result.Failure<Order>(waiting.Error) : Result.Success(order);
         },
@@ -366,7 +388,7 @@ internal sealed partial class OrderService(
 
     /// <summary>
     /// Свободные места в дне для площадки и формата: день отмечен свободным, а оплаченных заказов меньше, чем «реклам в день»
-    /// у цены (ADR 0023). Возвращает, сколько мест свободно до этого заказа.
+    /// у цены (ADR 0023) или особое число на этот день. Возвращает, сколько мест свободно до этого заказа.
     /// </summary>
     private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, CancellationToken cancellationToken)
     {
@@ -375,7 +397,7 @@ internal sealed partial class OrderService(
             return Result.Failure<int>(OrderErrors.DayNotFree);
         }
 
-        var limit = profile.FindChannel(channelId)?.Prices.FirstOrDefault(p => p.Format == format)?.DailyLimit ?? 1;
+        var limit = profile.DailyLimitOn(channelId, format, day);
         var taken = await db.Orders.TakingSlot()
             .CountAsync(o => o.ChannelId == channelId && o.Format == format && o.PublishOn == day, cancellationToken);
         return taken >= limit ? Result.Failure<int>(OrderErrors.DayNotFree) : Result.Success(limit - taken);
@@ -384,6 +406,7 @@ internal sealed partial class OrderService(
     private Task<BloggerProfile> LoadBloggerAsync(Guid profileId, CancellationToken cancellationToken) =>
         db.BloggerProfiles
             .Include(p => p.Availability)
+            .Include(p => p.DayLimits)
             .Include(p => p.Channels).ThenInclude(c => c.Prices)
             .AsSplitQuery()
             .FirstAsync(p => p.Id == profileId, cancellationToken);
@@ -1025,13 +1048,14 @@ internal sealed partial class OrderService(
     private async Task<Dictionary<Guid, OrderView>> ViewsAsync(Guid viewerId, IReadOnlyCollection<Order> list, CancellationToken cancellationToken)
     {
         var ids = list.Select(o => o.Id).ToList();
-        var marks = await db.OrderReadMarks.AsNoTracking()
-            .Where(m => m.UserId == viewerId && ids.Contains(m.OrderId))
-            .ToDictionaryAsync(m => m.OrderId, m => m.ReadAt, cancellationToken);
-        var incoming = await db.OrderMessages.AsNoTracking()
-            .Where(m => ids.Contains(m.OrderId) && m.AuthorUserId != viewerId)
-            .Select(m => new { m.OrderId, m.CreatedAt })
-            .ToListAsync(cancellationToken);
+        // Непрочитанные считает база: чужие сообщения позже отметки «прочитано» (или все, если отметки нет).
+        // Раньше сюда приходили все сообщения всех заказов и считались в памяти — чем длиннее переписки, тем дольше.
+        var unreadByOrder = await db.OrderMessages.AsNoTracking()
+            .Where(m => ids.Contains(m.OrderId) && m.AuthorUserId != viewerId
+                && !db.OrderReadMarks.Any(r => r.OrderId == m.OrderId && r.UserId == viewerId && r.ReadAt >= m.CreatedAt))
+            .GroupBy(m => m.OrderId)
+            .Select(g => new { OrderId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.OrderId, x => x.Count, cancellationToken);
         var reviewed = (await db.Reviews.AsNoTracking()
             .Where(r => ids.Contains(r.OrderId) && r.AuthorUserId == viewerId)
             .Select(r => r.OrderId)
@@ -1044,8 +1068,7 @@ internal sealed partial class OrderService(
         var now = time.GetUtcNow();
         return list.ToDictionary(o => o.Id, o =>
         {
-            var readAt = marks.TryGetValue(o.Id, out var mark) ? mark : DateTimeOffset.MinValue;
-            var unread = incoming.Count(m => m.OrderId == o.Id && m.CreatedAt > readAt);
+            var unread = unreadByOrder.GetValueOrDefault(o.Id);
             var mine = reviewed.Contains(o.Id);
             var canReview = !mine
                 && o.Status == OrderStatus.Completed
@@ -1068,6 +1091,16 @@ internal sealed partial class OrderService(
     }
 
     private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a <= b ? a : b;
+
+    /// <summary>
+    /// До когда блогер отвечает на заявку и заказчик оплачивает: до начала дня выхода, а заявка на сегодня —
+    /// до конца сегодняшнего дня (по Ташкенту).
+    /// </summary>
+    private DateTimeOffset DecideBy(DateOnly publishOn, DateTimeOffset now)
+    {
+        var today = PlatformToday(now);
+        return StartOfDay(publishOn > today ? publishOn : today.AddDays(1), Market.DefaultTimeZone);
+    }
 
     private string Local(DateTimeOffset moment, Order order)
     {

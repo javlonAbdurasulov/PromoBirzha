@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { useSession } from '@/shared/auth';
+import { UnsavedChangesGuard } from '@/shared/ui';
 import { sectionsFor, useSignOut, type Section } from './cabinetSections';
 
 /**
@@ -41,6 +42,7 @@ export function CabinetLayout() {
       <div className="cabinet-layout__content">
         <Outlet />
       </div>
+      <UnsavedChangesGuard />
     </div>
   );
 }

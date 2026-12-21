@@ -2,6 +2,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { toNumber } from '@/shared/api/required';
 import type { AppNotification, NotificationsPage } from '@/shared/api/types';
 import { onHub } from '@/shared/realtime/orderHub';
+import { orderKeys } from '@/features/orders/ordersApi';
 import { notificationKeys } from './notificationsApi';
 
 export type NotificationsData = InfiniteData<NotificationsPage, string | null>;
@@ -45,7 +46,13 @@ export function markReadInCache(queryClient: QueryClient, ids: readonly string[]
   });
 }
 
-/** Событие хаба → колокольчик. Подключается один раз на всё приложение. */
+/**
+ * Событие хаба → колокольчик. Уведомление о заказе — ещё и повод перечитать список заказов:
+ * счётчик активных у «Заказы» в шапке обновится вместе с колокольчиком.
+ */
 export function bindNotificationLive(queryClient: QueryClient): () => void {
-  return onHub('notificationAdded', (notification) => prependNotification(queryClient, notification));
+  return onHub('notificationAdded', (notification) => {
+    prependNotification(queryClient, notification);
+    if (notification.link.startsWith('/orders')) void queryClient.invalidateQueries({ queryKey: orderKeys.list });
+  });
 }

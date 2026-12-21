@@ -44,4 +44,19 @@ describe('меню аккаунта в шапке', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('link', { name: 'Войти' })).toBeInTheDocument();
   });
+
+  it('аватар сразу ведёт в профиль, название сайта — на главную', async () => {
+    const user = userEvent.setup();
+    mockSignedIn('company@example.com');
+    await startSession();
+    const { router } = renderApp('/catalog');
+
+    await user.click(await screen.findByRole('link', { name: 'Профиль компании: Компания' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/company'));
+    expect(screen.getByRole('button', { name: 'Аккаунт: Компания' })).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(screen.getByRole('link', { name: 'ПромоБиржа' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByRole('search', { name: 'Поиск блогеров' })).toBeInTheDocument();
+  });
 });

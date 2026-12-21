@@ -30,6 +30,8 @@ public interface IBloggerProfileService
 
     Task<Result<OwnBloggerProfileResponse>> ReplaceAvailabilityAsync(Guid userId, ReplaceAvailabilityRequest request, CancellationToken cancellationToken);
 
+    Task<Result<OwnBloggerProfileResponse>> SetDayLimitAsync(Guid userId, SetDayLimitRequest request, CancellationToken cancellationToken);
+
     Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken);
 
     MarketResponse GetMarket();

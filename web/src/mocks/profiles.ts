@@ -97,7 +97,6 @@ function demoProfile(): OwnProfile {
             keepDays: 7,
             note: null,
             dailyLimit: 1,
-            exampleUrl: 'https://t.me/dilnoza_eats/412',
           },
         ],
         // Аудитория сверена по скриншотам (ADR 0030).
@@ -326,9 +325,6 @@ async function setMedia(request: Request, kind: 'avatar' | 'cover') {
   own.set(who.userId, saved);
   return HttpResponse.json(saved);
 }
-
-/** По какому адресу узнаём публикацию площадки — грубо, как подсказка; точно проверяет сервер. */
-const EXAMPLE_HOSTS: Record<Platform, string> = { instagram: 'instagram.com', tikTok: 'tiktok.com', youTube: 'youtu', telegram: 't.me' };
 
 function audienceValid(audience: S['AudienceDto']): boolean {
   const female = Number(audience.femalePercent);
@@ -633,8 +629,6 @@ export const profileHandlers = [
     const previous = findChannel(who.userId, str(params['channelId']));
     if (!previous) return notFound();
     const prices = (await json(request))['prices'] as S['PriceItemRequest'][];
-    const foreign = prices.find((p) => p.exampleUrl && !p.exampleUrl.toLowerCase().includes(EXAMPLE_HOSTS[previous.platform]));
-    if (foreign) return problem(400, 'price.example_invalid', `Пример — ссылка на публикацию в ${NAMES[previous.platform]}.`);
     const channel: OwnChannel = {
       ...previous,
       prices: prices.map((p) => ({
@@ -645,7 +639,9 @@ export const profileHandlers = [
         note: p.note ?? null,
         cash: p.cash ?? null,
         dailyLimit: p.dailyLimit ?? 1,
-        exampleUrl: p.exampleUrl?.trim() || null,
+        dayLimits: (previous.prices.find((old) => old.format === p.format)?.dayLimits ?? []).filter(
+          (l) => Number(l.dailyLimit) !== Number(p.dailyLimit ?? 1),
+        ),
         online: { amount: (BigInt(p.price.amount) - BigInt(p.cash?.amount ?? '0')).toString(), currency: p.price.currency },
       })),
     };
@@ -779,6 +775,34 @@ export const profileHandlers = [
     const body = await json(request);
     if (String(body['version']) !== String(profile.version)) return conflict();
     const saved = bump({ ...profile, availability: body['ranges'] as S['DateRangeDto'][] });
+    own.set(who.userId, saved);
+    return HttpResponse.json(saved);
+  }),
+
+  http.put('/api/blogger/day-limits', async ({ request }) => {
+    const who = withRole(request, 'blogger');
+    if ('error' in who) return who.error;
+    const profile = own.get(who.userId);
+    if (!profile) return notFound();
+    const body = (await json(request)) as unknown as S['SetDayLimitRequest'];
+    if (body.version != null && String(body.version) !== String(profile.version)) return conflict();
+    const channel = profile.channels.find((c) => c.id === body.channelId);
+    if (!channel) return notFound();
+    const price = channel.prices.find((p) => p.format === body.format);
+    if (!price) return problem(400, 'day_limit.no_price', 'Сначала укажите цену этого формата в прайсе площадки.');
+    const limit = body.dailyLimit == null ? null : Number(body.dailyLimit);
+    if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 20)) {
+      return problem(400, 'day_limit.invalid', 'Реклам в день — от 1 до 20.');
+    }
+    const days = new Set(body.days);
+    const kept = (price.dayLimits ?? []).filter((l) => !days.has(l.day));
+    const added = limit === null || limit === Number(price.dailyLimit) ? [] : [...days].map((day) => ({ day, dailyLimit: limit }));
+    const dayLimits = [...kept, ...added].sort((a, b) => a.day.localeCompare(b.day));
+    const updated: OwnChannel = {
+      ...channel,
+      prices: channel.prices.map((p) => (p.format === body.format ? { ...p, dayLimits } : p)),
+    };
+    const saved = bump({ ...profile, channels: profile.channels.map((c) => (c.id === channel.id ? updated : c)) });
     own.set(who.userId, saved);
     return HttpResponse.json(saved);
   }),

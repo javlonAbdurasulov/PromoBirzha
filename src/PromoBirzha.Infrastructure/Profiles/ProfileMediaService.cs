@@ -132,6 +132,7 @@ internal sealed class ProfileMediaService(AppDbContext db, IOptions<MarketOption
         db.BloggerProfiles
             .Include(p => p.Channels).ThenInclude(c => c.Prices)
             .Include(p => p.Availability)
+            .Include(p => p.DayLimits)
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 

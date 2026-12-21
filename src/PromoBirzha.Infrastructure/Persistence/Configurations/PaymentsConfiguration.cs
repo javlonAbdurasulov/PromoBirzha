@@ -106,6 +106,10 @@ internal sealed class PayoutConfiguration : IEntityTypeConfiguration<Payout>
 
 internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
+    /// <summary>Открытые статусы (<see cref="Order.IsOpen"/>) так, как они хранятся в столбце.</summary>
+    private const string OpenFilter =
+        "\"Status\" IN ('AwaitingBlogger', 'AwaitingPayment', 'Accepted', 'Published', 'Disputed')";
+
     public void Configure(EntityTypeBuilder<Order> builder)
     {
         builder.ToTable("orders");
@@ -134,6 +138,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         // Повтор того же запроса компании возвращает тот же заказ.
         builder.HasIndex(o => new { o.CompanyUserId, o.RequestId }).IsUnique();
         builder.HasIndex(o => o.BloggerUserId);
+
+        // Открытые заказы человека для списка «Заказы» и счётчика в шапке: в индексе только открытые, поэтому запрос
+        // не замедляется, сколько бы закрытых ни накопилось. Условие совпадает с ListAsync в OrderService.
+        builder.HasIndex(o => o.CompanyUserId, "ix_orders_open_company").HasFilter(OpenFilter);
+        builder.HasIndex(o => o.BloggerUserId, "ix_orders_open_blogger").HasFilter(OpenFilter);
 
         // Сделки блогера по статусу: «Сделок» в каждой строке каталога и статистика (ADR 0028).
         builder.HasIndex(o => new { o.BloggerProfileId, o.Status });

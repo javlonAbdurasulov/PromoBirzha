@@ -2423,6 +2423,67 @@
         }
       }
     },
+    "/api/blogger/day-limits": {
+      "put": {
+        "tags": [
+          "Blogger profile"
+        ],
+        "summary": "\u00AB\u0420\u0435\u043A\u043B\u0430\u043C \u0432 \u0434\u0435\u043D\u044C\u00BB \u043D\u0430 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0434\u043D\u0438 \u0434\u043B\u044F \u0444\u043E\u0440\u043C\u0430\u0442\u0430 \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0438; dailyLimit = null \u2014 \u043A\u0430\u043A \u0432 \u043F\u0440\u0430\u0439\u0441\u0435.",
+        "operationId": "SetDayLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDayLimitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnBloggerProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/company/profile": {
       "get": {
         "tags": [
@@ -6335,6 +6396,27 @@
           }
         }
       },
+      "DayLimitDto": {
+        "required": [
+          "day",
+          "dailyLimit"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "dailyLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "DeclineOrderRequest": {
         "required": [
           "reason"
@@ -8256,6 +8338,15 @@
               "null",
               "string"
             ]
+          },
+          "dayLimits": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DayLimitDto"
+            }
           }
         }
       },
@@ -9167,6 +9258,49 @@
                 "$ref": "#/components/schemas/AudienceDto"
               }
             ]
+          }
+        }
+      },
+      "SetDayLimitRequest": {
+        "required": [
+          "channelId",
+          "format",
+          "days",
+          "dailyLimit"
+        ],
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "dailyLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "uint32"
           }
         }
       },

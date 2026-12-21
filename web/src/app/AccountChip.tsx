@@ -41,13 +41,16 @@ function useIdentity(user: Me): Identity {
 }
 
 /**
- * Аватар и имя в шапке. По нажатию — меню аккаунта: разделы кабинета и «Выйти».
+ * Аватар и имя в шапке. Аватар — ссылка сразу в профиль; имя со стрелкой открывает меню аккаунта:
+ * разделы кабинета и «Выйти».
  * Это раскрывающийся блок со ссылками, а не role="menu": Tab ходит по пунктам как обычно, Escape закрывает.
  */
 export function AccountChip({ user }: { user: Me }) {
   const { name, imageUrl } = useIdentity(user);
   const letters = initials(name.replace(/^@/, '')) || '·';
   const { own, account } = sectionsFor(user.role);
+  // Первый раздел кабинета — профиль (у сотрудников — модерация).
+  const [profile] = own as [Section, ...Section[]];
   const { leaving, signOut } = useSignOut();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -73,25 +76,36 @@ export function AccountChip({ user }: { user: Me }) {
 
   return (
     <div className="account-menu" ref={rootRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="account-chip"
-        aria-label={`Аккаунт: ${name}`}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {imageUrl ? (
-          <img className="account-chip__image" src={imageUrl} alt="" width={32} height={32} />
-        ) : (
-          <span className="account-chip__image account-chip__letters" aria-hidden="true">
-            {letters}
-          </span>
-        )}
-        <span className="account-chip__name">{name}</span>
-        <ChevronDown className="account-chip__chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      <div className="account-chip" data-open={open || undefined}>
+        {/* Короткий путь: аватар сразу ведёт в профиль — как «меню → Профиль». */}
+        <Link
+          to={profile.to}
+          className="account-chip__avatar"
+          aria-label={`${profile.label}: ${name}`}
+          title={profile.label}
+          onClick={() => setOpen(false)}
+        >
+          {imageUrl ? (
+            <img className="account-chip__image" src={imageUrl} alt="" width={32} height={32} />
+          ) : (
+            <span className="account-chip__image account-chip__letters" aria-hidden="true">
+              {letters}
+            </span>
+          )}
+        </Link>
+        <button
+          ref={buttonRef}
+          type="button"
+          className="account-chip__toggle"
+          aria-label={`Аккаунт: ${name}`}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="account-chip__name">{name}</span>
+          <ChevronDown className="account-chip__chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </div>
 
       <nav id={panelId} className="account-menu__panel" hidden={!open} aria-label="Меню аккаунта">
         {open && (

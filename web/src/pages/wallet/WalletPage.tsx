@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
-import { isMoneyHeld, onlinePart, sideOf } from '@/features/orders/orderText';
+import { isMoneyHeld, onlinePart, sideOf, STATUS_LABEL } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { formatLabel } from '@/features/profile/labels';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
@@ -138,10 +138,16 @@ function HeldOrders({ side, role }: { side: 'company' | 'blogger'; role: Account
     <ul className="wallet__held" aria-label={side === 'company' ? 'Заморожено в заказах' : 'Ожидается по заказам'}>
       {held.map((order) => (
         <li key={order.id}>
-          <Link to={`/orders/${order.id}`} state={back}>
-            {side === 'company' ? `@${order.handle}` : order.companyName} · {formatLabel(order.platform, order.format)},{' '}
-            {formatWeekdayDayMonth(order.publishOn)}
-          </Link>
+          <div className="wallet__held-order">
+            <Link to={`/orders/${order.id}`} state={back} className="wallet__held-link">
+              {side === 'company' ? `@${order.handle}` : order.companyName} · {formatLabel(order.platform, order.format)},{' '}
+              {formatWeekdayDayMonth(order.publishOn)}
+            </Link>
+            <span className="wallet__held-meta">
+              {order.topic ? `Реклама: ${order.topic} · ` : ''}
+              {STATUS_LABEL[order.status]}
+            </span>
+          </div>
           <strong>{formatMoney(side === 'company' ? onlinePart(order) : order.bloggerPayout)}</strong>
         </li>
       ))}

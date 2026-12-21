@@ -74,15 +74,38 @@ internal static class ProfileMapping
         channel.StatsUpdatedAt.UtcDateTime,
         (StatsLevel)(int)channel.StatsVerification);
 
-    public static IReadOnlyList<PriceResponse> ToPrices(this BloggerChannel channel) => channel.Prices
-        .OrderBy(p => p.Format)
-        .Select(p => new PriceResponse(p.Format.ToCode(), MoneyDto.From(p.Price), p.PinHours, p.KeepDays, p.Note, p.Cash is { } cash ? MoneyDto.From(cash) : null, MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency)), p.DailyLimit, p.ExampleUrl))
-        .ToList();
+    /// <summary>Цены площадки; <paramref name="dayLimits"/> — особые дни профиля (только с сегодняшнего), раскладываются по форматам.</summary>
+    public static IReadOnlyList<PriceResponse> ToPrices(this BloggerChannel channel, IEnumerable<DayLimit>? dayLimits = null)
+    {
+        var special = (dayLimits ?? []).Where(l => l.ChannelId == channel.Id).ToList();
+        return channel.Prices
+            .OrderBy(p => p.Format)
+            .Select(p => new PriceResponse(
+                p.Format.ToCode(),
+                MoneyDto.From(p.Price),
+                p.PinHours,
+                p.KeepDays,
+                p.Note,
+                p.Cash is { } cash ? MoneyDto.From(cash) : null,
+                MoneyDto.From(Money.Create(p.OnlineMinor, p.Price.Currency)),
+                p.DailyLimit,
+                p.ExampleUrl,
+                special.Where(l => l.Format == p.Format).OrderBy(l => l.Day).Select(l => new DayLimitDto(l.Day, l.Limit)).ToList()))
+            .ToList();
+    }
+
+    /// <summary>Особые дни профиля с сегодняшнего: прошедшие не показываем.</summary>
+    public static IEnumerable<DayLimit> UpcomingDayLimits(this BloggerProfile profile, DateOnly today) =>
+        profile.DayLimits.Where(l => l.Day >= today);
 
     /// <summary>Адрес фото или обложки в API; null — не загружено.</summary>
     public static string? MediaUrl(Guid? fileId) => fileId is { } id ? FileUrls.Content(id) : null;
 
-    public static OwnChannelResponse ToOwn(this BloggerChannel channel, MarketOptions market, StatsReviewResponse? latestReview = null) => new(
+    public static OwnChannelResponse ToOwn(
+        this BloggerChannel channel,
+        MarketOptions market,
+        StatsReviewResponse? latestReview = null,
+        IEnumerable<DayLimit>? dayLimits = null) => new(
         channel.Id,
         channel.Platform.ToCode(),
         channel.Handle,
@@ -94,7 +117,7 @@ internal static class ProfileMapping
             channel.OwnershipRequestedAt?.UtcDateTime,
             channel.OwnershipRejectReason),
         market.AdsAllowed(channel.Platform),
-        channel.ToPrices(),
+        channel.ToPrices(dayLimits),
         latestReview,
         channel.ToAudience());
 
@@ -122,7 +145,7 @@ internal static class ProfileMapping
         profile.City,
         profile.About,
         profile.HasVerifiedChannel,
-        profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id))).ToList(),
+        profile.Channels.OrderBy(c => c.CreatedAt).Select(c => c.ToOwn(market, reviews?.GetValueOrDefault(c.Id), profile.UpcomingDayLimits(today))).ToList(),
         profile.Availability.Where(a => a.To >= today).OrderBy(a => a.From).Select(a => new DateRangeDto(a.From, a.To)).ToList(),
         profile.Version,
         MediaUrl(profile.AvatarFileId),
@@ -159,7 +182,7 @@ internal static class ProfileMapping
                 c.Url,
                 c.ToStats(),
                 c.IsOwnershipVerified,
-                market.AdsAllowed(c.Platform) ? c.ToPrices() : [],
+                market.AdsAllowed(c.Platform) ? c.ToPrices(profile.UpcomingDayLimits(today)) : [],
                 c.Id,
                 c.ToAudience()))
             .ToList(),

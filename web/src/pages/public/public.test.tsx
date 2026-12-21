@@ -31,7 +31,7 @@ describe('публичный профиль блогера', () => {
 
     // Свободные даты — календарём: залитые дни подписаны «свободно».
     const calendar = screen.getByRole('group', { name: 'Свободные даты блогера' });
-    expect(within(calendar).getAllByRole('img', { name: /, свободно$/ }).length).toBeGreaterThan(0);
+    expect(within(calendar).getAllByRole('button', { name: /, свободно$/ }).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Ближайший свободный день —/)).toBeInTheDocument();
   });
 
@@ -107,9 +107,6 @@ describe('публичный профиль блогера', () => {
     await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'Цены и даты' })).toHaveAttribute('aria-selected', 'true');
     expect(router.state.location.search).toBe('?tab=prices');
-
-    const telegram = screen.getByRole('link', { name: /@dilnoza_eats/ }).closest('li') as HTMLElement;
-    expect(within(telegram).getByRole('link', { name: /^Пример/ })).toHaveAttribute('href', 'https://t.me/dilnoza_eats/412');
   });
 });
 

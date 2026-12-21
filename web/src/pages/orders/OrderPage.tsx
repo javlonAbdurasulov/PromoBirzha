@@ -3,7 +3,8 @@ import { ExternalLink, Megaphone } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
-import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL, STATUS_TONE } from '@/features/orders/orderText';
+import { nextStep } from '@/features/orders/orderNext';
+import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
@@ -15,6 +16,7 @@ import type { AccountRole, Order } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatOnDate, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
+import { useNow } from '@/shared/lib/useNow';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useBackState, useToast } from '@/shared/ui';
 import { OrderChat } from './OrderChat';
@@ -30,6 +32,7 @@ export function OrderPage() {
   const session = useSession();
   const accountRole = session.status === 'authenticated' ? session.user.role : 'company';
   const order = useQuery({ queryKey: orderKeys.one(orderId), queryFn: () => ordersApi.get(orderId) });
+  const now = useNow();
 
   if (order.isPending) {
     return (
@@ -65,7 +68,7 @@ export function OrderPage() {
         <h1 className="page__title">
           {formatLabel(data.platform, data.format)} {formatOnDate(data.publishOn)}
         </h1>
-        <span className={`order-status order-status--${STATUS_TONE[data.status]}`}>{STATUS_LABEL[data.status]}</span>
+        <StatusPill order={data} role={role} now={now} />
       </header>
 
       <div className="order__layout">
@@ -149,6 +152,18 @@ export function OrderPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** Что сейчас — словами того, кто смотрит: «Ответьте на заявку» блогеру и «Ждём ответа блогера» заказчику. */
+function StatusPill({ order, role, now }: { order: Order; role: AccountRole; now: Date }) {
+  const step = nextStep(order, role, now);
+  const tone = step.urgent ? 'urgent' : step.turn === 'closed' && order.status === 'completed' ? 'done' : step.turn;
+  return (
+    <span className="order__status">
+      <span className={`order-status order-status--${tone}`}>{step.label}</span>
+      {step.when && <span className="order__status-when">{step.when}</span>}
+    </span>
   );
 }
 

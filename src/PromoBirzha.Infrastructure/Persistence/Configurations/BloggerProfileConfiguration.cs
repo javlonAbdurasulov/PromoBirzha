@@ -49,6 +49,9 @@ internal sealed class BloggerProfileConfiguration : IEntityTypeConfiguration<Blo
         builder.HasMany(p => p.Availability).WithOne().HasForeignKey(a => a.ProfileId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Availability).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.HasMany(p => p.DayLimits).WithOne().HasForeignKey(l => l.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.DayLimits).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Ignore(p => p.HasVerifiedChannel);
         builder.Ignore(p => p.MainChannel);
 
@@ -151,6 +154,21 @@ internal sealed class AvailabilityIntervalConfiguration : IEntityTypeConfigurati
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.HasIndex(a => new { a.ProfileId, a.From });
         builder.ToTable(table => table.HasCheckConstraint("ck_availability_order", "\"To\" >= \"From\""));
+    }
+}
+
+/// <summary>Особое число «реклам в день» на день: один формат площадки — одна строка на день.</summary>
+internal sealed class DayLimitConfiguration : IEntityTypeConfiguration<DayLimit>
+{
+    public void Configure(EntityTypeBuilder<DayLimit> builder)
+    {
+        builder.ToTable("day_limits");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Format).HasConversion<string>().HasMaxLength(16);
+        builder.HasIndex(l => new { l.ChannelId, l.Format, l.Day }).IsUnique();
+        builder.HasIndex(l => l.ProfileId);
+        builder.ToTable(table => table.HasCheckConstraint("ck_day_limits_limit", $"\"Limit\" BETWEEN 1 AND {ChannelPrice.MaxDailyLimit}"));
     }
 }
 

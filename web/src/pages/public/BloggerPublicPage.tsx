@@ -10,7 +10,7 @@ import { mainChannelOf } from '@/features/profile/mainChannel';
 import { languagesText } from '@/features/profile/languages';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
-import { freeDays, slotsFor, type DaySlots } from '@/features/profile/slots';
+import { freeDays, hasSpecialDays, slotsFor, type DaySlots } from '@/features/profile/slots';
 import { statsApi } from '@/features/stats/statsApi';
 import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
@@ -250,12 +250,6 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
               <li key={price.format}>
                 <span>{priceTerms(channel.platform, price)}</span>
                 <strong>{priceAmount(price)}</strong>
-                {price.exampleUrl && (
-                  <a className="public-channel__example" href={price.exampleUrl} target="_blank" rel="noopener noreferrer nofollow">
-                    Пример
-                    <span className="visually-hidden">: {priceTerms(channel.platform, price)} (откроется в новой вкладке)</span>
-                  </a>
-                )}
                 {onOrder && (
                   <Button variant="secondary" onClick={() => onOrder(price)} aria-label={`Заказать: ${priceTerms(channel.platform, price)}`}>
                     Заказать
@@ -287,20 +281,38 @@ function FreeDates({
   today: string;
   onOrder: ((channel: PublicChannel, price: PriceInfo, day?: string) => void) | undefined;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  // Открыт ли большой календарь мест, с какого месяца и какой день в нём подсвечен.
+  const [expanded, setExpanded] = useState<{ month: string; day?: string } | null>(null);
+  // Какой месяц сейчас листнут в маленьком календаре — большой откроется там же.
+  const [month, setMonth] = useState(today);
   if (!hasFree) {
     return <p className="public__muted">Свободных дат пока нет.</p>;
   }
-  const free = expandRanges(profile.availability);
-  const nearest = [...free].filter((day) => day > today).sort()[0];
+  // Заявку можно отправить и на сегодня, если блогер отметил его свободным: время выхода обговорят в переписке.
+  const free = new Set([...expandRanges(profile.availability)].filter((day) => day >= today));
+  const nearest = [...free].sort()[0];
   const sellable = channels.some((channel) => channel.prices.length > 0);
   return (
     <>
-      {nearest && <p>Ближайший свободный день — {formatWeekdayDayMonth(nearest)}.</p>}
-      <MonthCalendar today={today} lastDay={addDays(today, 365)} free={free} label="Свободные даты блогера" />
+      {nearest ? (
+        <p>
+          {nearest === today ? 'Свободен сегодня' : `Ближайший свободный день — ${formatWeekdayDayMonth(nearest)}`}.
+          {nearest === today ? ' Время выхода рекламы обговорите с блогером в переписке заказа.' : ''}
+        </p>
+      ) : (
+        <p className="public__muted">Свободных дат пока нет.</p>
+      )}
+      <MonthCalendar
+        today={today}
+        lastDay={addDays(today, 365)}
+        free={free}
+        label="Свободные даты блогера"
+        onMonthChange={setMonth}
+        {...(sellable && { onPick: (day: string) => setExpanded({ month, day }) })}
+      />
       {sellable && (
         <div>
-          <Button variant="secondary" onClick={() => setExpanded(true)}>
+          <Button variant="secondary" onClick={() => setExpanded({ month })}>
             Развернуть: места по дням
           </Button>
         </div>
@@ -310,11 +322,13 @@ function FreeDates({
           profile={profile}
           channels={channels}
           today={today}
-          onClose={() => setExpanded(false)}
+          month={expanded.month}
+          {...(expanded.day && { highlight: expanded.day })}
+          onClose={() => setExpanded(null)}
           onOrder={
             onOrder
               ? (channel, price, day) => {
-                  setExpanded(false);
+                  setExpanded(null);
                   onOrder(channel, price, day);
                 }
               : undefined
@@ -329,12 +343,18 @@ function SlotsCalendar({
   profile,
   channels,
   today,
+  month,
+  highlight,
   onClose,
   onOrder,
 }: {
   profile: PublicBloggerProfile;
   channels: PublicChannel[];
   today: string;
+  /** С какого месяца открыть — с того, что был виден в маленьком календаре, или с нажатого дня. */
+  month: string;
+  /** Нажатый в маленьком календаре день — подсвечен. */
+  highlight?: string;
   onClose: () => void;
   onOrder: ((channel: PublicChannel, price: PriceInfo, day: string) => void) | undefined;
 }) {
@@ -354,7 +374,7 @@ function SlotsCalendar({
           value={chosen?.key ?? ''}
           options={options.map((option) => ({
             value: option.key,
-            label: `@${option.channel.handle} · ${formatLabel(option.channel.platform, option.price.format)} — до ${toNumber(option.price.dailyLimit) ?? 1} в день`,
+            label: `@${option.channel.handle} · ${formatLabel(option.channel.platform, option.price.format)} — до ${toNumber(option.price.dailyLimit) ?? 1} в день${hasSpecialDays(option.price) ? ', в некоторые дни по-другому' : ''}`,
           }))}
           onChange={(event) => setKey(event.target.value)}
         />
@@ -370,6 +390,8 @@ function SlotsCalendar({
             slots={slots}
             large
             months={2}
+            initialMonth={month}
+            {...(highlight && { selected: new Set([highlight]) })}
             label={`Места по дням: @${chosen.channel.handle}, ${formatLabel(chosen.channel.platform, chosen.price.format)}`}
             {...(onOrder && { onPick: (day: string) => onOrder(chosen.channel, chosen.price, day) })}
           />

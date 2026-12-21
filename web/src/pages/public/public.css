@@ -494,7 +494,3 @@
   margin: 0 0 var(--space-2);
   font-weight: 600;
 }
-.public-channel__example {
-  font-size: var(--text-sm);
-  color: var(--ishkor-deep);
-}

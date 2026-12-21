@@ -67,6 +67,37 @@ public sealed class TrustTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_order_list_counts_unread_messages_for_each_order_and_keeps_closed_ones()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var offer = await BloggerAsync(client, 1_000_000);
+        var talking = await CompanyAsync(client, topUpSums: 1_000_000);
+        var quiet = await CompanyAsync(client, topUpSums: 1_000_000);
+        var talked = await PlaceOrderAsync(client, talking, offer);
+        var silent = await PlaceOrderAsync(client, quiet, offer);
+
+        Assert.Equal(HttpStatusCode.Created, (await SayAsync(client, talking.Token, talked, "Здравствуйте!")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SayAsync(client, talking.Token, talked, "Логотип пришлём завтра.")).StatusCode);
+        await ActAsync(client, offer.Blogger, silent, "decline", new { reason = "В этот день уже есть интеграция." });
+
+        async Task<int> UnreadAsync(string token, string orderId)
+        {
+            var list = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/orders", token));
+            return list.EnumerateArray().Single(o => o.GetProperty("id").GetString() == orderId).GetProperty("unreadMessages").GetInt32();
+        }
+
+        Assert.Equal(2, await UnreadAsync(offer.Blogger.Token, talked));
+        Assert.Equal(0, await UnreadAsync(offer.Blogger.Token, silent));
+        Assert.Equal(0, await UnreadAsync(talking.Token, talked));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{talked}/messages/read", offer.Blogger.Token)).StatusCode);
+        Assert.Equal(0, await UnreadAsync(offer.Blogger.Token, talked));
+        Assert.Equal(HttpStatusCode.Created, (await SayAsync(client, talking.Token, talked, "И ещё: ссылку дадим в переписке.")).StatusCode);
+        Assert.Equal(1, await UnreadAsync(offer.Blogger.Token, talked));
+    }
+
+    [Fact]
     public async Task Strangers_do_not_read_the_chat_and_staff_writes_only_in_a_dispute()
     {
         await using var api = postgres.CreateApi();

@@ -368,6 +368,36 @@ internal sealed class BloggerProfileService(
             : await SaveAndMapAsync(profile, cancellationToken);
     }
 
+    public async Task<Result<OwnBloggerProfileResponse>> SetDayLimitAsync(
+        Guid userId,
+        SetDayLimitRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await LoadOwnAsync(userId, tracking: true, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        if (!ProfileMapping.IsDefinedFormat(request.Format))
+        {
+            return Result.Failure<OwnBloggerProfileResponse>(ProfileErrors.DayLimitNoPrice);
+        }
+
+        ExpectVersion(profile, request.Version);
+        var now = time.GetUtcNow();
+        var set = profile.SetDayLimit(
+            request.ChannelId,
+            request.Format.ToDomain(),
+            (request.Days ?? []).ToList(),
+            request.DailyLimit,
+            ProfileValidation.Today(Market.DefaultTimeZone, now),
+            now);
+        return set.IsFailure
+            ? Result.Failure<OwnBloggerProfileResponse>(set.Error)
+            : await SaveAndMapAsync(profile, cancellationToken);
+    }
+
     public async Task<Result<PublicBloggerProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken)
     {
         var profile = await Query(tracking: false).FirstOrDefaultAsync(p => p.Id == profileId, cancellationToken);
@@ -456,6 +486,7 @@ internal sealed class BloggerProfileService(
         var query = db.BloggerProfiles
             .Include(p => p.Channels).ThenInclude(c => c.Prices)
             .Include(p => p.Availability)
+            .Include(p => p.DayLimits)
             .AsSplitQuery();
         return tracking ? query : query.AsNoTracking();
     }
@@ -490,7 +521,8 @@ internal sealed class BloggerProfileService(
         }
 
         var reviews = await StatsReviewService.LatestByChannelAsync(db, [channelId], cancellationToken);
-        return Result.Success(profile.FindChannel(channelId)!.ToOwn(Market, reviews.GetValueOrDefault(channelId)));
+        var today = ProfileValidation.Today(Market.DefaultTimeZone, time.GetUtcNow());
+        return Result.Success(profile.FindChannel(channelId)!.ToOwn(Market, reviews.GetValueOrDefault(channelId), profile.UpcomingDayLimits(today)));
     }
 
     private async Task<Result> TrySaveAsync(CancellationToken cancellationToken)

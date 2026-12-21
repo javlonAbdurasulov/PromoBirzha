@@ -9,7 +9,7 @@ import { LANGUAGES } from '@/features/profile/languages';
 import { profileApi } from '@/features/profile/profileApi';
 import { ApiError } from '@/shared/api/problem';
 import type { ContentLanguageCode, OwnBloggerProfile, TopicCode } from '@/shared/api/types';
-import { Button, Card, Checkbox, FormAlert, TextArea, TextField, useToast } from '@/shared/ui';
+import { Button, Card, Checkbox, FormAlert, TextArea, TextField, UnsavedMark, useToast, useUnsavedChanges } from '@/shared/ui';
 import { TopicPicker } from './TopicPicker';
 import { useProfileCache } from './useProfileCache';
 
@@ -69,6 +69,8 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
     resetOptions: { keepDirtyValues: true },
   });
 
+  useUnsavedChanges(isDirty);
+
   const onSubmit = handleSubmit(async (form) => {
     setFormError(null);
     try {
@@ -103,7 +105,10 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
 
   return (
     <Card className="cabinet__section" aria-labelledby="profile-title">
-      <h2 id="profile-title">Анкета</h2>
+      <div className="form-title-row">
+        <h2 id="profile-title">Анкета</h2>
+        <UnsavedMark dirty={isDirty} />
+      </div>
       {formError && (
         <FormAlert>
           <span>{formError.text}</span>
@@ -209,10 +214,11 @@ export function ProfileForm({ profile }: { profile: OwnBloggerProfile | null }) 
             {...register('workStyle')}
           />
         </div>
-        <div>
+        <div className="form-save-row">
           <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={profile !== null && !isDirty}>
             {profile ? 'Сохранить анкету' : 'Создать профиль'}
           </Button>
+          {isDirty && <span className="unsaved-mark">Не забудьте сохранить</span>}
         </div>
       </form>
     </Card>

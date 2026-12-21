@@ -13,7 +13,7 @@ import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
 import { ApiError } from '@/shared/api/problem';
 import type { CompanyProfile } from '@/shared/api/types';
 import { initials } from '@/shared/lib/format';
-import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
+import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, TextArea, TextField, UnsavedMark, useToast, useUnsavedChanges } from '@/shared/ui';
 import '../blogger/cabinet.css';
 
 const schema = z.object({
@@ -118,6 +118,7 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
     values: toForm(profile),
     resetOptions: { keepDirtyValues: true },
   });
+  useUnsavedChanges(isDirty);
 
   const onSubmit = handleSubmit(async (form) => {
     setFormError(null);
@@ -146,7 +147,10 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
 
   return (
     <Card className="cabinet__section" aria-labelledby="company-title">
-      <h2 id="company-title">О компании</h2>
+      <div className="form-title-row">
+        <h2 id="company-title">О компании</h2>
+        <UnsavedMark dirty={isDirty} />
+      </div>
       {formError?.conflict && (
         <FormAlert>
           <strong>Профиль изменили в другой вкладке.</strong>
@@ -185,10 +189,11 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
             setValue('typicalBudget', groupDigits(event.target.value), { shouldDirty: true, shouldValidate: Boolean(errors.typicalBudget) });
           }}
         />
-        <div className="cabinet__actions">
+        <div className="cabinet__actions form-save-row">
           <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={profile !== null && !isDirty}>
             {profile ? 'Сохранить' : 'Создать профиль'}
           </Button>
+          {isDirty && <span className="unsaved-mark">Не забудьте сохранить</span>}
         </div>
       </form>
     </Card>
@@ -258,6 +263,7 @@ function RequisitesSection({ profile }: { profile: CompanyProfile }) {
     values: { legalName: profile.legalName ?? '', tin: groupTin(profile.tin ?? '') },
     resetOptions: { keepDirtyValues: true },
   });
+  useUnsavedChanges(isDirty);
 
   const onSubmit = handleSubmit(async (form) => {
     setFormError(null);
@@ -275,7 +281,10 @@ function RequisitesSection({ profile }: { profile: CompanyProfile }) {
 
   return (
     <Card className="cabinet__section" aria-labelledby="requisites-title">
-      <h2 id="requisites-title">Для чеков и документов</h2>
+      <div className="form-title-row">
+        <h2 id="requisites-title">Для чеков и документов</h2>
+        <UnsavedMark dirty={isDirty} />
+      </div>
       <p className="cabinet__text">
         Нужны для актов и счетов-фактур. Блогеры их не видят. Электронный чек за пополнение приходит и без реквизитов.
       </p>
@@ -298,10 +307,11 @@ function RequisitesSection({ profile }: { profile: CompanyProfile }) {
             onChange={(event) => setValue('tin', groupTin(event.target.value), { shouldDirty: true, shouldValidate: Boolean(errors.tin) })}
           />
         </div>
-        <div className="cabinet__actions">
+        <div className="cabinet__actions form-save-row">
           <Button type="submit" loading={isSubmitting} loadingLabel="Сохраняем" disabled={!isDirty}>
             Сохранить реквизиты
           </Button>
+          {isDirty && <span className="unsaved-mark">Не забудьте сохранить</span>}
         </div>
       </form>
     </Card>
