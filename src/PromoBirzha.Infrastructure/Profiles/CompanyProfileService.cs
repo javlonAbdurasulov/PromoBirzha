@@ -18,6 +18,19 @@ internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOpti
             : Result.Success(profile.ToResponse());
     }
 
+    public async Task<Result<PublicCompanyProfileResponse>> GetPublicAsync(Guid profileId, CancellationToken cancellationToken)
+    {
+        var profile = await db.CompanyProfiles.AsNoTracking().Active(db).FirstOrDefaultAsync(p => p.Id == profileId, cancellationToken);
+        if (profile is null)
+        {
+            return Result.Failure<PublicCompanyProfileResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var trust = await Reviews.TrustQueries.ForCompanyAsync(db, profile.Id, cancellationToken);
+        var latest = await Reviews.TrustQueries.LatestForCompanyAsync(db, profile.Id, 3, cancellationToken);
+        return Result.Success(profile.ToPublic(trust, latest));
+    }
+
     public async Task<Result<CompanyProfileResponse>> SaveAsync(Guid userId, SaveCompanyProfileRequest request, CancellationToken cancellationToken)
     {
         var errors = new FieldErrors();
@@ -114,4 +127,11 @@ internal sealed class CompanyProfileService(AppDbContext db, IOptions<MarketOpti
 
         return Result.Success(profile.ToResponse());
     }
+}
+
+internal static class CompanyProfileQueries
+{
+    /// <summary>Без удалённых аккаунтов: их профиль обезличен, по старой ссылке — «не найден».</summary>
+    public static IQueryable<CompanyProfile> Active(this IQueryable<CompanyProfile> profiles, AppDbContext db) =>
+        profiles.Where(p => !db.Users.Any(u => u.Id == p.UserId && u.DeletedAt != null));
 }

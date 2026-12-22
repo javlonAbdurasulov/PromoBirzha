@@ -40,7 +40,7 @@ export function ReviewCard({ order, role }: { order: Order; role: AccountRole })
     return (
       <Card className="order__section" aria-labelledby={titleId}>
         <h2 id={titleId}>Отзыв</h2>
-        <p>{aboutBlogger ? 'Вы оставили отзыв, он виден в профиле блогера.' : 'Вы оставили отзыв о заказчике.'}</p>
+        <p>{aboutBlogger ? 'Вы оставили отзыв, он виден в профиле блогера.' : order.customerIsBlogger ? 'Вы оставили отзыв о заказчике.' : 'Вы оставили отзыв, он виден на странице компании.'}</p>
       </Card>
     );
   }
@@ -63,7 +63,9 @@ export function ReviewCard({ order, role }: { order: Order; role: AccountRole })
       <p className="order__muted">
         {aboutBlogger
           ? 'Оценку и отзыв увидят другие компании в профиле блогера. Изменить их потом нельзя.'
-          : 'Отзывы о заказчиках появятся в их профилях. Изменить отзыв потом нельзя.'}
+          : order.customerIsBlogger
+            ? 'Изменить отзыв потом нельзя.'
+            : 'Оценку и отзыв увидят другие блогеры на странице компании. Изменить их потом нельзя.'}
       </p>
       {review.isError && !textError && <FormAlert>{describeError(review.error)}</FormAlert>}
       <form className="review-form__body" onSubmit={submit} noValidate>

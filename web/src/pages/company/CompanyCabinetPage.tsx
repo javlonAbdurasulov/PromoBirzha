@@ -13,7 +13,7 @@ import { TwoFactorNudge } from '@/pages/cabinet/TwoFactorNudge';
 import { ApiError } from '@/shared/api/problem';
 import type { CompanyProfile } from '@/shared/api/types';
 import { initials } from '@/shared/lib/format';
-import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, TextArea, TextField, UnsavedMark, useToast, useUnsavedChanges } from '@/shared/ui';
+import { Button, Card, EmptyState, ErrorState, FormAlert, Skeleton, TextArea, TextField, UnsavedMark, useBackState, useToast, useUnsavedChanges } from '@/shared/ui';
 import '../blogger/cabinet.css';
 
 const schema = z.object({
@@ -51,13 +51,22 @@ const toForm = (profile: CompanyProfile | null): Form => ({
 
 /** Профиль компании: карточка, которую блогер видит в предложении сделки, и логотип. */
 export function CompanyCabinetPage() {
+  const back = useBackState('Профиль компании');
   const profile = useQuery({ queryKey: profileKeys.company, queryFn: profileApi.ownCompany });
 
   return (
     <div className="page cabinet">
       <div>
         <h1 className="page__title">{profile.data?.name ?? 'Профиль компании'}</h1>
-        <p className="page__lead">Блогер увидит эту карточку, когда вы предложите ему сделку. Чем понятнее, тем охотнее соглашаются.</p>
+        <p className="page__lead">
+          По этой странице блогер решает, брать ли ваш заказ. Чем понятнее, тем охотнее соглашаются.
+          {profile.data && (
+            <>
+              {' '}
+              <Link to={`/companies/${profile.data.id}`} state={back}>Как видят блогеры</Link>
+            </>
+          )}
+        </p>
       </div>
       {profile.isPending && <Skeleton height={320} />}
       {profile.isError && <LoadError error={profile.error} onRetry={() => void profile.refetch()} />}
@@ -135,6 +144,7 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
         version: profile?.version ?? null,
       });
       queryClient.setQueryData(profileKeys.company, saved);
+      void queryClient.invalidateQueries({ queryKey: profileKeys.publicCompany(saved.id) });
       reset(toForm(saved));
       toast.show(profile ? 'Профиль сохранён.' : 'Профиль создан.', 'success');
     } catch (error) {
@@ -200,13 +210,14 @@ function CompanyForm({ profile }: { profile: CompanyProfile | null }) {
   );
 }
 
-/** Логотип компании. Пока хранится в профиле; в заказе у блогера появится вместе с карточкой компании (BACKLOG). */
+/** Логотип компании. Блогер видит его в заказе и на странице компании. */
 function LogoSection({ profile }: { profile: CompanyProfile }) {
   const queryClient = useQueryClient();
   const toast = useToast();
 
   const save = async (fileId: string | null) => {
     queryClient.setQueryData(profileKeys.company, await profileApi.setLogo(fileId));
+    void queryClient.invalidateQueries({ queryKey: profileKeys.publicCompany(profile.id) });
     toast.show(fileId ? 'Логотип обновлён.' : 'Логотип убран.', 'success');
   };
 

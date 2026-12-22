@@ -19,6 +19,40 @@ type OwnChannel = S['OwnChannelResponse'];
 type Company = S['CompanyProfileResponse'];
 type Platform = S['PlatformCode'];
 
+/** Компания из демо-заказов: у company@example.com в заглушках своя анкета, а в заказах — эта. */
+export const DEMO_COMPANY_ID = '0190f7a4-6666-7000-8000-000000000001';
+const demoCompany: Company = {
+  id: DEMO_COMPANY_ID,
+  name: 'Kofe Lab',
+  industry: 'Кофейни',
+  website: 'https://kofelab.example/',
+  city: 'Ташкент',
+  about: 'Три кофейни в центре Ташкента, обжариваем зерно сами. Ищем блогеров о еде и городе: рассказываем про сезонное меню и новые точки.',
+  typicalBudget: { amount: '150000000', currency: 'UZS' },
+  phone: '+998901234567',
+  version: 1,
+  logoUrl: null,
+};
+
+/** Что видят блогеры: без телефона и реквизитов. */
+function toPublicCompany(company: Company): S['PublicCompanyProfileResponse'] {
+  return {
+    id: company.id,
+    name: company.name,
+    industry: company.industry,
+    website: company.website,
+    city: company.city,
+    about: company.about,
+    typicalBudget: company.typicalBudget,
+    logoUrl: company.logoUrl ?? null,
+    onPlatformSince: '2026-12-01T09:00:00Z',
+    trust: trustFor(company.id),
+    latestReviews: latestFor(company.id),
+  };
+}
+
+const findCompany = (id: unknown) => [demoCompany, ...companies.values()].find((c) => c.id === id);
+
 export const DEMO_BLOGGER_ID = '0190f7a4-1111-7000-8000-000000000001';
 
 const FORMATS: Record<Platform, S['AdFormatCode'][]> = {
@@ -867,6 +901,17 @@ export const profileHandlers = [
     return HttpResponse.json(saved);
   }),
 
+  http.get('/api/companies/:profileId', ({ request, params }) => {
+    if (!caller(request)) return unauthorized();
+    const company = findCompany(params['profileId']);
+    return company ? HttpResponse.json(toPublicCompany(company)) : notFound();
+  }),
+  http.get('/api/companies/:profileId/reviews', ({ request, params }) => {
+    if (!caller(request)) return unauthorized();
+    const company = findCompany(params['profileId']);
+    if (!company) return notFound();
+    return HttpResponse.json(reviewsPage(company.id, Math.max(1, Number(new URL(request.url).searchParams.get('page') ?? 1))));
+  }),
   http.get('/api/company/profile', ({ request }) => {
     const who = withRole(request, 'company');
     if ('error' in who) return who.error;

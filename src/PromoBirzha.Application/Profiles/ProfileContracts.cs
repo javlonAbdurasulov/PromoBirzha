@@ -353,6 +353,24 @@ public sealed record CompanyProfileResponse(
     string? Phone = null);
 
 /// <summary>
+/// Страница компании для блогеров (ADR 0035): чем занимается, сколько заказов завершила и что о ней пишут блогеры.
+/// Телефона и реквизитов здесь нет: телефон блогер видит только в заявке, реквизиты — никогда.
+/// <c>onPlatformSince</c> — когда компания заполнила профиль; <c>latestReviews</c> — три последних отзыва блогеров.
+/// </summary>
+public sealed record PublicCompanyProfileResponse(
+    Guid Id,
+    string Name,
+    string Industry,
+    string? Website,
+    string? City,
+    string? About,
+    MoneyDto? TypicalBudget,
+    string? LogoUrl,
+    DateTime OnPlatformSince,
+    Reviews.TrustResponse Trust,
+    IReadOnlyList<Reviews.ReviewResponse> LatestReviews);
+
+/// <summary>
 /// Реквизиты компании для закрывающих документов: юридическое название и ИНН (9 цифр).
 /// Пустые значения — стереть. Сохраняются отдельно от анкеты: меняются реже и проверяются строже.
 /// </summary>

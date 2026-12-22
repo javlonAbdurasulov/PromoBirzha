@@ -8,8 +8,10 @@ import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL } from '@/f
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { paymentsApi, walletKeys } from '@/features/payments/paymentsApi';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
+import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { portfolioApi, portfolioKeys } from '@/features/profile/portfolioApi';
 import { keepText } from '@/features/profile/stats';
+import { TrustLine } from '@/features/reviews/TrustLine';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AccountRole, Order } from '@/shared/api/types';
@@ -109,7 +111,7 @@ export function OrderPage() {
                 {data.customerIsBlogger ? (
                   <Link to={`/bloggers/${data.companyProfileId}`} state={back}>{data.companyName}</Link>
                 ) : (
-                  data.companyName
+                  <CompanyName order={data} />
                 )}
               </span>
             ) : (
@@ -163,6 +165,26 @@ function StatusPill({ order, role, now }: { order: Order; role: AccountRole; now
     <span className="order__status">
       <span className={`order-status order-status--${tone}`}>{step.label}</span>
       {step.when && <span className="order__status-when">{step.when}</span>}
+    </span>
+  );
+}
+
+/**
+ * Кто заказчик: название ведёт на страницу компании, под ним — оценка блогеров и число сделок, чтобы решить,
+ * не уходя с заказа. Аккаунт компании удалён или страница не загрузилась — остаётся просто название.
+ */
+function CompanyName({ order }: { order: Order }) {
+  const back = useBackState('Заказ');
+  const company = useQuery({
+    queryKey: profileKeys.publicCompany(order.companyProfileId),
+    queryFn: () => profileApi.publicCompany(order.companyProfileId),
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+  if (!company.data) return order.companyName;
+  return (
+    <span className="order__company">
+      <Link to={`/companies/${order.companyProfileId}`} state={back}>{order.companyName}</Link>
+      <TrustLine trust={company.data.trust} newcomer="Новая на платформе" />
     </span>
   );
 }

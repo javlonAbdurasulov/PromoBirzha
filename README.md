@@ -240,6 +240,16 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: страница компании (ADR 0035)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Сделки, оценка и отзывы блогеров; без телефона, юр. названия и ИНН | `TrustTests.Company_page_shows_deals_and_blogger_reviews_without_private_details` |
+| Гостю — 401, удалённый аккаунт и чужой id — 404 | `TrustTests.Company_page_is_for_signed_in_users_and_disappears_with_the_account` |
+| Из заявки — на страницу и обратно; оценка под названием заказчика | `pages/public/company.test.tsx` → «блогер из заявки…» |
+| Новая компания — «новая на платформе»; отзывы по страницам | там же |
+| Компания видит свою страницу глазами блогера | там же → «компания смотрит свою страницу…» |
+
 ## Definition of Done: даты по площадкам и аудитория по площадке (ADR 0033)
 
 | Пункт | Чем подтверждается |

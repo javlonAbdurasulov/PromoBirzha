@@ -31,6 +31,7 @@ export type PublicBloggerProfile = Schemas['PublicBloggerProfileResponse'];
 export type PublicChannel = Schemas['PublicChannelResponse'];
 export type BookedSlots = Schemas['BookedSlotsDto'];
 export type CompanyProfile = Schemas['CompanyProfileResponse'];
+export type PublicCompanyProfile = Schemas['PublicCompanyProfileResponse'];
 export type CompanyRequisites = Schemas['SaveCompanyRequisitesRequest'];
 export type PendingOwnership = Schemas['PendingOwnershipResponse'];
 export type SaveChannel = Schemas['SaveChannelRequest'];

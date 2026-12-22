@@ -27,8 +27,9 @@ export function resetTrustMocks(): void {
   counter = 0;
 }
 
-export function recordDeal(bloggerProfileId: string): void {
-  deals.set(bloggerProfileId, (deals.get(bloggerProfileId) ?? 0) + 1);
+/** Выполненная сделка засчитывается обеим сторонам: и блогеру, и компании. */
+export function recordDeal(...profileIds: string[]): void {
+  for (const id of profileIds) deals.set(id, (deals.get(id) ?? 0) + 1);
 }
 
 export function hasReview(orderId: string, side: 'company' | 'blogger'): boolean {
@@ -53,18 +54,19 @@ const toResponse = (r: MockReview): S['ReviewResponse'] => ({
   createdAt: r.createdAt,
 });
 
-const aboutBlogger = (profileId: string) => reviews.filter((r) => r.side === 'company' && r.targetProfileId === profileId);
+/** О блогере и о компании пишут разные стороны, id профилей не пересекаются — достаточно id. */
+const about = (profileId: string) => reviews.filter((r) => r.targetProfileId === profileId);
 
 export function trustFor(profileId: string): S['TrustResponse'] {
-  const list = aboutBlogger(profileId);
+  const list = about(profileId);
   const average = list.length === 0 ? null : Math.round((list.reduce((sum, r) => sum + r.rating, 0) / list.length) * 10) / 10;
   return { rating: average, reviews: list.length, completedDeals: deals.get(profileId) ?? 0 };
 }
 
-export const latestFor = (profileId: string, take = 3) => aboutBlogger(profileId).slice(0, take).map(toResponse);
+export const latestFor = (profileId: string, take = 3) => about(profileId).slice(0, take).map(toResponse);
 
 export function reviewsPage(profileId: string, page: number): S['ReviewsPageResponse'] {
-  const list = aboutBlogger(profileId);
+  const list = about(profileId);
   return { trust: trustFor(profileId), items: list.slice((page - 1) * 10, page * 10).map(toResponse), total: list.length, page, pageSize: 10 };
 }
 
@@ -73,5 +75,13 @@ export function mockReviews(profileId: string, ratings: number[], text = 'Пос
   ratings.forEach((rating, index) => {
     recordDeal(profileId);
     addReview({ orderId: `review-order-${profileId}-${index}`, side: 'company', targetProfileId: profileId, authorName: `Компания ${index + 1}`, rating, text });
+  });
+}
+
+/** Для тестов и демо: блогеры уже оценили компанию. */
+export function mockCompanyReviews(companyProfileId: string, ratings: number[], text = 'Понятная задача, на вопросы отвечали быстро.'): void {
+  ratings.forEach((rating, index) => {
+    recordDeal(companyProfileId);
+    addReview({ orderId: `company-review-${companyProfileId}-${index}`, side: 'blogger', targetProfileId: companyProfileId, authorName: `@blogger_${index + 1}`, rating, text });
   });
 }

@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Страница компании для блогеров: чем занимается, выполненные заказы, отзывы. Без телефона и реквизитов. */
+        get: operations["GetCompanyProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bloggers/{profileId}/reviews": {
         parameters: {
             query?: never;
@@ -96,6 +113,23 @@ export interface paths {
         };
         /** Отзывы компаний о блогере по оплаченным заказам, новые сверху, по 10. */
         get: operations["GetBloggerReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{profileId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отзывы блогеров о компании по выполненным заказам, новые сверху, по 10. */
+        get: operations["GetCompanyReviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2436,6 +2470,21 @@ export interface components {
             audience?: null | components["schemas"]["ChannelAudienceResponse"];
             availability?: null | components["schemas"]["DateRangeDto"][];
         };
+        PublicCompanyProfileResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            industry: string;
+            website: null | string;
+            city: null | string;
+            about: null | string;
+            typicalBudget: null | components["schemas"]["MoneyDto"];
+            logoUrl: null | string;
+            /** Format: date-time */
+            onPlatformSince: string;
+            trust: components["schemas"]["TrustResponse"];
+            latestReviews: components["schemas"]["ReviewResponse"][];
+        };
         PublishOrderRequest: {
             url: string;
         };
@@ -2903,7 +2952,80 @@ export interface operations {
             };
         };
     };
+    GetCompanyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCompanyProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetBloggerReviews: {
+        parameters: {
+            query?: {
+                page?: number | string;
+            };
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewsPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCompanyReviews: {
         parameters: {
             query?: {
                 page?: number | string;

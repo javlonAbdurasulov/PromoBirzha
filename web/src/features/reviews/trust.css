@@ -1,0 +1,12 @@
+/* Обычная строка, а не flex: на узком экране переносится по словам, оценка не отрывается от «из 5». */
+.trust-line {
+  display: block;
+  font-size: var(--text-sm);
+}
+.trust-line__star {
+  display: inline-block;
+  margin-right: var(--space-1);
+  vertical-align: -0.15em;
+  color: var(--saffron-deep);
+  fill: var(--saffron);
+}

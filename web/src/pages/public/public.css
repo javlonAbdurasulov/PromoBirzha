@@ -202,17 +202,6 @@
   color: var(--color-text-2);
 }
 
-.public__rating {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-}
-.public__star {
-  color: var(--saffron-deep);
-  fill: var(--saffron);
-}
 .public__count {
   font-size: var(--text-sm);
   font-weight: 600;
@@ -493,4 +482,72 @@
 .public-audience__who {
   margin: 0 0 var(--space-2);
   font-weight: 600;
+}
+
+/* Страница компании (ADR 0035). */
+.company-page__head {
+  grid-template-columns: 88px minmax(0, 1fr);
+  column-gap: var(--space-5);
+}
+.company-page__head > :not(.company-page__logo) {
+  grid-column: 2;
+}
+.company-page__logo {
+  grid-row: 1 / span 3;
+  width: 88px;
+  height: 88px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  object-fit: cover;
+  background: var(--color-surface);
+}
+.company-page__logo--empty {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-2);
+  font: 700 1.5rem / 1 var(--font-display);
+}
+.company-page__own {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ishkor-wash);
+  font-size: var(--text-sm);
+}
+.company-page__about {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.company-page__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-7);
+  margin: 0;
+}
+.company-page__facts dt {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.company-page__facts dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+}
+.company-page__facts .public__muted {
+  font-weight: 400;
+}
+.company-page__site {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ishkor-deep);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .company-page__head {
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+  .company-page__logo {
+    width: 64px;
+    height: 64px;
+  }
 }

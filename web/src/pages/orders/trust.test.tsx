@@ -244,6 +244,6 @@ describe('отзывы и рейтинг', () => {
     expect(await screen.findByRole('heading', { name: 'Оцените заказчика' })).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: '5 — отлично' }));
     await user.click(screen.getByRole('button', { name: 'Оставить отзыв' }));
-    expect(await screen.findByText('Вы оставили отзыв о заказчике.')).toBeInTheDocument();
+    expect(await screen.findByText('Вы оставили отзыв, он виден на странице компании.')).toBeInTheDocument();
   });
 });

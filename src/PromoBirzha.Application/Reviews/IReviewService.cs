@@ -9,4 +9,7 @@ public interface IReviewService
 
     /// <summary>Отзывы компаний о блогере, новые сверху.</summary>
     Task<Result<ReviewsPageResponse>> ForBloggerAsync(Guid profileId, int page, CancellationToken cancellationToken);
+
+    /// <summary>Отзывы блогеров о компании, новые сверху.</summary>
+    Task<Result<ReviewsPageResponse>> ForCompanyAsync(Guid profileId, int page, CancellationToken cancellationToken);
 }
