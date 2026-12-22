@@ -240,6 +240,17 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: задания и отклики (ADR 0036)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Выбор — принятый заказ по цене отклика, деньги заморожены, повтор не списывает второй раз, выплата за вычетом сбора | `TasksTests.Chosen_reply_becomes_a_paid_order…` |
+| Не хватило денег — ждёт оплаты; неоплаченный освобождает место | `TasksTests.Without_money_the_order_waits…` |
+| Два выбора на последнее место не проходят оба | `TasksTests.Two_choices_for_the_last_place…` |
+| Чужие цены и телефон не видны, чужое задание — 404 | `TasksTests.Bloggers_do_not_see_each_others_prices…` |
+| Подтверждённая площадка, свободный день, разумная цена, дневной лимит | `TasksTests.Reply_needs…`, `New_replies_are_limited…` |
+| Формы, лента, выбор, закрытие, подсказки блогеру | `pages/tasks/tasks.test.tsx` |
+
 ## Definition of Done: страница компании (ADR 0035)
 
 | Пункт | Чем подтверждается |

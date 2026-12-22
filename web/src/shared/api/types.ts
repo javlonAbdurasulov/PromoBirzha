@@ -105,3 +105,11 @@ export type AudienceLanguageCode = Schemas['AudienceLanguageCode'];
 export type AudienceLanguage = Schemas['AudienceLanguageDto'];
 export type ChannelAudience = Schemas['ChannelAudienceResponse'];
 export type GalleryImage = Schemas['GalleryImageDto'];
+
+// Задания (ADR 0036)
+export type AdTask = Schemas['AdTaskResponse'];
+export type AdTaskState = Schemas['AdTaskState'];
+export type AdTasksPage = Schemas['AdTasksPageResponse'];
+export type CreateAdTask = Schemas['CreateAdTaskRequest'];
+export type TaskReply = Schemas['TaskReplyResponse'];
+export type SaveTaskReply = Schemas['SaveTaskReplyRequest'];

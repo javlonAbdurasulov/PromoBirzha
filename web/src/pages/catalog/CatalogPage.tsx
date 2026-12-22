@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { BloggerRow, CATALOG_STATS_PERIOD } from '@/entities';
 import { catalogApi, catalogKeys, toSummary, type CatalogPage as Page } from '@/features/catalog/catalogApi';
 import {
@@ -28,6 +28,7 @@ import { ProfileLink } from '@/features/profile/ProfileLink';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AdFormatCode } from '@/shared/api/types';
+import { useSession } from '@/shared/auth';
 import { plural } from '@/shared/lib/format';
 import { prefersSavingData } from '@/shared/lib/network';
 import { Button, EmptyState, ErrorState, FormAlert, Select, Skeleton, useBackState } from '@/shared/ui';
@@ -111,12 +112,19 @@ export function CatalogPage() {
   };
 
   const active = activeFilterCount(filters);
+  const session = useSession();
+  const isCompany = session.status === 'authenticated' && session.user.role === 'company';
 
   return (
     <div className="page catalog">
       <header className="catalog__head">
         <h1 className="page__title">Блогеры</h1>
         <p className="page__lead">Выберите площадку и формат — сравним блогеров по одной цене и одному охвату.</p>
+        {isCompany && (
+          <p className="catalog__legend">
+            Не хотите искать сами? <Link to="/tasks/new">Разместите задание</Link> — блогеры откликнутся со своей ценой.
+          </p>
+        )}
       </header>
 
       <nav className="catalog__platforms" aria-label="Площадка">

@@ -21,7 +21,8 @@ export function UnsavedMark({ dirty, text = 'Есть несохранённые
 /** Спрашивает перед уходом, пока в какой-то форме есть несохранённые правки: и внутри сайта, и при закрытии вкладки. */
 export function UnsavedChangesGuard() {
   const unsaved = useSyncExternalStore(subscribeUnsaved, hasUnsaved, hasUnsaved);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => unsaved && currentLocation.pathname !== nextLocation.pathname);
+  // Спрашиваем хранилище в момент перехода: после «Сохранить» форма уводит со страницы раньше, чем перерисуется это окно.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => hasUnsaved() && currentLocation.pathname !== nextLocation.pathname);
 
   useEffect(() => {
     if (!unsaved) return;

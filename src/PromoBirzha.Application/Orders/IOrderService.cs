@@ -10,6 +10,9 @@ public interface IOrderService
 {
     Task<Result<OrderResponse>> CreateAsync(Guid companyUserId, CreateOrderRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Компания выбрала отклик на своё задание: сразу принятый заказ по цене блогера (ADR 0036).</summary>
+    Task<Result<OrderResponse>> ChooseReplyAsync(Guid companyUserId, Guid taskId, Guid replyId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OrderResponse>> ListAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<Result<OrderResponse>> GetAsync(Guid userId, Guid orderId, CancellationToken cancellationToken);

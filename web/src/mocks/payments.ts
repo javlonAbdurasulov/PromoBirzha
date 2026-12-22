@@ -638,6 +638,38 @@ export const paymentHandlers = [
   http.get('/api/admin/ledger/check', () => HttpResponse.json({ balanced: true, accountsSum: 0, mismatchedAccounts: 0 })),
 ];
 
+/** Компания выбрала отклик на задание (ADR 0036): заказ сразу принят; не хватило денег — ждёт оплаты. */
+export function placeTaskOrder(input: { task: S['AdTaskResponse']; reply: S['TaskReplyResponse']; bloggerProfileId: string; bloggerUserId: string }): Order {
+  const { task, reply } = input;
+  const price = BigInt(reply.price.amount);
+  const paid = balance(MOCK_COMPANY_ID) >= price;
+  const order = mockOrder({
+    status: paid ? 'accepted' : 'awaitingPayment',
+    companyName: task.company.name,
+    companyProfileId: task.company.profileId,
+    bloggerProfileId: input.bloggerProfileId,
+    handle: reply.handle,
+    platform: task.platform,
+    format: task.format,
+    ...orderMoney(price, 0n),
+    pinHours: null,
+    keepDays: task.keepDays,
+    publishOn: reply.publishOn,
+    topic: task.title,
+    brief: task.brief,
+    acceptedAt: now(),
+    paymentDue: !paid,
+    taskId: task.id,
+    viewerSide: 'company',
+  });
+  if (paid) move(MOCK_COMPANY_ID, -price, 'orderPayment', order.id);
+  const entry = orders.find((o) => o.body.id === order.id);
+  if (entry) entry.bloggerUserId = input.bloggerUserId;
+  return order;
+}
+
+export const orderStateOf = (orderId: string) => orders.find((o) => o.body.id === orderId)?.body.status ?? null;
+
 export const MOCK_COMPANY_ID = '0190f7a4-0000-7000-8000-000000000002';
 export const MOCK_BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
 

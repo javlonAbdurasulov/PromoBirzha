@@ -36,6 +36,7 @@ internal static class StatsSql
 
     /// <summary>
     /// Время ответа на заявки с <c>@since</c>: принял — до принятия, отказал — до отказа.
+    /// Заказы из заданий приняты в момент выбора: ответа блогера на заявку там нет, иначе значок «Быстро отвечает» доставался бы даром.
     /// Заявки, закрытые сайтом («день занят»), и те, на которые блогер не ответил, не считаются ответом.
     /// </summary>
     public static string Responses(bool oneBlogger) => $"""
@@ -46,6 +47,7 @@ internal static class StatsSql
                ) AS "MedianMinutes"
         FROM orders o
         WHERE o."CreatedAt" >= @since
+          AND o."TaskId" IS NULL
           AND (o."AcceptedAt" IS NOT NULL OR (o."Status" = 'Declined' AND o."CloseReason" IS DISTINCT FROM @dayTaken))
           {(oneBlogger ? "AND o.\"BloggerProfileId\" = @profile" : string.Empty)}
         GROUP BY o."BloggerProfileId"
