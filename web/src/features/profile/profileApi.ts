@@ -13,6 +13,7 @@ import type {
   PendingStatsReview,
   PriceItem,
   PublicBloggerProfile,
+  PublicCompanyProfile,
   SaveChannel,
   StatsReview,
   SubmitStatsReview,
@@ -37,6 +38,7 @@ export const profileKeys = {
   blogger: ['blogger', 'profile'] as const,
   company: ['company', 'profile'] as const,
   publicBlogger: (id: string) => ['bloggers', id] as const,
+  publicCompany: (id: string) => ['companies', id] as const,
   moderation: ['moderation', 'ownership'] as const,
   statsModeration: ['moderation', 'stats-reviews'] as const,
 };
@@ -104,6 +106,10 @@ export const profileApi = {
 
   publicBlogger: async (profileId: string): Promise<PublicBloggerProfile> =>
     required((await api.GET('/api/bloggers/{profileId}', { params: { path: { profileId } } })).data),
+
+  /** Страница компании для блогеров — только для вошедших (ADR 0035). */
+  publicCompany: async (profileId: string): Promise<PublicCompanyProfile> =>
+    required((await api.GET('/api/companies/{profileId}', { params: { path: { profileId } } })).data),
 
   ownCompany: (): Promise<CompanyProfile | null> => orNull(async () => required((await api.GET('/api/company/profile')).data)),
 

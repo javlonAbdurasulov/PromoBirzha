@@ -223,6 +223,20 @@ internal static class ProfileMapping
         Gallery: profile.GalleryFileIds.Select(FileUrls.Content).ToList(),
         IntroVideoUrl: MediaUrl(profile.IntroVideoFileId));
 
+    /// <summary>Что о компании видят блогеры: без телефона, юридического названия и ИНН.</summary>
+    public static PublicCompanyProfileResponse ToPublic(this CompanyProfile profile, Application.Reviews.TrustResponse trust, IReadOnlyList<Application.Reviews.ReviewResponse> latestReviews) => new(
+        profile.Id,
+        profile.Name,
+        profile.Industry,
+        profile.Website,
+        profile.City,
+        profile.About,
+        profile.TypicalBudget is { } budget ? MoneyDto.From(budget) : null,
+        MediaUrl(profile.LogoFileId),
+        profile.CreatedAt.UtcDateTime,
+        trust,
+        latestReviews);
+
     public static CompanyProfileResponse ToResponse(this CompanyProfile profile) => new(
         profile.Id,
         profile.Name,

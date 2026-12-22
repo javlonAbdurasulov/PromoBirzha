@@ -54,6 +54,7 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
+          { path: 'companies/:profileId', element: page(() => import('@/pages/public/CompanyPublicPage'), 'CompanyPublicPage') },
           { path: 'notifications', element: page(() => import('@/pages/notifications/NotificationsPage'), 'NotificationsPage') },
           {
             // Кабинет: разделы слева — профиль, настройки аккаунта, выход.

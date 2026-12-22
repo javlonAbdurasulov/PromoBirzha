@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { attachFiles, attachmentOf } from './files';
-import { findChannelOwner } from './profiles';
+import { DEMO_COMPANY_ID, findChannelOwner } from './profiles';
 import { addReview, hasReview, recordDeal, resetTrustMocks } from './trust';
 
 /**
@@ -355,7 +355,7 @@ export const paymentHandlers = [
     const order: Order = {
       id: newId(),
       status: 'awaitingBlogger',
-      companyProfileId: '0190f7a4-6666-7000-8000-000000000001',
+      companyProfileId: DEMO_COMPANY_ID,
       companyName: who.user.me.role === 'blogger' ? '@aziz_tech' : 'Kofe Lab',
       customerIsBlogger: who.user.me.role === 'blogger',
       bloggerProfileId: owner.profile.id,
@@ -470,7 +470,7 @@ export const paymentHandlers = [
     if (found.order.body.status !== 'published') return wrongStatus();
     found.order.body = { ...found.order.body, status: 'completed', closedAt: now() };
     release(found.order);
-    recordDeal(found.order.body.bloggerProfileId);
+    recordDeal(found.order.body.bloggerProfileId, found.order.body.companyProfileId);
     return HttpResponse.json(view(found.order, found.who.user.me.id));
   }),
 
@@ -553,7 +553,7 @@ export const paymentHandlers = [
       orderId: entry.body.id,
       side,
       targetProfileId: side === 'company' ? entry.body.bloggerProfileId : entry.body.companyProfileId,
-      authorName: side === 'company' ? entry.body.companyName : entry.body.bloggerName,
+      authorName: side === 'company' ? entry.body.companyName : `@${entry.body.handle}`,
       rating,
       text,
     });
@@ -588,7 +588,7 @@ export const paymentHandlers = [
     if (body['decision'] === 'blogger') {
       entry.body = { ...entry.body, status: 'completed', resolution: comment, closedAt: now() };
       release(entry);
-      recordDeal(entry.body.bloggerProfileId);
+      recordDeal(entry.body.bloggerProfileId, entry.body.companyProfileId);
     } else {
       entry.body = { ...entry.body, status: 'refunded', resolution: comment, closedAt: now() };
       move(entry.companyUserId, onlineOf(entry.body), 'orderRefund', entry.body.id);
@@ -647,7 +647,7 @@ export function mockOrder(overrides: Partial<Order> = {}): Order {
   const order: Order = {
     id: newId(),
     status: 'awaitingBlogger',
-    companyProfileId: '0190f7a4-6666-7000-8000-000000000001',
+    companyProfileId: DEMO_COMPANY_ID,
     companyName: 'Kofe Lab',
     bloggerProfileId: '0190f7a4-1111-7000-8000-000000000001',
     bloggerName: 'Дилноза Каримова',

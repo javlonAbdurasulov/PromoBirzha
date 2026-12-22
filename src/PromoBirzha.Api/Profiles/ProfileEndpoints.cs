@@ -33,6 +33,16 @@ public static class ProfileEndpoints
             .Produces<PublicBloggerProfileResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // Только вошедшим: страница нужна блогеру, который решает, брать ли заказ, а не всему интернету (ADR 0035).
+        app.MapGet("/api/companies/{profileId:guid}", async (Guid profileId, ICompanyProfileService service, CancellationToken ct) =>
+                (await service.GetPublicAsync(profileId, ct)).ToOk())
+            .RequireAuthorization()
+            .WithTags("Profiles")
+            .WithName("GetCompanyProfile")
+            .WithSummary("Страница компании для блогеров: чем занимается, выполненные заказы, отзывы. Без телефона и реквизитов.")
+            .Produces<PublicCompanyProfileResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         MapBlogger(app.MapGroup("/api/blogger").WithTags("Blogger profile").RequireAuthorization(AuthorizationPolicies.Blogger));
         MapCompany(app.MapGroup("/api/company").WithTags("Company profile").RequireAuthorization(AuthorizationPolicies.Company));
         MapModeration(app.MapGroup("/api/moderation").WithTags("Moderation").RequireAuthorization(AuthorizationPolicies.Staff));

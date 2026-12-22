@@ -14,6 +14,7 @@ import { freeDays, hasSpecialDays, slotsFor, type DaySlots } from '@/features/pr
 import { statsApi } from '@/features/stats/statsApi';
 import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
+import { TrustLine } from '@/features/reviews/TrustLine';
 import { toNumber } from '@/shared/api/required';
 import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
@@ -23,7 +24,7 @@ import { OrderDialog } from './OrderDialog';
 import { PortfolioGrid } from './PortfolioGrid';
 import { hasOverview } from '@/features/profile/overview';
 import { ProfileOverview } from './ProfileOverview';
-import { ReviewsSection, TrustLine } from './ReviewsSection';
+import { ReviewsSection } from './ReviewsSection';
 import './public.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -126,7 +127,7 @@ export function BloggerPublicPage() {
             ))}
           </ul>
         )}
-        <TrustLine profile={data} />
+        <TrustLine trust={data.trust} />
         <BadgeChips badges={data.badges ?? undefined} className="public__badges" />
         {data.hasVerifiedChannel && (
           <p className="public__trust">
@@ -179,7 +180,7 @@ export function BloggerPublicPage() {
       </section>
               </>
             )}
-            {tab === 'reviews' && <ReviewsSection profile={data} />}
+            {tab === 'reviews' && <ReviewsSection about="blogger" profile={data} />}
           </>
         )}
       </ProfileTabs>

@@ -9,6 +9,7 @@ using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Reviews;
 using PromoBirzha.Infrastructure.Notifications;
 using PromoBirzha.Infrastructure.Persistence;
+using PromoBirzha.Infrastructure.Profiles;
 using PromoBirzha.SharedKernel;
 
 namespace PromoBirzha.Infrastructure.Reviews;
@@ -42,7 +43,7 @@ internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, No
 
         db.Reviews.Add(review.Value);
 
-        // Отзыв видит вторая сторона сделки: о блогере — в его профиле, о компании — в карточке заказа.
+        // Отзыв видит вторая сторона сделки: о блогере — в его профиле, о компании — на её странице.
         var written = review.Value;
         var recipient = side == OrderSide.Company ? order.BloggerUserId : order.CompanyUserId;
         var quote = string.IsNullOrWhiteSpace(written.Text) ? string.Empty : $"\n«{written.Text}»";
@@ -70,7 +71,7 @@ internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, No
 
     public async Task<Result<ReviewsPageResponse>> ForBloggerAsync(Guid profileId, int page, CancellationToken cancellationToken)
     {
-        if (page is < 1 or > 500)
+        if (!PageIsValid(page))
         {
             return Result.Failure<ReviewsPageResponse>(FieldErrors.Single("page", "Число от 1 до 500."));
         }
@@ -81,8 +82,31 @@ internal sealed class ReviewService(AppDbContext db, IOrderRealtime realtime, No
         }
 
         var trust = await TrustQueries.ForBloggerAsync(db, profileId, cancellationToken);
+        return await PageAsync(profileId, OrderSide.Company, trust, page, cancellationToken);
+    }
+
+    public async Task<Result<ReviewsPageResponse>> ForCompanyAsync(Guid profileId, int page, CancellationToken cancellationToken)
+    {
+        if (!PageIsValid(page))
+        {
+            return Result.Failure<ReviewsPageResponse>(FieldErrors.Single("page", "Число от 1 до 500."));
+        }
+
+        if (!await db.CompanyProfiles.Active(db).AnyAsync(p => p.Id == profileId, cancellationToken))
+        {
+            return Result.Failure<ReviewsPageResponse>(ProfileErrors.ProfileNotFound);
+        }
+
+        var trust = await TrustQueries.ForCompanyAsync(db, profileId, cancellationToken);
+        return await PageAsync(profileId, OrderSide.Blogger, trust, page, cancellationToken);
+    }
+
+    private static bool PageIsValid(int page) => page is >= 1 and <= 500;
+
+    private async Task<Result<ReviewsPageResponse>> PageAsync(Guid profileId, OrderSide author, TrustResponse trust, int page, CancellationToken cancellationToken)
+    {
         var items = await db.Reviews.AsNoTracking()
-            .Where(r => r.TargetProfileId == profileId && r.Side == OrderSide.Company)
+            .Where(r => r.TargetProfileId == profileId && r.Side == author)
             .OrderByDescending(r => r.CreatedAt)
             .Skip((page - 1) * PageSize)
             .Take(PageSize)
@@ -116,10 +140,16 @@ internal static class TrustQueries
         return new TrustResponse(Round(average), count, deals);
     }
 
-    public static async Task<IReadOnlyList<ReviewResponse>> LatestForBloggerAsync(AppDbContext db, Guid profileId, int take, CancellationToken cancellationToken)
+    public static Task<IReadOnlyList<ReviewResponse>> LatestForBloggerAsync(AppDbContext db, Guid profileId, int take, CancellationToken cancellationToken) =>
+        LatestAsync(db, profileId, OrderSide.Company, take, cancellationToken);
+
+    public static Task<IReadOnlyList<ReviewResponse>> LatestForCompanyAsync(AppDbContext db, Guid companyProfileId, int take, CancellationToken cancellationToken) =>
+        LatestAsync(db, companyProfileId, OrderSide.Blogger, take, cancellationToken);
+
+    private static async Task<IReadOnlyList<ReviewResponse>> LatestAsync(AppDbContext db, Guid profileId, OrderSide author, int take, CancellationToken cancellationToken)
     {
         var items = await db.Reviews.AsNoTracking()
-            .Where(r => r.TargetProfileId == profileId && r.Side == OrderSide.Company)
+            .Where(r => r.TargetProfileId == profileId && r.Side == author)
             .OrderByDescending(r => r.CreatedAt)
             .Take(take)
             .ToListAsync(cancellationToken);

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PromoBirzha.Infrastructure.Persistence;
 using static PromoBirzha.Api.IntegrationTests.MoneyTestKit;
 using static PromoBirzha.Api.IntegrationTests.ProfileTestKit;
 
@@ -272,6 +275,68 @@ public sealed class TrustTests(PostgresFixture postgres)
         Assert.Equal(1, row.GetProperty("trust").GetProperty("completedDeals").GetInt32());
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.Http.GetAsync($"/api/bloggers/{Guid.NewGuid()}/reviews")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Company_page_shows_deals_and_blogger_reviews_without_private_details()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var (company, offer, orderId) = await PublishedAsync(api, client);
+        var companyId = (await OrderAsync(client, offer.Blogger.Token, orderId)).GetProperty("companyProfileId").GetString();
+        var requisites = await client.SendAsync(HttpMethod.Put, "/api/company/requisites", company.Token, new { legalName = "ООО Kofe Lab", tin = "309876543" });
+        Assert.Equal(HttpStatusCode.OK, requisites.StatusCode);
+
+        // До первой сделки: рейтинга нет, а не ноль.
+        var before = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}", offer.Blogger.Token));
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("trust").GetProperty("rating").ValueKind);
+        Assert.Equal(0, before.GetProperty("trust").GetProperty("completedDeals").GetInt32());
+
+        await ActAsync(client, company, orderId, "confirm");
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/review", company.Token, new { rating = 2, text = "О блогере." })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(HttpMethod.Post, $"/api/orders/{orderId}/review", offer.Blogger.Token, new { rating = 5, text = "Понятная задача, ответили быстро." })).StatusCode);
+
+        var response = await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}", offer.Blogger.Token);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("998901234567", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("309876543", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("legalName", body, StringComparison.Ordinal);
+        var page = JsonDocument.Parse(body).RootElement;
+        Assert.Equal("Kofe Lab", page.GetProperty("name").GetString());
+        Assert.Equal(5.0m, page.GetProperty("trust").GetProperty("rating").GetDecimal());
+        Assert.Equal(1, page.GetProperty("trust").GetProperty("reviews").GetInt32());
+        Assert.Equal(1, page.GetProperty("trust").GetProperty("completedDeals").GetInt32());
+        var latest = Assert.Single(page.GetProperty("latestReviews").EnumerateArray());
+        Assert.Equal("Понятная задача, ответили быстро.", latest.GetProperty("text").GetString());
+        Assert.StartsWith("@", latest.GetProperty("authorName").GetString(), StringComparison.Ordinal);
+
+        var reviews = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}/reviews", offer.Blogger.Token));
+        Assert.Equal(1, reviews.GetProperty("total").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}/reviews?page=0", offer.Blogger.Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Company_page_is_for_signed_in_users_and_disappears_with_the_account()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var (_, offer, orderId) = await PublishedAsync(api, client);
+        var companyId = Guid.Parse((await OrderAsync(client, offer.Blogger.Token, orderId)).GetProperty("companyProfileId").GetString()!);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.Http.GetAsync($"/api/companies/{companyId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.Http.GetAsync($"/api/companies/{companyId}/reviews")).StatusCode);
+        // Профиль блогера — не страница компании.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Get, $"/api/companies/{offer.ProfileId}", offer.Blogger.Token)).StatusCode);
+
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var userId = await db.CompanyProfiles.Where(p => p.Id == companyId).Select(p => p.UserId).SingleAsync();
+            await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.DeletedAt, (DateTimeOffset?)DateTimeOffset.UtcNow));
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}", offer.Blogger.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(HttpMethod.Get, $"/api/companies/{companyId}/reviews", offer.Blogger.Token)).StatusCode);
     }
 
     [Fact]

@@ -81,6 +81,16 @@ public static class OrderTrustEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        app.MapGet("/api/companies/{profileId:guid}/reviews", async (Guid profileId, int? page, IReviewService reviews, CancellationToken ct) =>
+                (await reviews.ForCompanyAsync(profileId, page ?? 1, ct)).ToOk())
+            .RequireAuthorization()
+            .WithTags("Profiles")
+            .WithName("GetCompanyReviews")
+            .WithSummary("Отзывы блогеров о компании по выполненным заказам, новые сверху, по 10.")
+            .Produces<ReviewsPageResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         var staff = app.MapGroup("/api/admin/disputes").WithTags("Moderation").RequireAuthorization(AuthorizationPolicies.Staff);
 
         staff.MapGet("/", async (IOrderService service, CancellationToken ct) => Results.Ok(await service.DisputesAsync(ct)))
