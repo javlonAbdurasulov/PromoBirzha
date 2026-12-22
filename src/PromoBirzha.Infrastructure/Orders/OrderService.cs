@@ -131,7 +131,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше сегодняшнего (по Ташкенту) и не дальше чем через год."));
             }
 
-            var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, cancellationToken);
+            var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, fromTask: false, cancellationToken);
             if (slot.IsFailure)
             {
                 return Result.Failure<Order>(slot.Error);
@@ -269,7 +269,7 @@ internal sealed partial class OrderService(
             }
 
             var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
-            var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, cancellationToken);
+            var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.TaskId is not null, cancellationToken);
             if (slot.IsFailure)
             {
                 return Result.Failure<Order>(slot.Error);
@@ -353,7 +353,7 @@ internal sealed partial class OrderService(
                 }
 
                 var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
-                var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, cancellationToken);
+                var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.TaskId is not null, cancellationToken);
                 if (slot.IsFailure)
                 {
                     return Result.Failure<Order>(slot.Error);
@@ -389,8 +389,9 @@ internal sealed partial class OrderService(
     /// <summary>
     /// Свободные места в дне для площадки и формата: день отмечен свободным, а оплаченных заказов меньше, чем «реклам в день»
     /// у цены (ADR 0023) или особое число на этот день. Возвращает, сколько мест свободно до этого заказа.
+    /// Заказ из задания (<paramref name="fromTask"/>) возможен и для формата, которого нет в прайсе: тогда место в дне одно.
     /// </summary>
-    private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, CancellationToken cancellationToken)
+    private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, bool fromTask, CancellationToken cancellationToken)
     {
         if (!profile.IsFreeOn(channelId, day))
         {
@@ -398,6 +399,11 @@ internal sealed partial class OrderService(
         }
 
         var limit = profile.DailyLimitOn(channelId, format, day);
+        if (fromTask && limit == 0)
+        {
+            limit = 1;
+        }
+
         var taken = await db.Orders.TakingSlot()
             .CountAsync(o => o.ChannelId == channelId && o.Format == format && o.PublishOn == day, cancellationToken);
         return taken >= limit ? Result.Failure<int>(OrderErrors.DayNotFree) : Result.Success(limit - taken);
@@ -1083,7 +1089,7 @@ internal sealed partial class OrderService(
     private DateOnly PlatformToday(DateTimeOffset now) => ProfileValidation.Today(Market.DefaultTimeZone, now);
 
     /// <summary>Начало дня по времени платформы, в UTC: PostgreSQL хранит timestamptz только с нулевым смещением.</summary>
-    private static DateTimeOffset StartOfDay(DateOnly day, string timeZoneId)
+    internal static DateTimeOffset StartOfDay(DateOnly day, string timeZoneId)
     {
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var found) ? found : TimeZoneInfo.Utc;
         var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
@@ -1216,7 +1222,8 @@ internal sealed partial class OrderService(
             order.PayBy?.UtcDateTime,
             order.PaymentDue,
             order.CustomerIsBlogger,
-            view.Side);
+            view.Side,
+            order.TaskId);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

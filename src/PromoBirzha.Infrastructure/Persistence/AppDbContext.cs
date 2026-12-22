@@ -6,6 +6,7 @@ using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
 using PromoBirzha.Domain.Reviews;
+using PromoBirzha.Domain.Tasks;
 using PromoBirzha.Domain.Users;
 using PromoBirzha.Infrastructure.Messaging;
 
@@ -38,6 +39,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<OrderMessage> OrderMessages => Set<OrderMessage>();
 
     public DbSet<OrderReadMark> OrderReadMarks => Set<OrderReadMark>();
+
+    public DbSet<AdTask> AdTasks => Set<AdTask>();
+
+    public DbSet<TaskReply> TaskReplies => Set<TaskReply>();
 
     public DbSet<Review> Reviews => Set<Review>();
 

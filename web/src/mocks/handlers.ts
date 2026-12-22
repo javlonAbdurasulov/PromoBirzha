@@ -6,6 +6,7 @@ import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
 import { portfolioHandlers, profileHandlers } from './profiles';
 import { statsHandlers } from './stats';
+import { taskHandlers } from './tasks';
 
 /**
  * Заглушки API для разработки фронта, пока бэкенд фазы ещё не готов.
@@ -21,4 +22,5 @@ export const handlers = [
   ...paymentHandlers,
   ...notificationHandlers,
   ...statsHandlers,
+  ...taskHandlers,
 ];

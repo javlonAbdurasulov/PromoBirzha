@@ -59,6 +59,15 @@ internal static class AccountExport
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
 
+        var tasks = await db.AdTasks.AsNoTracking()
+            .Where(t => t.CompanyUserId == userId)
+            .OrderBy(t => t.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var taskReplies = await db.TaskReplies.AsNoTracking()
+            .Where(r => r.BloggerUserId == userId)
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+
         var messages = await db.OrderMessages.AsNoTracking()
             .Where(m => m.AuthorUserId == userId)
             .OrderBy(m => m.CreatedAt)
@@ -189,6 +198,8 @@ internal static class AccountExport
                 o.CreatedAt,
                 o.ClosedAt,
             }),
+            tasks = tasks.Select(t => new { t.Id, t.Title, t.Brief, t.Topic, t.Platform, t.Format, t.BloggersNeeded, budget = Sums(t.BudgetMinor), t.Currency, t.PublishBy, t.KeepDays, t.Status, t.CreatedAt }),
+            taskReplies = taskReplies.Select(r => new { r.TaskId, r.Handle, price = Sums(r.PriceMinor), r.PublishOn, r.Message, r.Status, r.OrderId, r.CreatedAt }),
             messages,
             reviewsWritten,
             reviewsAboutYou = reviewsAbout,

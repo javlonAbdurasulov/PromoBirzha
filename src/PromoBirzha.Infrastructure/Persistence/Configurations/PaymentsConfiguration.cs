@@ -135,6 +135,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasOne<User>().WithMany().HasForeignKey(o => o.CompanyUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(o => o.BloggerUserId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Domain.Tasks.AdTask>().WithMany().HasForeignKey(o => o.TaskId).OnDelete(DeleteBehavior.Restrict);
+
         // Повтор того же запроса компании возвращает тот же заказ.
         builder.HasIndex(o => new { o.CompanyUserId, o.RequestId }).IsUnique();
         builder.HasIndex(o => o.BloggerUserId);

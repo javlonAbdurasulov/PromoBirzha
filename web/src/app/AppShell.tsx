@@ -70,7 +70,7 @@ export function AccountMenu() {
   const { user } = session;
   const party = user.role === 'blogger' || user.role === 'company';
 
-  // Каждый день: каталог, заказы, баланс, уведомления. Профиль, настройки и выход — в кабинете (кнопка с именем).
+  // Каждый день: каталог, задания, заказы, баланс, уведомления. Профиль, настройки и выход — в кабинете (кнопка с именем).
   return (
     <nav className="appbar__nav" aria-label="Аккаунт">
       <NavLink to="/catalog" className="appbar__link">
@@ -78,6 +78,9 @@ export function AccountMenu() {
       </NavLink>
       {party && (
         <>
+          <NavLink to="/tasks" className="appbar__link">
+            Задания
+          </NavLink>
           <NavLink to="/orders" className="appbar__link">
             Заказы
             <OrderCounters role={user.role} />

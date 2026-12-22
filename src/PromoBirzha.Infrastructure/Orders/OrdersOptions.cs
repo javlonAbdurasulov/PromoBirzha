@@ -21,6 +21,10 @@ public sealed class OrdersOptions
     [Range(1, 336)]
     public int ConfirmHours { get; set; } = 72;
 
+    /// <summary>Сколько новых откликов на задания блогер может отправить за день (ADR 0036) — от рассылки всем подряд.</summary>
+    [Range(1, 1000)]
+    public int TaskRepliesPerDay { get; set; } = 10;
+
     /// <summary>Как часто фоновая задача проверяет сроки.</summary>
     [Range(5, 3600)]
     public int SweepIntervalSeconds { get; set; } = 60;

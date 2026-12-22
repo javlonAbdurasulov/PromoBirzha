@@ -85,6 +85,11 @@ export function OrderPage() {
               </p>
             )}
             <p className="order__brief">{data.brief}</p>
+            {data.taskId && (
+              <p className="order__muted">
+                Заказ из задания, цену назвал блогер. <Link to={`/tasks/${data.taskId}`} state={back}>Открыть задание</Link>
+              </p>
+            )}
             <AdMarking role={role} companyName={data.companyName} />
           </Card>
           {data.disputeReason && data.status !== 'disputed' && <DisputeOutcome order={data} />}

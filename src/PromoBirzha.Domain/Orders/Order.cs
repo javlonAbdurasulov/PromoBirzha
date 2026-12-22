@@ -92,6 +92,7 @@ public sealed class Order : Entity
         Topic = draft.Topic;
         CompanyPhone = draft.CompanyPhone;
         CustomerIsBlogger = draft.CustomerIsBlogger;
+        TaskId = draft.TaskId;
         PaymentDue = true;
         Status = OrderStatus.AwaitingBlogger;
         CreatedAt = now;
@@ -157,6 +158,12 @@ public sealed class Order : Entity
     /// блогера, а <see cref="CompanyName"/> — его @основной аккаунт.
     /// </summary>
     public bool CustomerIsBlogger { get; private set; }
+
+    /// <summary>
+    /// Задание, из которого появился заказ (ADR 0036): цену и день назвал блогер в отклике, прайс не участвует.
+    /// null — обычная заявка.
+    /// </summary>
+    public Guid? TaskId { get; private set; }
 
     /// <summary>
     /// Деньги ещё не заморожены: заявка ждёт ответа или оплаты. Тогда при отказе, отмене и просрочке возвращать нечего.
@@ -465,4 +472,5 @@ public sealed record OrderDraft(
     string Brief,
     string? Topic = null,
     string? CompanyPhone = null,
-    bool CustomerIsBlogger = false);
+    bool CustomerIsBlogger = false,
+    Guid? TaskId = null);

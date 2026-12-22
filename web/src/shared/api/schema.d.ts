@@ -1461,6 +1461,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Лента открытых заданий для блогера, новые сверху, по 20. */
+        get: operations["GetTasksFeed"];
+        put?: never;
+        /** Разместить задание. Деньги не списываются: замораживаются, когда компания выберет блогера. */
+        post: operations["CreateTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Задания своей компании: открытые сверху. */
+        get: operations["GetMyTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/replied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Задания, на которые блогер откликнулся. */
+        get: operations["GetRepliedTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Задание: компании — только своё, блогеру — любое, вместе со своим откликом. */
+        get: operations["GetTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отклики на своё задание. Блогеры цен друг друга не видят. */
+        get: operations["GetTaskReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/my-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Откликнуться своей ценой и днём или изменить отклик, пока компания не решила. Новых откликов — не больше 10 в день. */
+        put: operations["SaveMyTaskReply"];
+        post?: never;
+        delete: operations["WithdrawMyTaskReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/replies/{replyId}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Выбрать блогера: создаётся принятый заказ, деньги замораживаются. Не хватило — заказ ждёт оплаты. */
+        post: operations["ChooseTaskReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/replies/{replyId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclineTaskReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -1722,6 +1874,57 @@ export interface components {
         };
         /** @enum {unknown} */
         AdFormatCode: "post" | "story" | "video";
+        AdTaskCompanyResponse: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            industry: string;
+            city: null | string;
+            logoUrl: null | string;
+            trust: components["schemas"]["TrustResponse"];
+        };
+        AdTaskResponse: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["AdTaskState"];
+            title: string;
+            brief: string;
+            topic: components["schemas"]["TopicCode"];
+            platform: components["schemas"]["PlatformCode"];
+            format: components["schemas"]["AdFormatCode"];
+            /** Format: int32 */
+            bloggersNeeded: number | string;
+            /** Format: int32 */
+            bloggersChosen: number | string;
+            budget: components["schemas"]["MoneyDto"];
+            /** Format: int32 */
+            keepDays: null | number | string;
+            /** Format: date */
+            publishBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: int32 */
+            replies: number | string;
+            /** Format: int32 */
+            waiting: null | number | string;
+            company: components["schemas"]["AdTaskCompanyResponse"];
+            myReply?: null | components["schemas"]["TaskReplyResponse"];
+        };
+        AdTasksPageResponse: {
+            items: components["schemas"]["AdTaskResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            repliesLeftToday: number | string;
+        };
+        /** @enum {unknown} */
+        AdTaskState: "open" | "filled" | "closed" | "expired";
         ApproveStatsReviewRequest: {
             /** Format: int64 */
             subscribers: number | string;
@@ -1925,6 +2128,22 @@ export interface components {
         };
         /** @enum {unknown} */
         ContentLanguageCode: "uzbek" | "russian" | "english";
+        CreateAdTaskRequest: {
+            /** Format: uuid */
+            requestId: string;
+            title: string;
+            brief: string;
+            topic: components["schemas"]["TopicCode"];
+            platform: components["schemas"]["PlatformCode"];
+            format: components["schemas"]["AdFormatCode"];
+            /** Format: int32 */
+            bloggersNeeded: number | string;
+            budget: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishBy: string;
+            /** Format: int32 */
+            keepDays?: null | number | string;
+        };
         CreateOrderRequest: {
             /** Format: uuid */
             requestId: string;
@@ -2244,6 +2463,8 @@ export interface components {
             /** @default false */
             customerIsBlogger: boolean;
             viewerSide?: null | components["schemas"]["OrderSideCode"];
+            /** Format: uuid */
+            taskId?: null | string;
         };
         /** @enum {unknown} */
         OrderSideCode: "company" | "blogger" | "staff" | null;
@@ -2596,6 +2817,14 @@ export interface components {
             legalName: null | string;
             tin: null | string;
         };
+        SaveTaskReplyRequest: {
+            /** Format: uuid */
+            channelId: string;
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            message?: null | string;
+        };
         SearchPlaceResponse: {
             platform: components["schemas"]["PlatformCode"];
             format: components["schemas"]["AdFormatCode"];
@@ -2732,6 +2961,36 @@ export interface components {
             note: null | string;
             audience?: null | components["schemas"]["AudienceDto"];
         };
+        TaskReplyBloggerResponse: {
+            /** Format: uuid */
+            profileId: string;
+            niche: string;
+            city: null | string;
+            avatarUrl: null | string;
+            channelUrl: string;
+            stats: null | components["schemas"]["ChannelStatsResponse"];
+            trust: components["schemas"]["TrustResponse"];
+        };
+        TaskReplyResponse: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["TaskReplyState"];
+            /** Format: uuid */
+            channelId: string;
+            handle: string;
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            message: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            orderId: null | string;
+            orderState: null | components["schemas"]["OrderState"];
+            blogger?: null | components["schemas"]["TaskReplyBloggerResponse"];
+        };
+        /** @enum {unknown} */
+        TaskReplyState: "sent" | "chosen" | "declined" | "withdrawn";
         TelegramLinkResponse: {
             url: string;
             /** Format: date-time */
@@ -6680,6 +6939,396 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTasksFeed: {
+        parameters: {
+            query?: {
+                platform?: string;
+                topic?: string;
+                page?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTasksPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"][];
+                };
+            };
+        };
+    };
+    GetRepliedTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"][];
+                };
+            };
+        };
+    };
+    GetTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTaskReplies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReplyResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveMyTaskReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTaskReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawMyTaskReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdTaskResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseTaskReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                replyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeclineTaskReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                replyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

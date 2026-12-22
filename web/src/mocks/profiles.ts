@@ -51,6 +51,10 @@ function toPublicCompany(company: Company): S['PublicCompanyProfileResponse'] {
   };
 }
 
+/** Анкета вошедшей компании; в заглушках без анкеты — null. */
+export const ownCompanyOf = (userId: string) => companies.get(userId) ?? null;
+export const ownBloggerOf = (userId: string) => own.get(userId) ?? null;
+
 const findCompany = (id: unknown) => [demoCompany, ...companies.values()].find((c) => c.id === id);
 
 export const DEMO_BLOGGER_ID = '0190f7a4-1111-7000-8000-000000000001';
@@ -277,6 +281,20 @@ export function mockOwnProfile(userId: string, patch: Partial<OwnProfile> = {}):
   };
   own.set(userId, profile);
   return profile;
+}
+
+/** Для тестов и демо: у блогера есть подтверждённый Telegram со свободными днями — можно откликаться на задания. */
+export function mockVerifiedBlogger(userId: string, patch: Partial<OwnChannel> = {}): OwnProfile {
+  const source = demo.channels.find((c) => c.platform === 'telegram') as OwnChannel;
+  const channel: OwnChannel = {
+    ...source,
+    id: newId(),
+    handle: 'aziz_tech',
+    url: URLS.telegram('aziz_tech'),
+    ownership: { ...source.ownership, status: 'verified', rejectReason: null },
+    ...patch,
+  };
+  return mockOwnProfile(userId, { channels: [channel], availability: channel.availability ?? [], hasVerifiedChannel: channel.ownership.status === 'verified' });
 }
 
 const conflict = () => problem(409, 'profile.version_conflict', 'Профиль изменился в другой вкладке. Обновите страницу.');

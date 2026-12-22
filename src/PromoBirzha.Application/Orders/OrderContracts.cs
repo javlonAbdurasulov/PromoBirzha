@@ -89,6 +89,7 @@ public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, 
 /// <c>paymentDue</c> — деньги ещё не заморожены; <c>payBy</c> — до какого момента компании оплатить принятую заявку.
 /// <c>customerIsBlogger</c> — заказчик блогер (тогда <c>companyProfileId</c> — его профиль блогера);
 /// <c>viewerSide</c> — кем смотрящий приходится заказу: <c>company</c> (заказчик), <c>blogger</c> (исполнитель) или <c>staff</c>.
+/// <c>taskId</c> — задание, из которого появился заказ (цену назвал блогер в отклике); null — обычная заявка.
 /// <c>respondBy</c> — до какого момента блогер должен ответить; <c>autoCompleteAt</c> — когда деньги уйдут блогеру,
 /// если компания не подтвердит пост раньше.
 /// </summary>
@@ -131,4 +132,5 @@ public sealed record OrderResponse(
     DateTime? PayBy = null,
     bool PaymentDue = false,
     bool CustomerIsBlogger = false,
-    OrderSideCode? ViewerSide = null);
+    OrderSideCode? ViewerSide = null,
+    Guid? TaskId = null);

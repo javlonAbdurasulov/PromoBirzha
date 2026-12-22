@@ -11,6 +11,7 @@ using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Tasks;
 using PromoBirzha.Domain.Users;
 using PromoBirzha.Infrastructure.Persistence;
 using PromoBirzha.SharedKernel;
@@ -779,6 +780,14 @@ internal sealed partial class AuthService(
         await db.Orders
             .Where(o => o.CompanyUserId == userId && o.CompanyPhone != null)
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.CompanyPhone, (string?)null), cancellationToken);
+
+        // Задания компании закрываются, отклики блогера без заказа исчезают: по ним уже никто не ответит (ADR 0036).
+        await db.AdTasks
+            .Where(t => t.CompanyUserId == userId && t.Status == AdTaskStatus.Open)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, AdTaskStatus.Closed).SetProperty(t => t.ClosedAt, (DateTimeOffset?)now), cancellationToken);
+        await db.TaskReplies
+            .Where(r => r.BloggerUserId == userId && r.OrderId == null)
+            .ExecuteDeleteAsync(cancellationToken);
 
         // В отзывах, которые человек оставил, вместо имени — «Аккаунт удалён». Оценка и текст остаются у того, о ком отзыв.
         await db.Reviews

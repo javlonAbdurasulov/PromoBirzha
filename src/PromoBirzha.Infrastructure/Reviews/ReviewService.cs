@@ -140,6 +140,31 @@ internal static class TrustQueries
         return new TrustResponse(Round(average), count, deals);
     }
 
+    /// <summary>
+    /// Доверие сразу к нескольким профилям — для списков, двумя запросами вместо трёх на каждый.
+    /// <paramref name="author"/> — кто пишет отзывы: компании о блогерах или блогеры о компаниях.
+    /// </summary>
+    public static async Task<Dictionary<Guid, TrustResponse>> ForManyAsync(AppDbContext db, IReadOnlyCollection<Guid> profileIds, OrderSide author, CancellationToken cancellationToken)
+    {
+        var ids = profileIds.Distinct().ToList();
+        var reviews = await db.Reviews.AsNoTracking()
+            .Where(r => ids.Contains(r.TargetProfileId) && r.Side == author)
+            .GroupBy(r => r.TargetProfileId)
+            .Select(g => new { Id = g.Key, Count = g.Count(), Average = g.Average(r => (double)r.Rating) })
+            .ToDictionaryAsync(x => x.Id, cancellationToken);
+        var completed = db.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Completed);
+        var deals = await (author == OrderSide.Company
+                ? completed.Where(o => ids.Contains(o.BloggerProfileId)).GroupBy(o => o.BloggerProfileId)
+                : completed.Where(o => ids.Contains(o.CompanyProfileId)).GroupBy(o => o.CompanyProfileId))
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, cancellationToken);
+        return ids.ToDictionary(id => id, id =>
+        {
+            var about = reviews.GetValueOrDefault(id);
+            return new TrustResponse(Round(about?.Average), about?.Count ?? 0, deals.GetValueOrDefault(id));
+        });
+    }
+
     public static Task<IReadOnlyList<ReviewResponse>> LatestForBloggerAsync(AppDbContext db, Guid profileId, int take, CancellationToken cancellationToken) =>
         LatestAsync(db, profileId, OrderSide.Company, take, cancellationToken);
 
