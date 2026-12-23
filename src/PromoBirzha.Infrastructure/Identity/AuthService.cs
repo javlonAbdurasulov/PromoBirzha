@@ -789,6 +789,11 @@ internal sealed partial class AuthService(
             .Where(r => r.BloggerUserId == userId && r.OrderId == null)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Избранное: и своё, и то, где сохранили удалённого блогера (ADR 0037).
+        await db.SavedBloggers
+            .Where(s => s.UserId == userId || db.BloggerProfiles.Any(p => p.Id == s.BloggerProfileId && p.UserId == userId))
+            .ExecuteDeleteAsync(cancellationToken);
+
         // В отзывах, которые человек оставил, вместо имени — «Аккаунт удалён». Оценка и текст остаются у того, о ком отзыв.
         await db.Reviews
             .Where(r => r.AuthorUserId == userId)

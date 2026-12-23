@@ -1223,7 +1223,8 @@ internal sealed partial class OrderService(
             order.PaymentDue,
             order.CustomerIsBlogger,
             view.Side,
-            order.TaskId);
+            order.TaskId,
+            order.ChannelId);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

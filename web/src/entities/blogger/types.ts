@@ -26,8 +26,8 @@ export interface BloggerSummary {
   /** null — у блогера ещё нет отзывов по сделкам. */
   rating: { value: number; reviews: number } | null;
   dealsCount: number;
-  /** Цена формата, выбранного в фильтре каталога. */
-  price: Money;
+  /** Цена формата, выбранного в фильтре каталога. null — цен сейчас нет (бывает в «Моих блогерах»). */
+  price: Money | null;
   /** Условия цены коротко: «закреп 24 ч, не удалять 7 дней». */
   priceTerms: string | null;
   /** Ближайшая свободная дата (DateOnly). null — свободных дат нет. */

@@ -40,6 +40,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<OrderReadMark> OrderReadMarks => Set<OrderReadMark>();
 
+    public DbSet<SavedBlogger> SavedBloggers => Set<SavedBlogger>();
+
     public DbSet<AdTask> AdTasks => Set<AdTask>();
 
     public DbSet<TaskReply> TaskReplies => Set<TaskReply>();

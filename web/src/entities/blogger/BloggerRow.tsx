@@ -23,13 +23,15 @@ export interface BloggerRowProps {
   action: ReactNode;
   /** Уровень заголовка с именем: в каталоге под h1 страницы идут h2. */
   headingLevel?: 2 | 3;
+  /** Строка о ваших отношениях с блогером: «2 сделки с вами». */
+  note?: string | undefined;
 }
 
 /**
  * Строка каталога: один блогер на строку, три блока — кто, охват, цена и действие.
  * Правила: docs/blogger-info-principles.md.
  */
-export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProps) {
+export function BloggerRow({ blogger, action, headingLevel = 3, note }: BloggerRowProps) {
   const headingId = `blogger-${blogger.id}`;
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const period = blogger.statsPeriodDays;
@@ -67,6 +69,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
               `Новый на платформе, ${plural(blogger.dealsCount, DEALS)}`
             )}
           </p>
+          {note && <p className="blogger-row__meta">{note}</p>}
           <BadgeChips badges={blogger.badges} className="blogger-row__badges" />
         </div>
       </div>
@@ -88,7 +91,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3 }: BloggerRowProp
       </div>
 
       <div className="blogger-row__offer">
-        <p className="blogger-row__price">{formatPrice(blogger.price)}</p>
+        <p className="blogger-row__price">{blogger.price ? formatPrice(blogger.price) : 'Цены не указаны'}</p>
         {blogger.priceTerms && <p className="blogger-row__terms">{blogger.priceTerms}</p>}
         <p className="blogger-row__date">
           {blogger.nearestFreeDate ? `свободно с ${formatDayMonthShort(blogger.nearestFreeDate)}` : 'нет свободных дат'}

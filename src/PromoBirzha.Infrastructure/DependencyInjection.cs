@@ -276,6 +276,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IOrderChatService, OrderChatService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<Application.Saved.IMyBloggersService, Saved.MyBloggersService>();
         services.AddScoped<Application.Tasks.IAdTaskService, Tasks.AdTaskService>();
 
         // Веб-слой подменяет на SignalR; без него обновления в реальном времени просто не отправляются.

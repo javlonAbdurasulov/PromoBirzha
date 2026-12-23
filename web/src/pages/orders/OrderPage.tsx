@@ -11,6 +11,7 @@ import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { portfolioApi, portfolioKeys } from '@/features/profile/portfolioApi';
 import { keepText } from '@/features/profile/stats';
+import { repeatLink } from '@/features/saved/savedApi';
 import { TrustLine } from '@/features/reviews/TrustLine';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
@@ -313,17 +314,30 @@ function NextStep({ order, role }: { order: Order; role: AccountRole }) {
               ? `${formatMoney(order.bloggerPayout)} на вашем балансе.`
               : `Блогер получил оплату. Спасибо, что работаете через ПромоБиржу.`}
           </p>
-          {role === 'blogger' && <Link to="/wallet">К балансу</Link>}
+          {role === 'blogger' ? <Link to="/wallet">К балансу</Link> : <RepeatLink order={order} />}
         </Step>
       );
     default:
       return (
         <Step title={STATUS_LABEL[order.status]} tone="closed">
           {order.closeReason && <p>Причина: {order.closeReason}</p>}
-          <p>{role === 'company' ? `${formatMoney(onlinePart(order))} вернулись на ваш баланс.` : 'Деньги вернулись заказчику.'}</p>
+          <p>{order.paymentDue ? 'Деньги не списывались.' : role === 'company' ? `${formatMoney(onlinePart(order))} вернулись на ваш баланс.` : 'Деньги вернулись заказчику.'}</p>
+          {role === 'company' && (order.status === 'expired' || order.status === 'cancelled') && <RepeatLink order={order} />}
         </Step>
       );
   }
+}
+
+/** Та же задача ещё раз: заявка откроется заполненной, останется выбрать день (ADR 0037). */
+function RepeatLink({ order }: { order: Order }) {
+  const back = useBackState('Заказ');
+  return (
+    <div>
+      <Link className="btn btn--secondary" to={repeatLink(order.bloggerProfileId, order.id)} state={back}>
+        <span className="btn__label">Повторить заказ</span>
+      </Link>
+    </div>
+  );
 }
 
 function Quote({ label, children }: { label: string; children: ReactNode }) {

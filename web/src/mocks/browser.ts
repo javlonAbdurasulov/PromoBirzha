@@ -1,8 +1,9 @@
 import { setupWorker } from 'msw/browser';
 import { handlers } from './handlers';
 import { seedDemoNotifications } from './notifications';
-import { MOCK_BLOGGER_ID, seedDemoOrders } from './payments';
-import { DEMO_COMPANY_ID, mockVerifiedBlogger } from './profiles';
+import { MOCK_BLOGGER_ID, MOCK_COMPANY_ID, seedDemoOrders } from './payments';
+import { DEMO_BLOGGER_ID, DEMO_COMPANY_ID, mockVerifiedBlogger } from './profiles';
+import { mockSaved } from './saved';
 import { seedDemoTasks } from './tasks';
 import { mockCompanyReviews } from './trust';
 
@@ -13,3 +14,4 @@ seedDemoOrders();
 mockCompanyReviews(DEMO_COMPANY_ID, [5, 4, 5, 5]);
 mockVerifiedBlogger(MOCK_BLOGGER_ID);
 seedDemoTasks();
+mockSaved(MOCK_COMPANY_ID, DEMO_BLOGGER_ID, '0190f7a4-4444-7000-8000-000000000003');

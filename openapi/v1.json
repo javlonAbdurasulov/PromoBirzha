@@ -5380,6 +5380,121 @@
         }
       }
     },
+    "/api/my-bloggers": {
+      "get": {
+        "tags": [
+          "My bloggers"
+        ],
+        "summary": "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0431\u043B\u043E\u0433\u0435\u0440\u044B \u0438 \u0442\u0435, \u043A\u0442\u043E \u0443\u0436\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u043B \u0437\u0430\u043A\u0430\u0437\u044B \u0441\u043C\u043E\u0442\u0440\u044F\u0449\u0435\u0433\u043E.",
+        "operationId": "GetMyBloggers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyBloggerResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-bloggers/saved": {
+      "get": {
+        "tags": [
+          "My bloggers"
+        ],
+        "summary": "Id \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0445 \u043F\u0440\u043E\u0444\u0438\u043B\u0435\u0439 \u2014 \u0434\u043B\u044F \u043E\u0442\u043C\u0435\u0442\u043E\u043A \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435.",
+        "operationId": "GetSavedBloggerIds",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-bloggers/saved/{profileId}": {
+      "put": {
+        "tags": [
+          "My bloggers"
+        ],
+        "operationId": "SaveBlogger",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "My bloggers"
+        ],
+        "operationId": "RemoveSavedBlogger",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/notifications": {
       "get": {
         "tags": [
@@ -8076,6 +8191,107 @@
           }
         }
       },
+      "MyBloggerResponse": {
+        "required": [
+          "profileId",
+          "displayName",
+          "niche",
+          "city",
+          "avatarUrl",
+          "channel",
+          "price",
+          "nextFreeDate",
+          "trust",
+          "savedAt",
+          "dealsTogether",
+          "lastOrderId",
+          "lastOrderOn"
+        ],
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "niche": {
+            "type": "string"
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "avatarUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogChannelResponse"
+              }
+            ]
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PriceResponse"
+              }
+            ]
+          },
+          "nextFreeDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustResponse"
+          },
+          "savedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dealsTogether": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastOrderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lastOrderOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "NewcomerResponse": {
         "required": [
           "blogger",
@@ -8557,6 +8773,13 @@
             ]
           },
           "taskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "channelId": {
             "type": [
               "null",
               "string"
@@ -11292,6 +11515,9 @@
     },
     {
       "name": "Tasks"
+    },
+    {
+      "name": "My bloggers"
     },
     {
       "name": "Notifications"

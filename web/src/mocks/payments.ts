@@ -668,6 +668,10 @@ export function placeTaskOrder(input: { task: S['AdTaskResponse']; reply: S['Tas
   return order;
 }
 
+/** Выполненные заказы заказчика, новые сверху. */
+export const completedOrdersOf = (userId: string) =>
+  orders.filter((o) => o.companyUserId === userId && o.body.status === 'completed').map((o) => o.body).sort((a, b) => b.id.localeCompare(a.id));
+
 export const orderStateOf = (orderId: string) => orders.find((o) => o.body.id === orderId)?.body.status ?? null;
 
 export const MOCK_COMPANY_ID = '0190f7a4-0000-7000-8000-000000000002';

@@ -5,6 +5,7 @@ import { fileHandlers } from './files';
 import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
 import { portfolioHandlers, profileHandlers } from './profiles';
+import { savedHandlers } from './saved';
 import { statsHandlers } from './stats';
 import { taskHandlers } from './tasks';
 
@@ -23,4 +24,5 @@ export const handlers = [
   ...notificationHandlers,
   ...statsHandlers,
   ...taskHandlers,
+  ...savedHandlers,
 ];

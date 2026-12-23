@@ -1370,6 +1370,30 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("portfolio_items", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.SavedBlogger", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BloggerProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BloggerProfileId");
+
+                    b.HasIndex("UserId", "BloggerProfileId")
+                        .IsUnique();
+
+                    b.ToTable("saved_bloggers", (string)null);
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.StatsReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2139,6 +2163,21 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.SavedBlogger", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("BloggerProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
