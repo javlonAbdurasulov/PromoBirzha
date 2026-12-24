@@ -24,6 +24,14 @@ export function formatLabel(platform: PlatformCode, format: AdFormatCode): strin
 }
 
 /** Подсказка для поля «аккаунт» — каким бывает адрес на площадке. */
+/** Форматы, которые есть на площадке. */
+export const PLATFORM_FORMATS: Record<PlatformCode, AdFormatCode[]> = {
+  telegram: ['post'],
+  instagram: ['post', 'story', 'video'],
+  tikTok: ['video'],
+  youTube: ['video'],
+};
+
 export const HANDLE_HINT: Record<PlatformCode, string> = {
   telegram: 'Ссылка t.me/… или @имя канала',
   instagram: 'Ссылка instagram.com/… или @имя',

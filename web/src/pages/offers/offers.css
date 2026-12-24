@@ -1,0 +1,49 @@
+.pitch-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pitch-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+}
+.pitch-history li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.pitch-history__who {
+  min-width: 9ch;
+  font-weight: 600;
+}
+.pitch-history p {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.customer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-rest);
+}
+.customer-row__who {
+  display: grid;
+  gap: 2px;
+}
+.customer-row__who a {
+  color: var(--ishkor-deep);
+  font-weight: 700;
+}
+.customer-row__who span {
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+}

@@ -97,19 +97,23 @@ describe('предложения', () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it('блогер отклоняет с причиной, компания её видит', async () => {
+  it('блогер отклоняет с причиной', async () => {
     const user = userEvent.setup();
     const offer = mockOffer();
-    const { unmount } = await open(`/offers/${offer.id}`, BLOGGER);
+    await open(`/offers/${offer.id}`, BLOGGER);
     await user.click(await screen.findByRole('button', { name: 'Отклонить' }));
     const dialog = await screen.findByRole('dialog', { name: 'Отклонить предложение?' });
     await user.type(within(dialog).getByLabelText('Причина'), 'Не пью кофе');
     await user.click(within(dialog).getByRole('button', { name: 'Отклонить' }));
     expect(await screen.findByRole('heading', { name: 'Предложение закрыто' })).toBeInTheDocument();
-    unmount();
+    expect(screen.getByText('Причина: Не пью кофе')).toBeInTheDocument();
+  });
 
+  it('компания видит, почему не подошло', async () => {
+    const offer = mockOffer({ state: 'declined', declineReason: 'Не пью кофе' });
     await open(`/offers/${offer.id}`, COMPANY);
-    expect(await screen.findByText('Причина: Не пью кофе')).toBeInTheDocument();
+    expect(await screen.findByText('Блогеру это предложение не подошло.')).toBeInTheDocument();
+    expect(screen.getByText('Причина: Не пью кофе')).toBeInTheDocument();
   });
 
   it('новые сообщения видны в списке; разговор можно завершить — телефон исчезает, переписка остаётся', async () => {

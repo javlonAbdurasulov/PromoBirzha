@@ -13,6 +13,9 @@ public interface IOrderService
     /// <summary>Компания выбрала отклик на своё задание: сразу принятый заказ по цене блогера (ADR 0036).</summary>
     Task<Result<OrderResponse>> ChooseReplyAsync(Guid companyUserId, Guid taskId, Guid replyId, CancellationToken cancellationToken);
 
+    /// <summary>Сторона согласилась на последние условия предложения блогера: сразу принятый заказ (ADR 0040).</summary>
+    Task<Result<OrderResponse>> AcceptPitchAsync(Guid userId, Guid pitchId, int round, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OrderResponse>> ListAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<Result<OrderResponse>> GetAsync(Guid userId, Guid orderId, CancellationToken cancellationToken);

@@ -135,4 +135,5 @@ public sealed record OrderResponse(
     bool CustomerIsBlogger = false,
     OrderSideCode? ViewerSide = null,
     Guid? TaskId = null,
-    Guid? ChannelId = null);
+    Guid? ChannelId = null,
+    Guid? PitchId = null);

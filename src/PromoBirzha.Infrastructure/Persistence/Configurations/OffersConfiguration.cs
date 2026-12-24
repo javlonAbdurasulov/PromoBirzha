@@ -50,3 +50,46 @@ internal sealed class OfferMessageConfiguration : IEntityTypeConfiguration<Offer
         builder.HasIndex(m => new { m.AuthorUserId, m.ClientId }).IsUnique();
     }
 }
+
+internal sealed class PitchConfiguration : IEntityTypeConfiguration<Pitch>
+{
+    public void Configure(EntityTypeBuilder<Pitch> builder)
+    {
+        builder.ToTable("pitches");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Platform).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.Handle).HasMaxLength(64).IsRequired();
+        builder.Property(p => p.Format).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.Title).HasMaxLength(Pitch.TitleMaxLength).IsRequired();
+        builder.Property(p => p.Text).HasMaxLength(Pitch.TextMaxLength).IsRequired();
+        builder.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+        builder.Property(p => p.NamedBy).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.ClosedBy).HasConversion<string>().HasMaxLength(16);
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(p => p.DeclineReason).HasMaxLength(Pitch.MessageMaxLength);
+        builder.Property(p => p.Version).IsRowVersion();
+        builder.Ignore(p => p.Price);
+
+        builder.HasOne<User>().WithMany().HasForeignKey(p => p.CompanyUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(p => p.BloggerUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CompanyProfile>().WithMany().HasForeignKey(p => p.CompanyProfileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BloggerProfile>().WithMany().HasForeignKey(p => p.BloggerProfileId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.OwnsMany(p => p.History, terms =>
+        {
+            terms.ToTable("pitch_terms");
+            terms.WithOwner().HasForeignKey(t => t.PitchId);
+            terms.HasKey(t => new { t.PitchId, t.Round });
+            terms.Property(t => t.Round).ValueGeneratedNever();
+            terms.Property(t => t.Side).HasConversion<string>().HasMaxLength(16).IsRequired();
+            terms.Property(t => t.Message).HasMaxLength(Pitch.MessageMaxLength);
+        });
+        builder.Navigation(p => p.History).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Повтор того же запроса возвращает то же предложение.
+        builder.HasIndex(p => new { p.BloggerUserId, p.RequestId }).IsUnique();
+        builder.HasIndex(p => new { p.BloggerUserId, p.CreatedAt });
+        builder.HasIndex(p => new { p.CompanyUserId, p.CreatedAt });
+    }
+}

@@ -126,3 +126,9 @@ export type Offer = Schemas['OfferResponse'];
 export type OfferKind = Schemas['OfferKindCode'];
 export type OfferMessage = Schemas['OfferMessageResponse'];
 export type CreateOffer = Schemas['CreateOfferRequest'];
+
+// Предложения блогеров компаниям, с ценой и торгом (ADR 0040)
+export type Pitch = Schemas['PitchResponse'];
+export type PitchTerms = Schemas['PitchTermsResponse'];
+export type CreatePitch = Schemas['CreatePitchRequest'];
+export type CounterPitch = Schemas['CounterPitchRequest'];

@@ -107,6 +107,7 @@ app.MapProviderEndpoints();
 app.MapOrderTrustEndpoints();
 app.MapAdTaskEndpoints();
 app.MapOfferEndpoints();
+app.MapPitchEndpoints();
 app.MapMyBloggersEndpoints();
 app.MapNotificationEndpoints();
 app.MapFileEndpoints();

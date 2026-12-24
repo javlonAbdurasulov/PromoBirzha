@@ -6,6 +6,7 @@ import { resetPaymentMocks } from '@/mocks/payments';
 import { resetProfileMocks } from '@/mocks/profiles';
 import { server } from '@/mocks/server';
 import { resetOfferMocks } from '@/mocks/offers';
+import { resetPitchMocks } from '@/mocks/pitches';
 import { resetReportMocks } from '@/mocks/reports';
 import { resetSavedMocks } from '@/mocks/saved';
 import { resetTaskMocks } from '@/mocks/tasks';
@@ -40,6 +41,7 @@ afterEach(() => {
   resetSavedMocks();
   resetReportMocks();
   resetOfferMocks();
+  resetPitchMocks();
   resetSessionForTests();
   resetLifecycleForTests();
   queryClient.clear();

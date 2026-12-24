@@ -79,7 +79,7 @@ export function OrderPage() {
         <div className="order__main">
           <NextStep order={data} role={role} />
           <Card className="order__section" aria-labelledby="brief-title">
-            <h2 id="brief-title">Задача от заказчика</h2>
+            <h2 id="brief-title">{data.pitchId ? 'О чём договорились' : 'Задача от заказчика'}</h2>
             {data.topic && (
               <p className="order__topic">
                 <span className="order__muted">Что рекламируют: </span>
@@ -90,6 +90,11 @@ export function OrderPage() {
             {data.taskId && (
               <p className="order__muted">
                 Заказ из задания, цену назвал блогер. <Link to={`/tasks/${data.taskId}`} state={back}>Открыть задание</Link>
+              </p>
+            )}
+            {data.pitchId && (
+              <p className="order__muted">
+                Рекламу предложил блогер, цену и день вы согласовали. <Link to={`/pitches/${data.pitchId}`} state={back}>Открыть предложение</Link>
               </p>
             )}
             <AdMarking role={role} companyName={data.companyName} />

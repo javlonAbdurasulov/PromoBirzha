@@ -9,7 +9,7 @@ import { isTopicCode, TOPICS } from '@/features/catalog/topics';
 import { PLATFORMS } from '@/features/catalog/catalogFilters';
 import { moneyFromSums } from '@/features/payments/paymentsApi';
 import { addDays } from '@/features/profile/calendar';
-import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
+import { formatLabel, PLATFORM_FORMATS, PLATFORM_LABEL } from '@/features/profile/labels';
 import { groupDigits, sumsToMinor } from '@/features/profile/money';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { taskKeys, tasksApi } from '@/features/tasks/tasksApi';
@@ -21,12 +21,6 @@ import './tasks.css';
 
 const HORIZON_DAYS = 90;
 const MAX_BLOGGERS = 20;
-const FORMATS: Record<PlatformCode, AdFormatCode[]> = {
-  telegram: ['post'],
-  instagram: ['post', 'story', 'video'],
-  tikTok: ['video'],
-  youTube: ['video'],
-};
 
 const whole = (value: string, max: number) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
 
@@ -144,12 +138,12 @@ export function TaskFormPage() {
               onChange={(event) => {
                 const next = event.target.value as PlatformCode;
                 setValue('platform', next, { shouldDirty: true });
-                if (!FORMATS[next].includes(format)) setValue('format', FORMATS[next][0] ?? 'post', { shouldDirty: true });
+                if (!PLATFORM_FORMATS[next].includes(format)) setValue('format', PLATFORM_FORMATS[next][0] ?? 'post', { shouldDirty: true });
               }}
             />
             <Select
               label="Формат"
-              options={FORMATS[platform].map((code) => ({ value: code, label: formatLabel(platform, code) }))}
+              options={PLATFORM_FORMATS[platform].map((code) => ({ value: code, label: formatLabel(platform, code) }))}
               error={errors.format?.message}
               value={format}
               onChange={(event) => setValue('format', event.target.value as AdFormatCode, { shouldDirty: true })}

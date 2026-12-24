@@ -93,6 +93,7 @@ public sealed class Order : Entity
         CompanyPhone = draft.CompanyPhone;
         CustomerIsBlogger = draft.CustomerIsBlogger;
         TaskId = draft.TaskId;
+        PitchId = draft.PitchId;
         PaymentDue = true;
         Status = OrderStatus.AwaitingBlogger;
         CreatedAt = now;
@@ -164,6 +165,12 @@ public sealed class Order : Entity
     /// null — обычная заявка.
     /// </summary>
     public Guid? TaskId { get; private set; }
+
+    /// <summary>Предложение блогера, по которому договорились (ADR 0040): цена и день — из торга. null — другой путь.</summary>
+    public Guid? PitchId { get; private set; }
+
+    /// <summary>Цену и день назвали стороны, а не прайс: формата в прайсе может и не быть.</summary>
+    public bool HasOwnTerms => TaskId is not null || PitchId is not null;
 
     /// <summary>
     /// Деньги ещё не заморожены: заявка ждёт ответа или оплаты. Тогда при отказе, отмене и просрочке возвращать нечего.
@@ -473,4 +480,5 @@ public sealed record OrderDraft(
     string? Topic = null,
     string? CompanyPhone = null,
     bool CustomerIsBlogger = false,
-    Guid? TaskId = null);
+    Guid? TaskId = null,
+    Guid? PitchId = null);

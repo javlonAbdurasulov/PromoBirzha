@@ -131,7 +131,7 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше сегодняшнего (по Ташкенту) и не дальше чем через год."));
             }
 
-            var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, fromTask: false, cancellationToken);
+            var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, ownTerms: false, cancellationToken);
             if (slot.IsFailure)
             {
                 return Result.Failure<Order>(slot.Error);
@@ -269,7 +269,7 @@ internal sealed partial class OrderService(
             }
 
             var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
-            var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.TaskId is not null, cancellationToken);
+            var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.HasOwnTerms, cancellationToken);
             if (slot.IsFailure)
             {
                 return Result.Failure<Order>(slot.Error);
@@ -353,7 +353,7 @@ internal sealed partial class OrderService(
                 }
 
                 var profile = await LoadBloggerAsync(order.BloggerProfileId, cancellationToken);
-                var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.TaskId is not null, cancellationToken);
+                var slot = await SlotAsync(profile, order.ChannelId, order.Format, order.PublishOn, order.HasOwnTerms, cancellationToken);
                 if (slot.IsFailure)
                 {
                     return Result.Failure<Order>(slot.Error);
@@ -389,9 +389,9 @@ internal sealed partial class OrderService(
     /// <summary>
     /// Свободные места в дне для площадки и формата: день отмечен свободным, а оплаченных заказов меньше, чем «реклам в день»
     /// у цены (ADR 0023) или особое число на этот день. Возвращает, сколько мест свободно до этого заказа.
-    /// Заказ из задания (<paramref name="fromTask"/>) возможен и для формата, которого нет в прайсе: тогда место в дне одно.
+    /// Заказ со своей ценой (<paramref name="ownTerms"/>, из задания или предложения) возможен и для формата, которого нет в прайсе: тогда место в дне одно.
     /// </summary>
-    private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, bool fromTask, CancellationToken cancellationToken)
+    private async Task<Result<int>> SlotAsync(BloggerProfile profile, Guid channelId, AdFormat format, DateOnly day, bool ownTerms, CancellationToken cancellationToken)
     {
         if (!profile.IsFreeOn(channelId, day))
         {
@@ -399,7 +399,7 @@ internal sealed partial class OrderService(
         }
 
         var limit = profile.DailyLimitOn(channelId, format, day);
-        if (fromTask && limit == 0)
+        if (ownTerms && limit == 0)
         {
             limit = 1;
         }
@@ -1224,7 +1224,8 @@ internal sealed partial class OrderService(
             order.CustomerIsBlogger,
             view.Side,
             order.TaskId,
-            order.ChannelId);
+            order.ChannelId,
+            order.PitchId);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

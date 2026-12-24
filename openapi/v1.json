@@ -6000,6 +6000,336 @@
         }
       }
     },
+    "/api/pitches": {
+      "post": {
+        "tags": [
+          "Pitches"
+        ],
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440 \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0435\u0442 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 \u0440\u0435\u043A\u043B\u0430\u043C\u0443: \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0430, \u0444\u043E\u0440\u043C\u0430\u0442, \u0446\u0435\u043D\u0430 \u0438 \u0434\u0435\u043D\u044C.",
+        "operationId": "CreatePitch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PitchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Pitches"
+        ],
+        "summary": "\u0411\u043B\u043E\u0433\u0435\u0440\u0443 \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0435, \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 \u2014 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0435; \u043D\u043E\u0432\u044B\u0435 \u0441\u0432\u0435\u0440\u0445\u0443.",
+        "operationId": "GetPitches",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PitchResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pitches/{pitchId}": {
+      "get": {
+        "tags": [
+          "Pitches"
+        ],
+        "operationId": "GetPitch",
+        "parameters": [
+          {
+            "name": "pitchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PitchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pitches/{pitchId}/counter": {
+      "post": {
+        "tags": [
+          "Pitches"
+        ],
+        "summary": "\u041D\u0430\u0437\u0432\u0430\u0442\u044C \u0441\u0432\u043E\u0438 \u0446\u0435\u043D\u0443 \u0438 \u0434\u0435\u043D\u044C \u0432 \u043E\u0442\u0432\u0435\u0442. \u041D\u0430\u0437\u0432\u0430\u0442\u044C \u2014 \u0437\u043D\u0430\u0447\u0438\u0442 \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u0442\u044C\u0441\u044F \u043D\u0430 \u043D\u0438\u0445.",
+        "operationId": "CounterPitch",
+        "parameters": [
+          {
+            "name": "pitchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterPitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PitchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pitches/{pitchId}/accept": {
+      "post": {
+        "tags": [
+          "Pitches"
+        ],
+        "summary": "\u0421\u043E\u0433\u043B\u0430\u0441\u0438\u0442\u044C\u0441\u044F \u043D\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0443\u0441\u043B\u043E\u0432\u0438\u044F: \u0441\u043E\u0437\u0434\u0430\u0451\u0442\u0441\u044F \u043F\u0440\u0438\u043D\u044F\u0442\u044B\u0439 \u0437\u0430\u043A\u0430\u0437, \u0434\u0435\u043D\u044C\u0433\u0438 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 \u0437\u0430\u043C\u043E\u0440\u0430\u0436\u0438\u0432\u0430\u044E\u0442\u0441\u044F. \u041D\u0435 \u0445\u0432\u0430\u0442\u0438\u043B\u043E \u2014 \u0437\u0430\u043A\u0430\u0437 \u0436\u0434\u0451\u0442 \u043E\u043F\u043B\u0430\u0442\u044B.",
+        "operationId": "AcceptPitch",
+        "parameters": [
+          {
+            "name": "pitchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptPitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pitches/{pitchId}/decline": {
+      "post": {
+        "tags": [
+          "Pitches"
+        ],
+        "summary": "\u041E\u0442\u043A\u0430\u0437\u0430\u0442\u044C\u0441\u044F. \u041C\u043E\u0436\u043D\u043E \u0438 \u043D\u0435 \u0432 \u0441\u0432\u043E\u044E \u043E\u0447\u0435\u0440\u0435\u0434\u044C: \u043D\u0430\u0437\u0432\u0430\u043D\u043D\u044B\u0435 \u0443\u0441\u043B\u043E\u0432\u0438\u044F \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u044E\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u043E\u0432\u0430\u0442\u044C.",
+        "operationId": "DeclinePitch",
+        "parameters": [
+          {
+            "name": "pitchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclinePitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PitchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/my-bloggers": {
       "get": {
         "tags": [
@@ -6747,6 +7077,22 @@
           },
           "privacyVersion": {
             "type": "string"
+          }
+        }
+      },
+      "AcceptPitchRequest": {
+        "required": [
+          "round"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -8027,6 +8373,37 @@
           "english"
         ]
       },
+      "CounterPitchRequest": {
+        "required": [
+          "round",
+          "price",
+          "publishOn"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateAdTaskRequest": {
         "required": [
           "requestId",
@@ -8187,6 +8564,64 @@
           }
         }
       },
+      "CreatePitchRequest": {
+        "required": [
+          "requestId",
+          "companyProfileId",
+          "channelId",
+          "format",
+          "title",
+          "text",
+          "price",
+          "publishOn"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "keepDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CreateTopUpRequest": {
         "required": [
           "amount"
@@ -8265,6 +8700,17 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "DeclinePitchRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9780,6 +10226,13 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "pitchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -10224,6 +10677,183 @@
           },
           "review": {
             "$ref": "#/components/schemas/StatsReviewResponse"
+          }
+        }
+      },
+      "PitchResponse": {
+        "required": [
+          "id",
+          "viewerSide",
+          "state",
+          "myTurn",
+          "round",
+          "title",
+          "text",
+          "channelId",
+          "platform",
+          "handle",
+          "format",
+          "price",
+          "publishOn",
+          "keepDays",
+          "createdAt",
+          "respondBy",
+          "closedBy",
+          "declineReason",
+          "orderId",
+          "company",
+          "blogger",
+          "history"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewerSide": {
+            "$ref": "#/components/schemas/OfferSide"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PitchState"
+          },
+          "myTurn": {
+            "type": "boolean"
+          },
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "keepDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "respondBy": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OfferSide"
+              }
+            ]
+          },
+          "declineReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "company": {
+            "$ref": "#/components/schemas/OfferCompanyResponse"
+          },
+          "blogger": {
+            "$ref": "#/components/schemas/OfferBloggerResponse"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PitchTermsResponse"
+            }
+          }
+        }
+      },
+      "PitchState": {
+        "enum": [
+          "open",
+          "accepted",
+          "declined",
+          "expired"
+        ]
+      },
+      "PitchTermsResponse": {
+        "required": [
+          "round",
+          "side",
+          "price",
+          "publishOn",
+          "message",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OfferSide"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "publishOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -12558,6 +13188,9 @@
     },
     {
       "name": "Offers"
+    },
+    {
+      "name": "Pitches"
     },
     {
       "name": "My bloggers"

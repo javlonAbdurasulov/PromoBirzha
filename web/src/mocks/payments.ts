@@ -668,6 +668,33 @@ export function placeTaskOrder(input: { task: S['AdTaskResponse']; reply: S['Tas
   return order;
 }
 
+/** Договорились о цене в предложении блогера (ADR 0040): как на сервере — сразу принятый или ждущий оплаты заказ. */
+export function placePitchOrder(pitch: S['PitchResponse'], side: 'company' | 'blogger'): Order {
+  const price = BigInt(pitch.price.amount);
+  const paid = balance(MOCK_COMPANY_ID) >= price;
+  const order = mockOrder({
+    status: paid ? 'accepted' : 'awaitingPayment',
+    companyName: pitch.company.name,
+    companyProfileId: pitch.company.profileId,
+    bloggerProfileId: pitch.blogger.profileId,
+    handle: pitch.handle,
+    platform: pitch.platform,
+    format: pitch.format,
+    ...orderMoney(price, 0n),
+    pinHours: null,
+    keepDays: pitch.keepDays,
+    publishOn: pitch.publishOn,
+    topic: pitch.title,
+    brief: pitch.text,
+    acceptedAt: now(),
+    paymentDue: !paid,
+    pitchId: pitch.id,
+    viewerSide: side,
+  });
+  if (paid) move(MOCK_COMPANY_ID, -price, 'orderPayment', order.id);
+  return order;
+}
+
 /** Выполненные заказы заказчика, новые сверху. */
 export const completedOrdersOf = (userId: string) =>
   orders.filter((o) => o.companyUserId === userId && o.body.status === 'completed').map((o) => o.body).sort((a, b) => b.id.localeCompare(a.id));

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { TrustLine } from '@/features/reviews/TrustLine';
@@ -8,7 +9,8 @@ import { useSession } from '@/shared/auth';
 import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 import { initials } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { BackLink, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import { BackLink, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
+import { PitchDialog } from '../offers/PitchDialog';
 import { ReviewsSection } from './ReviewsSection';
 import './public.css';
 
@@ -26,6 +28,7 @@ export function CompanyPublicPage() {
   const session = useSession();
   const role = session.status === 'authenticated' ? session.user.role : null;
   const isCompany = role === 'company';
+  const [pitching, setPitching] = useState(false);
   const valid = UUID.test(profileId);
   const company = useQuery({
     queryKey: profileKeys.publicCompany(profileId),
@@ -98,7 +101,15 @@ export function CompanyPublicPage() {
           {data.city && <>, {data.city}</>}
         </p>
         <TrustLine trust={data.trust} newcomer="Новая на платформе" />
+        {role === 'blogger' && (
+          <div>
+            <Button variant="secondary" onClick={() => setPitching(true)}>
+              Предложить рекламу
+            </Button>
+          </div>
+        )}
       </header>
+      {pitching && <PitchDialog companyProfileId={data.id} companyName={data.name} onClose={() => setPitching(false)} />}
 
       <section className="public__section" aria-labelledby="company-about">
         <h2 id="company-about">О компании</h2>

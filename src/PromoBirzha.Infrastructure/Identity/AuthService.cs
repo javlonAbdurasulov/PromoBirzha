@@ -798,6 +798,15 @@ internal sealed partial class AuthService(
             .Where(o => (o.CompanyUserId == userId || o.BloggerUserId == userId) && (o.Status == OfferStatus.Sent || o.Status == OfferStatus.Interested))
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OfferStatus.Closed).SetProperty(o => o.ClosedAt, (DateTimeOffset?)now), cancellationToken);
 
+        // Торг закрывается: другой стороне уже никто не ответит (ADR 0040).
+        await db.Pitches
+            .Where(p => (p.CompanyUserId == userId || p.BloggerUserId == userId) && p.Status == PitchStatus.Open)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(p => p.Status, PitchStatus.Declined)
+                    .SetProperty(p => p.ClosedBy, p => (Domain.Orders.OrderSide?)(p.CompanyUserId == userId ? Domain.Orders.OrderSide.Company : Domain.Orders.OrderSide.Blogger))
+                    .SetProperty(p => p.ClosedAt, (DateTimeOffset?)now),
+                cancellationToken);
+
         // Избранное: и своё, и то, где сохранили удалённого блогера (ADR 0037).
         await db.SavedBloggers
             .Where(s => s.UserId == userId || db.BloggerProfiles.Any(p => p.Id == s.BloggerProfileId && p.UserId == userId))
