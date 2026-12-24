@@ -22,6 +22,7 @@ import type { Order, PriceInfo, PublicBloggerProfile, PublicChannel } from '@/sh
 import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { BackLink, Button, EmptyState, ErrorState, FormAlert, Modal, Select, Skeleton } from '@/shared/ui';
+import { OfferDialog } from './OfferDialog';
 import { OrderDialog } from './OrderDialog';
 import { PortfolioGrid } from './PortfolioGrid';
 import { hasOverview } from '@/features/profile/overview';
@@ -49,6 +50,7 @@ export function BloggerPublicPage() {
     enabled: UUID.test(repeatId) && (role === 'company' || role === 'blogger'),
     retry: false,
   });
+  const [offering, setOffering] = useState(false);
   const own = useQuery({ queryKey: profileKeys.blogger, queryFn: profileApi.ownBlogger, enabled: role === 'blogger' });
   const profile = useQuery({
     queryKey: profileKeys.publicBlogger(profileId),
@@ -165,7 +167,14 @@ export function BloggerPublicPage() {
           </p>
         )}
         {data.about && <p className="public__about">{data.about}</p>}
-        <SaveButton profileId={data.id} name={main ? `@${main.handle}` : data.displayName} withText />
+        <div className="row-actions">
+          {role === 'company' && (
+            <Button variant="secondary" onClick={() => setOffering(true)}>
+              Предложить сотрудничество
+            </Button>
+          )}
+          <SaveButton profileId={data.id} name={main ? `@${main.handle}` : data.displayName} withText />
+        </div>
       </header>
 
       {previous && !again && (
@@ -224,6 +233,7 @@ export function BloggerPublicPage() {
         )}
       </ProfileTabs>
 
+      {offering && <OfferDialog profileId={data.id} name={main ? `@${main.handle}` : data.displayName} onClose={() => setOffering(false)} />}
       {opened && (
         <OrderDialog
           profile={data}

@@ -11,6 +11,7 @@ import type { AccountRole } from '@/shared/api/types';
 import { connectOrderHub, disconnectOrderHub } from '@/shared/realtime/orderHub';
 import { useSession } from '@/shared/auth';
 import { useNow } from '@/shared/lib/useNow';
+import { useScrollToTop } from '@/shared/lib/useScrollToTop';
 import { AccountChip } from './AccountChip';
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './OfflineBanner';
@@ -18,6 +19,7 @@ import './app.css';
 
 /** Шапка и контент всех страниц, кроме витрины на главной. */
 export function AppShell() {
+  useScrollToTop();
   return (
     <>
       <LiveUpdates />

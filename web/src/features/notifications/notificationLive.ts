@@ -2,6 +2,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { toNumber } from '@/shared/api/required';
 import type { AppNotification, NotificationsPage } from '@/shared/api/types';
 import { onHub } from '@/shared/realtime/orderHub';
+import { offerKeys } from '@/features/offers/offersApi';
 import { orderKeys } from '@/features/orders/ordersApi';
 import { notificationKeys } from './notificationsApi';
 
@@ -54,5 +55,6 @@ export function bindNotificationLive(queryClient: QueryClient): () => void {
   return onHub('notificationAdded', (notification) => {
     prependNotification(queryClient, notification);
     if (notification.link.startsWith('/orders')) void queryClient.invalidateQueries({ queryKey: orderKeys.list });
+    if (notification.link.startsWith('/offers')) void queryClient.invalidateQueries({ queryKey: offerKeys.all });
   });
 }

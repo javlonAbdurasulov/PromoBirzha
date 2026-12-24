@@ -14,6 +14,7 @@ import { useSession } from '@/shared/auth';
 import type { PlatformCode, TopicCode } from '@/shared/api/types';
 import { parseDateOnly, toDateOnly, todayInTashkent } from '@/shared/lib/date';
 import { Select, useBackState } from '@/shared/ui';
+import { useScrollToTop } from '@/shared/lib/useScrollToTop';
 import './home.css';
 
 const NB = ' ';
@@ -27,6 +28,7 @@ const TOPICS_SHOWN = 10;
  * Блоки с регистрацией вошедшему не показываем.
  */
 export function HomePage() {
+  useScrollToTop();
   const session = useSession();
   if (session.status === 'loading') return <PageLoader />;
   return <Landing guest={session.status === 'anonymous'} />;

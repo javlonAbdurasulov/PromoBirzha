@@ -120,3 +120,9 @@ export type MyBlogger = Schemas['MyBloggerResponse'];
 // Отчёт по рекламе (ADR 0038)
 export type AdReport = Schemas['AdReportResponse'];
 export type AdReportPeriod = Schemas['AdReportPeriodResponse'];
+
+// Предложения компаний блогерам (ADR 0039)
+export type Offer = Schemas['OfferResponse'];
+export type OfferKind = Schemas['OfferKindCode'];
+export type OfferMessage = Schemas['OfferMessageResponse'];
+export type CreateOffer = Schemas['CreateOfferRequest'];

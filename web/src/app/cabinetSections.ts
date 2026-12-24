@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Database,
   FileText,
+  Handshake,
   Heart,
   Megaphone,
   ShieldCheck,
@@ -39,6 +40,8 @@ export function sectionsFor(role: AccountRole): { own: Section[]; account: Secti
 
   const myBloggers: Section = { to: '/my-bloggers', label: 'Мои блогеры', icon: Heart };
 
+  const offers: Section = { to: '/offers', label: 'Предложения', icon: Handshake };
+
   switch (role) {
     case 'blogger':
       return {
@@ -47,6 +50,7 @@ export function sectionsFor(role: AccountRole): { own: Section[]; account: Secti
           { to: '/blogger/channels', label: 'Площадки и цены', icon: Megaphone },
           { to: '/blogger/calendar', label: 'Свободные даты', icon: CalendarDays },
           { to: '/blogger/stats', label: 'Статистика', icon: TrendingUp },
+          offers,
           myBloggers,
         ],
         account: [notifications, ...account],
@@ -56,6 +60,7 @@ export function sectionsFor(role: AccountRole): { own: Section[]; account: Secti
         own: [
           { to: '/company', label: 'Профиль компании', icon: Building2, end: true },
           { to: '/company/requisites', label: 'Реквизиты', icon: FileText },
+          offers,
           myBloggers,
         ],
         account: [notifications, ...account],

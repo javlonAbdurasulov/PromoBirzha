@@ -25,6 +25,10 @@ public sealed class OrdersOptions
     [Range(1, 1000)]
     public int TaskRepliesPerDay { get; set; } = 10;
 
+    /// <summary>Сколько предложений компания может отправить блогерам за день (ADR 0039).</summary>
+    [Range(1, 1000)]
+    public int OffersPerDay { get; set; } = 10;
+
     /// <summary>Как часто фоновая задача проверяет сроки.</summary>
     [Range(5, 3600)]
     public int SweepIntervalSeconds { get; set; } = 60;

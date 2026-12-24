@@ -68,6 +68,17 @@ internal static class AccountExport
             .OrderBy(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
 
+        var offers = await db.Offers.AsNoTracking()
+            .Where(o => o.CompanyUserId == userId || (o.BloggerUserId == userId && o.Status != Domain.Offers.OfferStatus.Withdrawn))
+            .OrderBy(o => o.CreatedAt)
+            .Select(o => new { o.Id, Sent = o.CompanyUserId == userId, o.Kind, o.Title, o.Text, o.BudgetMinor, o.Currency, o.Status, o.DeclineReason, o.CreatedAt, o.AnsweredAt })
+            .ToListAsync(cancellationToken);
+        var offerMessages = await db.OfferMessages.AsNoTracking()
+            .Where(m => m.AuthorUserId == userId)
+            .OrderBy(m => m.CreatedAt)
+            .Select(m => new { m.OfferId, m.Text, m.CreatedAt })
+            .ToListAsync(cancellationToken);
+
         var adReports = await db.AdReports.AsNoTracking()
             .Where(r => r.SubmittedAt != null && db.Orders.Any(o => o.Id == r.OrderId && (o.CompanyUserId == userId || o.BloggerUserId == userId)))
             .OrderBy(r => r.SubmittedAt)
@@ -212,6 +223,8 @@ internal static class AccountExport
             }),
             tasks = tasks.Select(t => new { t.Id, t.Title, t.Brief, t.Topic, t.Platform, t.Format, t.BloggersNeeded, budget = Sums(t.BudgetMinor), t.Currency, t.PublishBy, t.KeepDays, t.Status, t.CreatedAt }),
             taskReplies = taskReplies.Select(r => new { r.TaskId, r.Handle, price = Sums(r.PriceMinor), r.PublishOn, r.Message, r.Status, r.OrderId, r.CreatedAt }),
+            offers,
+            offerMessages,
             adReports,
             savedBloggers,
             messages,
