@@ -4,7 +4,9 @@ import { mockSignedIn } from '@/mocks/auth';
 import { MOCK_COMPANY_ID, mockBalance, mockOrder } from '@/mocks/payments';
 import { DEMO_BLOGGER_ID } from '@/mocks/profiles';
 import { startSession } from '@/shared/auth';
-import { renderApp } from '@/test/renderApp';
+import { preloadPage, renderApp } from '@/test/renderApp';
+
+preloadPage(() => import('@/pages/public/BloggerPublicPage'));
 
 const today = () => {
   const now = new Date(Date.now() + 5 * 3_600_000);
