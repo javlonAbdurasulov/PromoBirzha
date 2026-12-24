@@ -1,7 +1,7 @@
 import { toNumber } from '@/shared/api/required';
 import type { ChannelStats, PriceInfo, PlatformCode } from '@/shared/api/types';
 import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
-import { formatCompact, plural, pluralWord } from '@/shared/lib/format';
+import { formatCompact, plural, compactWord } from '@/shared/lib/format';
 import { formatPrice } from '@/shared/money/formatMoney';
 import { formatLabel } from './labels';
 
@@ -12,7 +12,7 @@ const DAYS = { one: 'день', few: 'дня', many: 'дней' };
 
 export function subscribersText(stats: Pick<ChannelStats, 'subscribers'>): string {
   const count = toNumber(stats.subscribers) ?? 0;
-  return `${formatCompact(count)} ${pluralWord(count, SUBSCRIBERS)}`;
+  return `${formatCompact(count)} ${compactWord(count, SUBSCRIBERS)}`;
 }
 
 const statsDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLATFORM_TIME_ZONE });
@@ -34,7 +34,7 @@ export function statsAreStale(stats: ChannelStats, now: Date = new Date()): bool
 /** «≈ 12 тыс. просмотров» — коротко; период — отдельной строкой ниже. */
 export function viewsText(stats: ChannelStats): string | null {
   const views = toNumber(stats.averageViews);
-  return views === null ? null : `≈ ${formatCompact(views)} ${pluralWord(views, VIEWS)}`;
+  return views === null ? null : `≈ ${formatCompact(views)} ${compactWord(views, VIEWS)}`;
 }
 
 /** «в среднем на публикацию за 30 дней, по 18 публикациям» — что значит цифра просмотров. */

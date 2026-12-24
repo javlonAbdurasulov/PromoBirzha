@@ -4,7 +4,7 @@ import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { youTubeId } from '@/features/profile/portfolioApi';
 import { toNumber } from '@/shared/api/required';
 import type { PortfolioItem, ProfileStory } from '@/shared/api/types';
-import { formatCompact, pluralWord } from '@/shared/lib/format';
+import { formatCompact, compactWord } from '@/shared/lib/format';
 
 const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'просмотров' };
 const monthYear = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
@@ -71,7 +71,7 @@ function Work({ item }: { item: PortfolioItem }) {
         ) : (
           views !== null && (
             <p className="public-work__meta">
-              ≈ {formatCompact(views, 0)} {pluralWord(views, VIEWS)} — со слов блогера
+              ≈ {formatCompact(views, 0)} {compactWord(views, VIEWS)} — со слов блогера
             </p>
           )
         )}

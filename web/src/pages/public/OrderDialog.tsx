@@ -7,9 +7,9 @@ import { freeDays, slotsFor, slotsText } from '@/features/profile/slots';
 import { priceOnline, priceTerms } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
-import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
+import type { Order, PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
-import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
+import { formatOnDate, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, FormAlert, Modal, Select, TextArea, TextField } from '@/shared/ui';
 
@@ -25,6 +25,8 @@ interface OrderDialogProps {
   price: PriceInfo;
   /** День, выбранный в большом календаре мест. */
   initialDay?: string;
+  /** Повторяем прошлый заказ (ADR 0037): тема и задача — из него, день и цена — сегодняшние. */
+  previous?: Order | undefined;
   onClose: () => void;
 }
 
@@ -32,7 +34,7 @@ interface OrderDialogProps {
  * Заявка на размещение (ADR 0022): день из свободных, что рекламируем, задача блогеру, цена из прайса.
  * Деньги не списываются, пока блогер не примет заявку, — об этом сказано до кнопки.
  */
-export function OrderDialog({ profile, channel, price, initialDay, onClose }: OrderDialogProps) {
+export function OrderDialog({ profile, channel, price, initialDay, previous, onClose }: OrderDialogProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const session = useSession();
@@ -40,8 +42,8 @@ export function OrderDialog({ profile, channel, price, initialDay, onClose }: Or
   // Один ключ на попытку: повторное нажатие или обрыв связи не создадут второй заказ.
   const [requestId] = useState(() => crypto.randomUUID());
   const [day, setDay] = useState(initialDay ?? '');
-  const [topic, setTopic] = useState('');
-  const [brief, setBrief] = useState('');
+  const [topic, setTopic] = useState(previous?.topic ?? '');
+  const [brief, setBrief] = useState(previous?.brief ?? '');
   const [errors, setErrors] = useState<{ day?: string; topic?: string; brief?: string }>({});
 
   // Только дни, где у блогера ещё есть место для этого формата (ADR 0023).
@@ -91,6 +93,14 @@ export function OrderDialog({ profile, channel, price, initialDay, onClose }: Or
         <p className="order-dialog__what">
           {profile.displayName}: <strong>{priceTerms(channel.platform, price)}</strong> в @{channel.handle}
         </p>
+
+        {previous && (
+          <p className="order-dialog__money">
+            Тема и задача — из заказа {formatOnDate(previous.publishOn)}. Проверьте их: ссылки и промокоды могли устареть.
+            {(previous.price.amount !== price.price.amount || previous.format !== price.format) &&
+              ` Тогда цена была ${formatMoney(previous.price)}, сейчас — ${formatMoney(price.price)}.`}
+          </p>
+        )}
 
         {days.length === 0 ? (
           <FormAlert>У блогера нет свободных мест для этого формата. Загляните позже.</FormAlert>

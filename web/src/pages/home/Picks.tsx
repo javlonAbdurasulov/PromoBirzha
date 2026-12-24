@@ -12,7 +12,7 @@ import { HOME_STATS_STALE_MS, statsApi, statsKeys } from '@/features/stats/stats
 import { toNumber } from '@/shared/api/required';
 import type { BloggerHighlight, HomeStats, TopicCode } from '@/shared/api/types';
 import { formatDayMonthShort } from '@/shared/lib/date';
-import { formatCompact, initials, plural, pluralWord } from '@/shared/lib/format';
+import { formatCompact, initials, plural, compactWord, pluralWord } from '@/shared/lib/format';
 import { formatMoneyCompact } from '@/shared/money/formatMoney';
 import { useBackState } from '@/shared/ui';
 
@@ -32,8 +32,8 @@ export function SiteCounters() {
   if (!stats.data) return null;
   const { bloggers, completedDeals, earnedOnline } = stats.data.counters;
   const items = [
-    { value: formatCompact(toNumber(bloggers) ?? 0, 0), label: `${pluralWord(toNumber(bloggers) ?? 0, BLOGGERS)} в каталоге`, show: (toNumber(bloggers) ?? 0) > 0 },
-    { value: formatCompact(toNumber(completedDeals) ?? 0, 0), label: pluralWord(toNumber(completedDeals) ?? 0, DEALS_DONE), show: (toNumber(completedDeals) ?? 0) > 0 },
+    { value: formatCompact(toNumber(bloggers) ?? 0, 0), label: `${compactWord(toNumber(bloggers) ?? 0, BLOGGERS)} в каталоге`, show: (toNumber(bloggers) ?? 0) > 0 },
+    { value: formatCompact(toNumber(completedDeals) ?? 0, 0), label: compactWord(toNumber(completedDeals) ?? 0, DEALS_DONE), show: (toNumber(completedDeals) ?? 0) > 0 },
     { value: formatMoneyCompact(earnedOnline), label: 'оплачено блогерам через сайт за завершённые сделки', show: earnedOnline.amount !== '0' },
   ].filter((item) => item.show);
   if (items.length === 0) return null;

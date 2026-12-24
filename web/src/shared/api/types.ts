@@ -113,3 +113,10 @@ export type AdTasksPage = Schemas['AdTasksPageResponse'];
 export type CreateAdTask = Schemas['CreateAdTaskRequest'];
 export type TaskReply = Schemas['TaskReplyResponse'];
 export type SaveTaskReply = Schemas['SaveTaskReplyRequest'];
+
+// Мои блогеры (ADR 0037)
+export type MyBlogger = Schemas['MyBloggerResponse'];
+
+// Отчёт по рекламе (ADR 0038)
+export type AdReport = Schemas['AdReportResponse'];
+export type AdReportPeriod = Schemas['AdReportPeriodResponse'];

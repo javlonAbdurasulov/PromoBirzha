@@ -25,6 +25,7 @@ import {
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { ProfileLink } from '@/features/profile/ProfileLink';
+import { SaveButton } from '@/features/saved/SaveButton';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { AdFormatCode } from '@/shared/api/types';
@@ -113,6 +114,7 @@ export function CatalogPage() {
 
   const active = activeFilterCount(filters);
   const session = useSession();
+  const isBlogger = session.status === 'authenticated' && session.user.role === 'blogger';
   const isCompany = session.status === 'authenticated' && session.user.role === 'company';
 
   return (
@@ -120,6 +122,11 @@ export function CatalogPage() {
       <header className="catalog__head">
         <h1 className="page__title">Блогеры</h1>
         <p className="page__lead">Выберите площадку и формат — сравним блогеров по одной цене и одному охвату.</p>
+        {(isCompany || isBlogger) && (
+          <p className="catalog__legend">
+            <Link to="/my-bloggers">Мои блогеры</Link> — избранные и те, с кем вы уже работали.
+          </p>
+        )}
         {isCompany && (
           <p className="catalog__legend">
             Не хотите искать сами? <Link to="/tasks/new">Разместите задание</Link> — блогеры откликнутся со своей ценой.
@@ -317,9 +324,12 @@ function Results({ page, isPending, isUpdating, error, hasFilters, onRetry, onCl
               blogger={blogger}
               headingLevel={3}
               action={
+                <span className="row-actions">
+                <SaveButton profileId={item.profileId} name={`@${item.channel.handle}`} />
                 <ProfileLink className="btn btn--secondary" profileId={item.profileId} state={back} aria-label={`Профиль: @${item.channel.handle}`}>
                   <span className="btn__label">Профиль</span>
                 </ProfileLink>
+                </span>
               }
             />
           </li>

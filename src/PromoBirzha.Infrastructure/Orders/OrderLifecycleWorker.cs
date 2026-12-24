@@ -8,7 +8,7 @@ namespace PromoBirzha.Infrastructure.Orders;
 
 /// <summary>
 /// Раз в минуту: возвращает деньги за заказы, на которые блогер не ответил, и отдаёт блогеру оплату за посты,
-/// которые компания не подтвердила вовремя. На нескольких экземплярах API безопасно: переходы защищены версией строки.
+/// которые компания не подтвердила вовремя; напоминает блогерам об отчёте (ADR 0038). На нескольких экземплярах API безопасно: переходы защищены версией строки.
 /// </summary>
 internal sealed partial class OrderLifecycleWorker(
     IServiceScopeFactory scopes,
@@ -33,6 +33,12 @@ internal sealed partial class OrderLifecycleWorker(
                 {
                     LogProcessed(logger, processed);
                 }
+
+                var reminded = await scope.ServiceProvider.GetRequiredService<IAdReportService>().RemindAsync(stoppingToken);
+                if (reminded > 0)
+                {
+                    LogReminded(logger, reminded);
+                }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -43,6 +49,9 @@ internal sealed partial class OrderLifecycleWorker(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказов: обработано {Count}.")]
     private static partial void LogProcessed(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Отчёты по рекламе: напомнили {Count}.")]
+    private static partial void LogReminded(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Сроки заказов: обход упал, повторим через минуту.")]
     private static partial void LogFailed(ILogger logger, Exception exception);

@@ -1,4 +1,4 @@
-import { formatCompact, formatRating, plural } from './format';
+import { compactWord, formatCompact, formatRating, plural } from './format';
 
 const plain = (text: string) => text.replace(/\s/g, ' ');
 const REVIEWS = { one: 'отзыв', few: 'отзыва', many: 'отзывов' };
@@ -15,6 +15,19 @@ describe('formatCompact', () => {
 
   it('без дробной части для «≈ 12 тыс. просмотров»', () => {
     expect(plain(formatCompact(12400, 0))).toBe('12 тыс.');
+  });
+});
+
+describe('compactWord', () => {
+  const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'просмотров' };
+  it.each([
+    [19181, 'просмотров'],
+    [1002, 'просмотров'],
+    [1_000_001, 'просмотров'],
+    [21, 'просмотр'],
+    [952, 'просмотра'],
+  ])('%i → %s', (count, expected) => {
+    expect(compactWord(count, VIEWS)).toBe(expected);
   });
 });
 

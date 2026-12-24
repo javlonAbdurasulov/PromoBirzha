@@ -1377,6 +1377,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{orderId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отчёт по рекламе: просмотры через 24 часа и 7 дней со слов блогера. До выхода поста — пустой список. */
+        get: operations["GetAdReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/report/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Блогер присылает просмотры (period: day или week) или исправляет их в течение суток. На оплату не влияет. */
+        put: operations["SubmitAdReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{orderId}/dispute": {
         parameters: {
             query?: never;
@@ -1608,6 +1642,56 @@ export interface paths {
         put?: never;
         post: operations["DeclineTaskReply"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-bloggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Избранные блогеры и те, кто уже выполнял заказы смотрящего. */
+        get: operations["GetMyBloggers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-bloggers/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Id избранных профилей — для отметок в каталоге. */
+        get: operations["GetSavedBloggerIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-bloggers/saved/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveBlogger"];
+        post?: never;
+        delete: operations["RemoveSavedBlogger"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1874,6 +1958,31 @@ export interface components {
         };
         /** @enum {unknown} */
         AdFormatCode: "post" | "story" | "video";
+        /** @enum {unknown} */
+        AdReportPeriodCode: "day" | "week";
+        AdReportPeriodResponse: {
+            period: components["schemas"]["AdReportPeriodCode"];
+            state: components["schemas"]["AdReportState"];
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+            /** Format: int32 */
+            views: null | number | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            correctedAt: null | string;
+            canSubmit: boolean;
+            screenshots: components["schemas"]["AttachmentResponse"][];
+        };
+        AdReportResponse: {
+            /** Format: uuid */
+            orderId: string;
+            periods: components["schemas"]["AdReportPeriodResponse"][];
+        };
+        /** @enum {unknown} */
+        AdReportState: "upcoming" | "open" | "submitted" | "missed";
         AdTaskCompanyResponse: {
             /** Format: uuid */
             profileId: string;
@@ -2211,7 +2320,7 @@ export interface components {
             expiresAt: string;
         };
         /** @enum {unknown} */
-        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover" | "gallery" | "introVideo";
+        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover" | "gallery" | "introVideo" | "reportProof";
         FileResponse: {
             /** Format: uuid */
             id: string;
@@ -2344,6 +2453,27 @@ export interface components {
             amount: string;
             currency: string;
         };
+        MyBloggerResponse: {
+            /** Format: uuid */
+            profileId: string;
+            displayName: string;
+            niche: string;
+            city: null | string;
+            avatarUrl: null | string;
+            channel: null | components["schemas"]["CatalogChannelResponse"];
+            price: null | components["schemas"]["PriceResponse"];
+            /** Format: date */
+            nextFreeDate: null | string;
+            trust: components["schemas"]["TrustResponse"];
+            /** Format: date-time */
+            savedAt: null | string;
+            /** Format: int32 */
+            dealsTogether: number | string;
+            /** Format: uuid */
+            lastOrderId: null | string;
+            /** Format: date */
+            lastOrderOn: null | string;
+        };
         NewcomerResponse: {
             blogger: components["schemas"]["BloggerHighlightResponse"];
             /** Format: date */
@@ -2465,6 +2595,8 @@ export interface components {
             viewerSide?: null | components["schemas"]["OrderSideCode"];
             /** Format: uuid */
             taskId?: null | string;
+            /** Format: uuid */
+            channelId?: null | string;
         };
         /** @enum {unknown} */
         OrderSideCode: "company" | "blogger" | "staff" | null;
@@ -2948,6 +3080,11 @@ export interface components {
         };
         /** @enum {unknown} */
         StatsReviewState: "pending" | "approved" | "rejected";
+        SubmitAdReportRequest: {
+            /** Format: int32 */
+            views: number | string;
+            fileIds?: null | string[];
+        };
         SubmitStatsReviewRequest: {
             /** Format: int64 */
             subscribers: number | string;
@@ -6750,6 +6887,91 @@ export interface operations {
             };
         };
     };
+    GetAdReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdReportResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitAdReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAdReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     OpenDispute: {
         parameters: {
             query?: never;
@@ -7347,6 +7569,104 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    GetMyBloggers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBloggerResponse"][];
+                };
+            };
+        };
+    };
+    GetSavedBloggerIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    SaveBlogger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveSavedBlogger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -9,7 +9,9 @@ import { todayInTashkent } from '@/shared/lib/date';
 import { startSession } from '@/shared/auth';
 import { parseDateOnly } from '@/shared/lib/date';
 import type { OwnChannel } from '@/shared/api/types';
-import { renderApp } from '@/test/renderApp';
+import { preloadPage, renderApp } from '@/test/renderApp';
+
+preloadPage(() => import('./BloggerCabinetPage'));
 
 const BLOGGER_ID = '0190f7a4-0000-7000-8000-000000000001';
 const dayLabel = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });

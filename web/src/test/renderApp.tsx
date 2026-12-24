@@ -17,3 +17,11 @@ export function renderApp(path: string, state?: unknown) {
   );
   return { ...view, router };
 }
+
+/**
+ * Код страницы загружается до тестов файла. Страницы в приложении ленивые, и без этого первый тест тратит на загрузку
+ * время, отведённое на ожидание экрана: на загруженной машине CI его не хватало, хотя экран открывался правильно.
+ */
+export function preloadPage(load: () => Promise<unknown>) {
+  beforeAll(load, 60_000);
+}

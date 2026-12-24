@@ -90,10 +90,12 @@ export const routes: RouteObject[] = [
             element: <RequireRole roles={['blogger', 'company']} />,
             children: [
               { path: 'wallet', element: page(wallet, 'WalletPage') },
+              { path: 'my-bloggers', element: page(() => import('@/pages/saved/MyBloggersPage'), 'MyBloggersPage') },
               { path: 'tasks', element: page(tasks, 'TasksPage') },
               { path: 'tasks/:taskId', element: page(() => import('@/pages/tasks/TaskPage'), 'TaskPage') },
               { path: 'orders', element: page(orders, 'OrdersPage') },
               { path: 'orders/:orderId', element: page(order, 'OrderPage') },
+              { path: 'orders/:orderId/report', element: page(() => import('@/pages/orders/AdReportPage'), 'AdReportPage') },
             ],
           },
           {

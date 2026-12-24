@@ -16,6 +16,7 @@ public enum FilePurposeCode
     PortfolioCover = 6,
     Gallery = 7,
     IntroVideo = 8,
+    ReportProof = 9,
 }
 
 /// <summary>awaitingUpload → scanning → ready или rejected.</summary>

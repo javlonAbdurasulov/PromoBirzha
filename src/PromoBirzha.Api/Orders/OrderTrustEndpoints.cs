@@ -8,7 +8,7 @@ using PromoBirzha.Infrastructure.Identity;
 
 namespace PromoBirzha.Api.Orders;
 
-/// <summary>Переписка, споры и отзывы по заказам.</summary>
+/// <summary>Переписка, споры, отзывы и отчёт по рекламе.</summary>
 public static class OrderTrustEndpoints
 {
     public static IEndpointRouteBuilder MapOrderTrustEndpoints(this IEndpointRouteBuilder app)
@@ -46,6 +46,23 @@ public static class OrderTrustEndpoints
             .WithName("MarkOrderMessagesRead")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        orders.MapGet("/report", async (Guid orderId, HttpContext http, IAdReportService reports, CancellationToken ct) =>
+                (await reports.GetAsync(http.User.GetUserId(), IsStaff(http), orderId, ct)).ToOk())
+            .WithName("GetAdReport")
+            .WithSummary("Отчёт по рекламе: просмотры через 24 часа и 7 дней со слов блогера. До выхода поста — пустой список.")
+            .Produces<AdReportResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        orders.MapPut("/report/{period}", async (Guid orderId, string period, SubmitAdReportRequest request, HttpContext http, IAdReportService reports, CancellationToken ct) =>
+                (await reports.SubmitAsync(http.User.GetUserId(), orderId, period, request, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("SubmitAdReport")
+            .WithSummary("Блогер присылает просмотры (period: day или week) или исправляет их в течение суток. На оплату не влияет.")
+            .Produces<AdReportResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         orders.MapPost("/dispute", async (Guid orderId, OpenDisputeRequest request, HttpContext http, IOrderService service, CancellationToken ct) =>
                 (await service.OpenDisputeAsync(http.User.GetUserId(), orderId, request, ct)).ToOk())

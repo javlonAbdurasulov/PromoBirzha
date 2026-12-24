@@ -9,7 +9,9 @@ import { server } from '@/mocks/server';
 import { mockReply, mockTask } from '@/mocks/tasks';
 import { startSession } from '@/shared/auth';
 import { todayInTashkent } from '@/shared/lib/date';
-import { renderApp } from '@/test/renderApp';
+import { preloadPage, renderApp } from '@/test/renderApp';
+
+preloadPage(() => import('./TaskFormPage'));
 
 async function signIn(email: string) {
   mockSignedIn(email);

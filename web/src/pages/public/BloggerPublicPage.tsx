@@ -6,6 +6,7 @@ import { BadgeChips, MonthCalendar, VerificationBadge } from '@/entities';
 import { findLoadedCatalogItem, type CatalogItem } from '@/features/catalog/catalogApi';
 import { topicLabels } from '@/features/catalog/topics';
 import { addDays, expandRanges } from '@/features/profile/calendar';
+import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { mainChannelOf } from '@/features/profile/mainChannel';
 import { languagesText } from '@/features/profile/languages';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
@@ -14,12 +15,13 @@ import { freeDays, hasSpecialDays, slotsFor, type DaySlots } from '@/features/pr
 import { statsApi } from '@/features/stats/statsApi';
 import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
+import { SaveButton } from '@/features/saved/SaveButton';
 import { TrustLine } from '@/features/reviews/TrustLine';
 import { toNumber } from '@/shared/api/required';
-import type { PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
+import type { Order, PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
-import { BackLink, Button, EmptyState, ErrorState, Modal, Select, Skeleton } from '@/shared/ui';
+import { BackLink, Button, EmptyState, ErrorState, FormAlert, Modal, Select, Skeleton } from '@/shared/ui';
 import { OrderDialog } from './OrderDialog';
 import { PortfolioGrid } from './PortfolioGrid';
 import { hasOverview } from '@/features/profile/overview';
@@ -38,6 +40,15 @@ export function BloggerPublicPage() {
   const role = session.status === 'authenticated' ? session.user.role : null;
   const valid = UUID.test(profileId);
   // Блогер тоже может заказать рекламу своего канала у другого блогера — но не у себя (ADR 0023).
+  // «Повторить заказ» (ADR 0037): прошлый заказ — в адресе, чтобы ссылка работала и после обновления страницы.
+  const [params, setParams] = useSearchParams();
+  const repeatId = params.get('repeat') ?? '';
+  const repeating = useQuery({
+    queryKey: orderKeys.one(repeatId),
+    queryFn: () => ordersApi.get(repeatId),
+    enabled: UUID.test(repeatId) && (role === 'company' || role === 'blogger'),
+    retry: false,
+  });
   const own = useQuery({ queryKey: profileKeys.blogger, queryFn: profileApi.ownBlogger, enabled: role === 'blogger' });
   const profile = useQuery({
     queryKey: profileKeys.publicBlogger(profileId),
@@ -94,6 +105,24 @@ export function BloggerPublicPage() {
   const canOrder = role === 'company' || (role === 'blogger' && own.isSuccess && own.data?.id !== data.id);
   const order = canOrder ? (channel: PublicChannel, price: PriceInfo, day?: string) => setOrdering({ channel, price, ...(day && { day }) }) : undefined;
 
+  const previous = canOrder && repeating.data?.viewerSide === 'company' && repeating.data.bloggerProfileId === data.id ? repeating.data : undefined;
+  const again = previous && sameOffer(channels, previous);
+  // Тот же формат ещё продаётся — заявка открывается сама; нет — человек выберет другой, а задача подставится.
+  const opened = ordering ?? again;
+  const closeOrder = () => {
+    setOrdering(null);
+    if (repeatId) {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('repeat');
+          return next;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+    }
+  };
+
   return (
     <article className="page public">
       <BackLink to="/catalog" label="Каталог" />
@@ -136,7 +165,17 @@ export function BloggerPublicPage() {
           </p>
         )}
         {data.about && <p className="public__about">{data.about}</p>}
+        <SaveButton profileId={data.id} name={main ? `@${main.handle}` : data.displayName} withText />
       </header>
+
+      {previous && !again && (
+        <FormAlert>
+          <span>
+            Блогер сейчас не продаёт «{formatLabel(previous.platform, previous.format)}» в {PLATFORM_LABEL[previous.platform]}. Выберите другой
+            формат — тему и задачу из прошлого заказа подставим.
+          </span>
+        </FormAlert>
+      )}
 
       <ProfileTabs profile={data}>
         {(tab) => (
@@ -185,17 +224,26 @@ export function BloggerPublicPage() {
         )}
       </ProfileTabs>
 
-      {ordering && (
+      {opened && (
         <OrderDialog
           profile={data}
-          channel={ordering.channel}
-          price={ordering.price}
-          {...(ordering.day && { initialDay: ordering.day })}
-          onClose={() => setOrdering(null)}
+          channel={opened.channel}
+          price={opened.price}
+          {...(ordering?.day && { initialDay: ordering.day })}
+          previous={previous}
+          onClose={closeOrder}
         />
       )}
     </article>
   );
+}
+
+/** Площадка и формат прошлого заказа среди того, что блогер продаёт сейчас. @имя могло смениться, поэтому сначала — по id. */
+function sameOffer(channels: PublicChannel[], order: Order): { channel: PublicChannel; price: PriceInfo } | undefined {
+  const channel =
+    channels.find((item) => item.id === order.channelId) ?? channels.find((item) => item.platform === order.platform && item.handle === order.handle);
+  const price = channel?.prices.find((item) => item.format === order.format);
+  return channel && price ? { channel, price } : undefined;
 }
 
 interface PublicChannelRowProps {

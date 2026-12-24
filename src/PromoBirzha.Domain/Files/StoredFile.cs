@@ -29,6 +29,9 @@ public enum FilePurpose
 
     /// <summary>Видео-визитка блогера до минуты (ADR 0030, 0034). Видна всем.</summary>
     IntroVideo = 8,
+
+    /// <summary>Скриншот счётчика в отчёте по рекламе (ADR 0038). Видят стороны заказа и сотрудники.</summary>
+    ReportProof = 9,
 }
 
 /// <summary>Путь файла: ждём загрузку → проверяем → готов к показу или отклонён.</summary>
@@ -86,6 +89,7 @@ public static class FilePolicy
     {
         FilePurpose.Avatar or FilePurpose.CompanyLogo or FilePurpose.PortfolioCover => Images.ToDictionary(p => p.Key, _ => 5 * Megabyte),
         FilePurpose.Cover or FilePurpose.Gallery => Images.ToDictionary(p => p.Key, _ => 8 * Megabyte),
+        FilePurpose.ReportProof => Images,
         FilePurpose.IntroVideo => new Dictionary<string, long> { [FileTypes.Mp4] = StoredFile.IntroVideoMaxMegabytes * Megabyte },
         FilePurpose.StatsProof => new Dictionary<string, long>(Images) { [FileTypes.Mp4] = 100 * Megabyte },
         FilePurpose.ChatAttachment => new Dictionary<string, long>(Images) { [FileTypes.Pdf] = 20 * Megabyte },

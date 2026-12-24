@@ -21,6 +21,7 @@ export function appendMessage(queryClient: QueryClient, message: OrderMessage): 
 export function refreshOrder(queryClient: QueryClient, orderId: string): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: orderKeys.one(orderId), exact: true }),
+    queryClient.invalidateQueries({ queryKey: orderKeys.report(orderId) }),
     queryClient.invalidateQueries({ queryKey: orderKeys.list }),
     queryClient.invalidateQueries({ queryKey: walletKeys.all }),
     queryClient.invalidateQueries({ queryKey: disputeKeys.all }),

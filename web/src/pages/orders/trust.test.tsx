@@ -8,7 +8,9 @@ import { server } from '@/mocks/server';
 import { mockReviews } from '@/mocks/trust';
 import { startSession } from '@/shared/auth';
 import { fakeHub } from '@/test/fakeHub';
-import { renderApp } from '@/test/renderApp';
+import { preloadPage, renderApp } from '@/test/renderApp';
+
+preloadPage(() => import('./OrderPage'));
 
 async function signIn(email: string, amr: 'pwd' | 'mfa' = 'pwd') {
   mockSignedIn(email, amr);
