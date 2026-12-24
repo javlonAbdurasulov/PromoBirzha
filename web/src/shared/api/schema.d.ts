@@ -1377,6 +1377,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{orderId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Отчёт по рекламе: просмотры через 24 часа и 7 дней со слов блогера. До выхода поста — пустой список. */
+        get: operations["GetAdReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/report/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Блогер присылает просмотры (period: day или week) или исправляет их в течение суток. На оплату не влияет. */
+        put: operations["SubmitAdReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{orderId}/dispute": {
         parameters: {
             query?: never;
@@ -1924,6 +1958,31 @@ export interface components {
         };
         /** @enum {unknown} */
         AdFormatCode: "post" | "story" | "video";
+        /** @enum {unknown} */
+        AdReportPeriodCode: "day" | "week";
+        AdReportPeriodResponse: {
+            period: components["schemas"]["AdReportPeriodCode"];
+            state: components["schemas"]["AdReportState"];
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+            /** Format: int32 */
+            views: null | number | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            correctedAt: null | string;
+            canSubmit: boolean;
+            screenshots: components["schemas"]["AttachmentResponse"][];
+        };
+        AdReportResponse: {
+            /** Format: uuid */
+            orderId: string;
+            periods: components["schemas"]["AdReportPeriodResponse"][];
+        };
+        /** @enum {unknown} */
+        AdReportState: "upcoming" | "open" | "submitted" | "missed";
         AdTaskCompanyResponse: {
             /** Format: uuid */
             profileId: string;
@@ -2261,7 +2320,7 @@ export interface components {
             expiresAt: string;
         };
         /** @enum {unknown} */
-        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover" | "gallery" | "introVideo";
+        FilePurposeCode: "avatar" | "cover" | "companyLogo" | "statsProof" | "chatAttachment" | "portfolioCover" | "gallery" | "introVideo" | "reportProof";
         FileResponse: {
             /** Format: uuid */
             id: string;
@@ -3021,6 +3080,11 @@ export interface components {
         };
         /** @enum {unknown} */
         StatsReviewState: "pending" | "approved" | "rejected";
+        SubmitAdReportRequest: {
+            /** Format: int32 */
+            views: number | string;
+            fileIds?: null | string[];
+        };
         SubmitStatsReviewRequest: {
             /** Format: int64 */
             subscribers: number | string;
@@ -6814,6 +6878,91 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAdReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdReportResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitAdReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAdReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

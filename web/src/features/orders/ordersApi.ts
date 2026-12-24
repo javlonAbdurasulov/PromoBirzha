@@ -1,11 +1,12 @@
 import { api } from '@/shared/api/client';
 import { required } from '@/shared/api/required';
-import type { AdFormatCode, DisputeDecision, MessagesPage, Order, OrderMessage, Review } from '@/shared/api/types';
+import type { AdFormatCode, AdReport, AdReportPeriod, DisputeDecision, MessagesPage, Order, OrderMessage, Review } from '@/shared/api/types';
 
 export const orderKeys = {
   all: ['orders'] as const,
   list: ['orders', 'list'] as const,
   one: (id: string) => ['orders', id] as const,
+  report: (id: string) => ['orders', id, 'report'] as const,
   messages: (id: string) => ['orders', id, 'messages'] as const,
 };
 
@@ -56,6 +57,12 @@ export const ordersApi = {
 
   review: async (orderId: string, rating: number, text: string | null): Promise<Review> =>
     required((await api.POST('/api/orders/{orderId}/review', { ...path(orderId), body: { rating, text } })).data),
+
+  /** Отчёт по рекламе (ADR 0038): просмотры через 24 часа и 7 дней со слов блогера. */
+  report: async (orderId: string): Promise<AdReport> => required((await api.GET('/api/orders/{orderId}/report', path(orderId))).data),
+
+  submitReport: async (orderId: string, period: AdReportPeriod['period'], views: number, fileIds: string[]): Promise<AdReport> =>
+    required((await api.PUT('/api/orders/{orderId}/report/{period}', { params: { path: { orderId, period } }, body: { views, fileIds } })).data),
 
   /** Последние 50 сообщений; before — id самого раннего из уже загруженных, чтобы получить более старые. */
   messages: async (orderId: string, before: string | null): Promise<MessagesPage> =>

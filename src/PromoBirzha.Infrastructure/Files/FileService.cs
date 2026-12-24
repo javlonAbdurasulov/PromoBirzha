@@ -139,7 +139,7 @@ internal sealed class FileService(
     private static bool MayUpload(string role, FilePurpose purpose) => purpose switch
     {
         FilePurpose.Avatar or FilePurpose.Cover or FilePurpose.StatsProof or FilePurpose.PortfolioCover
-            or FilePurpose.Gallery or FilePurpose.IntroVideo => role == Roles.Blogger,
+            or FilePurpose.Gallery or FilePurpose.IntroVideo or FilePurpose.ReportProof => role == Roles.Blogger,
         FilePurpose.CompanyLogo => role == Roles.Company,
         FilePurpose.ChatAttachment => true,
         _ => false,
@@ -157,14 +157,28 @@ internal sealed class FileService(
             return file.AttachedAt is not null;
         }
 
-        if (file.Purpose != FilePurpose.ChatAttachment || userId is not { } reader || file.AttachedTo is not { } messageId)
+        if (userId is not { } reader || file.AttachedTo is not { } target)
+        {
+            return false;
+        }
+
+        // Скриншот отчёта видят стороны заказа (ADR 0038).
+        if (file.Purpose == FilePurpose.ReportProof)
+        {
+            return await db.AdReports.AsNoTracking()
+                .Where(r => r.Id == target)
+                .Join(db.Orders, r => r.OrderId, o => o.Id, (_, o) => o)
+                .AnyAsync(o => o.CompanyUserId == reader || o.BloggerUserId == reader, cancellationToken);
+        }
+
+        if (file.Purpose != FilePurpose.ChatAttachment)
         {
             return false;
         }
 
         // Вложение видят стороны заказа, в переписке которого оно лежит.
         return await db.OrderMessages.AsNoTracking()
-            .Where(m => m.Id == messageId)
+            .Where(m => m.Id == target)
             .Join(db.Orders, m => m.OrderId, o => o.Id, (_, o) => o)
             .AnyAsync(o => o.CompanyUserId == reader || o.BloggerUserId == reader, cancellationToken);
     }

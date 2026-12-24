@@ -160,6 +160,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(o => o.IsOpen);
         builder.Ignore(o => o.MoneyHeld);
 
+        // Напоминания об отчёте: вышедшие вчера и неделю назад (ADR 0038).
+        builder.HasIndex(o => o.PublishedAt);
+
         // Обход сроков оплаты принятых заявок.
         builder.HasIndex(o => new { o.Status, o.PayBy });
     }

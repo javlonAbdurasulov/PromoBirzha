@@ -22,6 +22,7 @@ import { plural } from '@/shared/lib/format';
 import { useNow } from '@/shared/lib/useNow';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useBackState, useToast } from '@/shared/ui';
+import { AdReportCard } from './AdReportCard';
 import { OrderChat } from './OrderChat';
 import { ReviewCard } from './ReviewCard';
 import './orders.css';
@@ -105,6 +106,7 @@ export function OrderPage() {
               {role === 'blogger' && data.status === 'completed' && <AddToWorks orderId={data.id} />}
             </Card>
           )}
+          {data.publicationUrl && <AdReportCard order={data} role={role} />}
           {(data.canReview || data.reviewedByMe) && <ReviewCard order={data} role={role} />}
           <OrderChat order={data} viewer={role === 'blogger' ? 'blogger' : 'company'} />
         </div>

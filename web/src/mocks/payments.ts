@@ -672,6 +672,13 @@ export function placeTaskOrder(input: { task: S['AdTaskResponse']; reply: S['Tas
 export const completedOrdersOf = (userId: string) =>
   orders.filter((o) => o.companyUserId === userId && o.body.status === 'completed').map((o) => o.body).sort((a, b) => b.id.localeCompare(a.id));
 
+/** Заказ для заглушек отчёта: сам заказ и чей он для этого человека. */
+export function orderFor(orderId: string, userId: string): { order: Order; side: 'company' | 'blogger' } | null {
+  const entry = orders.find((o) => o.body.id === orderId);
+  const side = entry ? sideOf(entry, userId) : null;
+  return entry && side ? { order: entry.body, side } : null;
+}
+
 export const orderStateOf = (orderId: string) => orders.find((o) => o.body.id === orderId)?.body.status ?? null;
 
 export const MOCK_COMPANY_ID = '0190f7a4-0000-7000-8000-000000000002';
@@ -769,10 +776,10 @@ export function seedDemoOrders(): void {
     paymentDue: false,
     publishOn: day(-1),
     publicationUrl: 'https://t.me/dilnoza_eats/120',
-    publishedAt: ago(1),
+    publishedAt: ago(1.1),
     autoCompleteAt: hoursFromNow(48),
   });
-  mockOrder({ companyName: 'Non Uyi', status: 'completed', paymentDue: false, publishOn: day(-5), closedAt: ago(4), canReview: true });
+  mockOrder({ companyName: 'Non Uyi', status: 'completed', paymentDue: false, publishOn: day(-8), publicationUrl: 'https://t.me/dilnoza_eats/118', publishedAt: ago(7.5), closedAt: ago(7), canReview: true });
   mockOrder({ companyName: 'Toza Suv', status: 'declined', publishOn: day(-8), closedAt: ago(9), closeReason: 'В этот день уже есть интеграция.' });
   mockOrder({ companyName: 'Yashil Bog', status: 'expired', publishOn: day(-12), closedAt: ago(12) });
 }

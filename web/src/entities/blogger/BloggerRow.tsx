@@ -1,7 +1,7 @@
 import { ShieldCheck, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatDayMonthShort } from '@/shared/lib/date';
-import { formatCompact, formatRating, initials, plural, pluralWord } from '@/shared/lib/format';
+import { compactWord, formatCompact, formatRating, initials, plural } from '@/shared/lib/format';
 import { formatPrice } from '@/shared/money/formatMoney';
 import { BadgeChips } from './BadgeChips';
 import type { BloggerSummary } from './types';
@@ -54,7 +54,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3, note }: BloggerR
           </Heading>
           <p className="blogger-row__meta">
             {[blogger.niche, blogger.city].filter(Boolean).join(', ')}, {formatCompact(blogger.subscribers)}{' '}
-            {pluralWord(blogger.subscribers, SUBSCRIBERS)}
+            {compactWord(blogger.subscribers, SUBSCRIBERS)}
           </p>
           <p className="blogger-row__trust">
             {blogger.rating ? (
@@ -80,7 +80,7 @@ export function BloggerRow({ blogger, action, headingLevel = 3, note }: BloggerR
         ) : (
           <>
             <p className="blogger-row__views">
-              ≈ {formatCompact(blogger.avgViews, 0)} {pluralWord(blogger.avgViews, VIEWS)}
+              ≈ {formatCompact(blogger.avgViews, 0)} {compactWord(blogger.avgViews, VIEWS)}
             </p>
             {period !== null && period !== CATALOG_STATS_PERIOD && (
               <p className="blogger-row__period">в среднем за {plural(period, DAYS)}</p>

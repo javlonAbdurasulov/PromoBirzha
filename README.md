@@ -240,6 +240,16 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: отчёт по рекламе (ADR 0038)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Цифра принимается только в свой срок, исправляется сутки, не убывает; оплата от отчёта не зависит | `AdReportTests.Each_number_is_accepted_only_in_its_own_time…` |
+| Опоздавшая цифра не принимается, у сторис нет недельной | `AdReportTests.Late_day_number_is_refused…` |
+| Присылает только блогер; посторонним не видны ни отчёт, ни скриншот | `AdReportTests.Only_the_blogger_submits…` |
+| Напоминание одно на цифру, о старых заказах не пишем | `AdReportTests.Blogger_is_reminded_once…` |
+| Форма, исправление, источник цифры, PDF после загрузки скриншотов | `pages/orders/report.test.tsx` |
+
 ## Definition of Done: мои блогеры и повтор заказа (ADR 0037)
 
 | Пункт | Чем подтверждается |

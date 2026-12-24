@@ -33,6 +33,11 @@ export function pluralWord(count: number, forms: PluralForms): string {
   return category === 'one' ? forms.one : category === 'few' ? forms.few : forms.many;
 }
 
+/** Слово после formatCompact: «19 тыс. просмотров», хотя «19 181 просмотр», — оно относится к «тыс.» и «млн», а не к последней цифре. */
+export function compactWord(count: number, forms: PluralForms): string {
+  return Math.abs(count) >= 1000 ? forms.many : pluralWord(count, forms);
+}
+
 export function plural(count: number, forms: PluralForms): string {
   return `${count} ${pluralWord(count, forms)}`;
 }

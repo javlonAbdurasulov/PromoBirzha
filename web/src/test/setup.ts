@@ -5,6 +5,7 @@ import { resetNotificationMocks } from '@/mocks/notifications';
 import { resetPaymentMocks } from '@/mocks/payments';
 import { resetProfileMocks } from '@/mocks/profiles';
 import { server } from '@/mocks/server';
+import { resetReportMocks } from '@/mocks/reports';
 import { resetSavedMocks } from '@/mocks/saved';
 import { resetTaskMocks } from '@/mocks/tasks';
 import { queryClient } from '@/shared/api/queryClient';
@@ -35,6 +36,7 @@ afterEach(() => {
   resetNotificationMocks();
   resetTaskMocks();
   resetSavedMocks();
+  resetReportMocks();
   resetSessionForTests();
   resetLifecycleForTests();
   queryClient.clear();

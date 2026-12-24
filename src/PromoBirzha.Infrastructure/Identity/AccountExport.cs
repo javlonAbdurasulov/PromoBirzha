@@ -68,6 +68,12 @@ internal static class AccountExport
             .OrderBy(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
 
+        var adReports = await db.AdReports.AsNoTracking()
+            .Where(r => r.SubmittedAt != null && db.Orders.Any(o => o.Id == r.OrderId && (o.CompanyUserId == userId || o.BloggerUserId == userId)))
+            .OrderBy(r => r.SubmittedAt)
+            .Select(r => new { r.OrderId, r.Period, r.Views, r.SubmittedAt, r.CorrectedAt })
+            .ToListAsync(cancellationToken);
+
         var savedBloggers = await db.SavedBloggers.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderBy(s => s.CreatedAt)
@@ -206,6 +212,7 @@ internal static class AccountExport
             }),
             tasks = tasks.Select(t => new { t.Id, t.Title, t.Brief, t.Topic, t.Platform, t.Format, t.BloggersNeeded, budget = Sums(t.BudgetMinor), t.Currency, t.PublishBy, t.KeepDays, t.Status, t.CreatedAt }),
             taskReplies = taskReplies.Select(r => new { r.TaskId, r.Handle, price = Sums(r.PriceMinor), r.PublishOn, r.Message, r.Status, r.OrderId, r.CreatedAt }),
+            adReports,
             savedBloggers,
             messages,
             reviewsWritten,

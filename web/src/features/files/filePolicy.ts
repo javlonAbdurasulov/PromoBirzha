@@ -24,12 +24,15 @@ const LIMITS: Record<FilePurpose, Record<string, number>> = {
   chatAttachment: { ...images(10 * MB), [PDF]: 20 * MB },
   portfolioCover: images(5 * MB),
   gallery: images(8 * MB),
+  reportProof: images(10 * MB),
   introVideo: { [MP4]: 150 * MB },
 };
 
 /** Сколько файлов за раз: в заявке на проверку статистики и в одном сообщении (как на сервере). */
 export const MAX_STATS_FILES = 10;
 export const MAX_MESSAGE_FILES = 5;
+/** Скриншотов к одной цифре отчёта (ADR 0038). */
+export const MAX_REPORT_FILES = 3;
 /** Галерея аккаунта (ADR 0030) и длина видео-визитки — до минуты (ADR 0034). */
 export const MAX_GALLERY = 5;
 export const MAX_INTRO_SECONDS = 60;

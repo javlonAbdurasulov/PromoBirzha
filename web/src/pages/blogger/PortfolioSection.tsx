@@ -8,7 +8,7 @@ import { groupDigits } from '@/features/profile/money';
 import { portfolioApi, portfolioKeys } from '@/features/profile/portfolioApi';
 import { toNumber } from '@/shared/api/required';
 import type { PortfolioItem } from '@/shared/api/types';
-import { formatCompact, pluralWord } from '@/shared/lib/format';
+import { formatCompact, compactWord } from '@/shared/lib/format';
 import { formatDayMonthShort } from '@/shared/lib/date';
 import { Button, Card, EmptyState, FormAlert, Skeleton, TextField, useToast } from '@/shared/ui';
 
@@ -20,7 +20,7 @@ const digits = (value: string) => value.replace(/\D/g, '');
 /** «≈ 45 тыс. просмотров (со слов блогера)» — цифра всегда с пояснением, чья она. */
 function viewsLine(views: number | string | null): string | null {
   const count = toNumber(views);
-  return count === null ? null : `≈ ${formatCompact(count, 0)} ${pluralWord(count, VIEWS)} — со слов блогера`;
+  return count === null ? null : `≈ ${formatCompact(count, 0)} ${compactWord(count, VIEWS)} — со слов блогера`;
 }
 
 /**

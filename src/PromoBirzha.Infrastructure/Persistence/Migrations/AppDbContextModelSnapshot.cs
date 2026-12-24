@@ -260,6 +260,39 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("telegram_links", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Orders.AdReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Views")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "Period")
+                        .IsUnique();
+
+                    b.ToTable("ad_reports", (string)null);
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Orders.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -416,6 +449,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BloggerUserId");
+
+                    b.HasIndex("PublishedAt");
 
                     b.HasIndex("TaskId");
 
@@ -1975,6 +2010,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasOne("PromoBirzha.Domain.Users.User", null)
                         .WithOne()
                         .HasForeignKey("PromoBirzha.Domain.Notifications.TelegramLink", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Orders.AdReport", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

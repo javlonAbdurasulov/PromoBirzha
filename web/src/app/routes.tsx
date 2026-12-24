@@ -95,6 +95,7 @@ export const routes: RouteObject[] = [
               { path: 'tasks/:taskId', element: page(() => import('@/pages/tasks/TaskPage'), 'TaskPage') },
               { path: 'orders', element: page(orders, 'OrdersPage') },
               { path: 'orders/:orderId', element: page(order, 'OrderPage') },
+              { path: 'orders/:orderId/report', element: page(() => import('@/pages/orders/AdReportPage'), 'AdReportPage') },
             ],
           },
           {
