@@ -11,6 +11,7 @@ using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
+using PromoBirzha.Domain.Offers;
 using PromoBirzha.Domain.Tasks;
 using PromoBirzha.Domain.Users;
 using PromoBirzha.Infrastructure.Persistence;
@@ -788,6 +789,14 @@ internal sealed partial class AuthService(
         await db.TaskReplies
             .Where(r => r.BloggerUserId == userId && r.OrderId == null)
             .ExecuteDeleteAsync(cancellationToken);
+
+        // Предложения: без ответа — забраны или отклонены, разговоры завершены (ADR 0039). Телефоны в них не хранятся.
+        await db.Offers
+            .Where(o => o.CompanyUserId == userId && o.Status == OfferStatus.Sent)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OfferStatus.Withdrawn).SetProperty(o => o.ClosedAt, (DateTimeOffset?)now), cancellationToken);
+        await db.Offers
+            .Where(o => (o.CompanyUserId == userId || o.BloggerUserId == userId) && (o.Status == OfferStatus.Sent || o.Status == OfferStatus.Interested))
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OfferStatus.Closed).SetProperty(o => o.ClosedAt, (DateTimeOffset?)now), cancellationToken);
 
         // Избранное: и своё, и то, где сохранили удалённого блогера (ADR 0037).
         await db.SavedBloggers

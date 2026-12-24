@@ -5,6 +5,7 @@ import { resetNotificationMocks } from '@/mocks/notifications';
 import { resetPaymentMocks } from '@/mocks/payments';
 import { resetProfileMocks } from '@/mocks/profiles';
 import { server } from '@/mocks/server';
+import { resetOfferMocks } from '@/mocks/offers';
 import { resetReportMocks } from '@/mocks/reports';
 import { resetSavedMocks } from '@/mocks/saved';
 import { resetTaskMocks } from '@/mocks/tasks';
@@ -20,6 +21,7 @@ configure({ asyncUtilTimeout: 5000 });
 
 // jsdom не умеет прокручивать: каталог прокручивает список к началу при смене страницы.
 Element.prototype.scrollIntoView = () => undefined;
+window.scrollTo = () => undefined;
 
 // В тестах неперехваченный запрос — ошибка: тест не должен ходить в настоящую сеть.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -37,6 +39,7 @@ afterEach(() => {
   resetTaskMocks();
   resetSavedMocks();
   resetReportMocks();
+  resetOfferMocks();
   resetSessionForTests();
   resetLifecycleForTests();
   queryClient.clear();

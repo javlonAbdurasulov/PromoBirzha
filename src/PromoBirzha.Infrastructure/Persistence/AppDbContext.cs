@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PromoBirzha.Domain.Audit;
 using PromoBirzha.Domain.Files;
 using PromoBirzha.Domain.Notifications;
+using PromoBirzha.Domain.Offers;
 using PromoBirzha.Domain.Orders;
 using PromoBirzha.Domain.Payments;
 using PromoBirzha.Domain.Profiles;
@@ -43,6 +44,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<AdReport> AdReports => Set<AdReport>();
 
     public DbSet<SavedBlogger> SavedBloggers => Set<SavedBlogger>();
+
+    public DbSet<Offer> Offers => Set<Offer>();
+
+    public DbSet<OfferMessage> OfferMessages => Set<OfferMessage>();
 
     public DbSet<AdTask> AdTasks => Set<AdTask>();
 

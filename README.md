@@ -240,6 +240,16 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: предложения компаний блогерам (ADR 0039)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Телефоны и переписка открываются после «Интересно» и закрываются вместе с разговором | `OffersTests.Phones_and_chat_open_only…` |
+| Лимиты: 10 в день, одному блогеру раз в 30 дней; повтор запроса не создаёт второе | `OffersTests.Company_cannot_flood…` |
+| Забранное блогеру не видно, чужое — «не найдено» | `OffersTests.Withdrawn_offer_disappears…` |
+| Опоздавший ответ и неверные поля — с понятной причиной | `OffersTests.Late_answer_and_wrong_fields…` |
+| Форма, ответ, переписка с повтором, завершение разговора | `pages/offers/offers.test.tsx` |
+
 ## Definition of Done: отчёт по рекламе (ADR 0038)
 
 | Пункт | Чем подтверждается |
