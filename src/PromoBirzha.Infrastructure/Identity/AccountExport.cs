@@ -79,6 +79,11 @@ internal static class AccountExport
             .Select(m => new { m.OfferId, m.Text, m.CreatedAt })
             .ToListAsync(cancellationToken);
 
+        var pitches = await db.Pitches.AsNoTracking()
+            .Where(p => p.BloggerUserId == userId || p.CompanyUserId == userId)
+            .OrderBy(p => p.CreatedAt)
+            .ToListAsync(cancellationToken);
+
         var adReports = await db.AdReports.AsNoTracking()
             .Where(r => r.SubmittedAt != null && db.Orders.Any(o => o.Id == r.OrderId && (o.CompanyUserId == userId || o.BloggerUserId == userId)))
             .OrderBy(r => r.SubmittedAt)
@@ -225,6 +230,11 @@ internal static class AccountExport
             taskReplies = taskReplies.Select(r => new { r.TaskId, r.Handle, price = Sums(r.PriceMinor), r.PublishOn, r.Message, r.Status, r.OrderId, r.CreatedAt }),
             offers,
             offerMessages,
+            pitches = pitches.Select(p => new
+            {
+                p.Id, Sent = p.BloggerUserId == userId, p.Title, p.Text, p.Handle, p.Format, p.Status, p.DeclineReason, p.OrderId, p.CreatedAt,
+                terms = p.History.Select(t => new { t.Side, price = Sums(t.PriceMinor), p.Currency, t.PublishOn, t.Message, t.CreatedAt }),
+            }),
             adReports,
             savedBloggers,
             messages,

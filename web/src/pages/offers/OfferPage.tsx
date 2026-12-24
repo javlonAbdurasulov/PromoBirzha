@@ -12,6 +12,7 @@ import type { Offer } from '@/shared/api/types';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, useBackState, useToast } from '@/shared/ui';
 import { OfferChat } from './OfferChat';
+import { PitchDialog } from './PitchDialog';
 import '../orders/orders.css';
 import '../tasks/tasks.css';
 
@@ -135,6 +136,7 @@ function OfferStep({ offer }: { offer: Offer }) {
   const toast = useToast();
   const [asking, setAsking] = useState<'decline' | 'withdraw' | 'close' | null>(null);
   const [reason, setReason] = useState('');
+  const [pitching, setPitching] = useState(false);
   const blogger = offer.viewerSide === 'blogger';
 
   const act = useMutation({
@@ -215,12 +217,14 @@ function OfferStep({ offer }: { offer: Offer }) {
     return (
       <Card className="order__step">
         <h2>{blogger ? 'Обсудите условия' : 'Блогеру интересно'}</h2>
-        <p>Договоритесь, что и когда нужно сделать. Не переводите деньги заранее: вне заказа ПромоБиржа не сможет их вернуть.</p>
-        <div>
+        <p>{blogger ? 'Когда всё обсудите, предложите цену и день — компания согласится, и появится заказ. ' : 'Обсудите, что и когда нужно сделать, — блогер пришлёт цену и день. '}Не переводите деньги заранее: вне заказа ПромоБиржа не сможет их вернуть.</p>
+        <div className="order__actions">
+          {blogger && <Button onClick={() => setPitching(true)}>Предложить цену и день</Button>}
           <Button variant="secondary" onClick={() => setAsking('close')}>
             Завершить разговор
           </Button>
         </div>
+        {pitching && <PitchDialog companyProfileId={offer.company.profileId} companyName={offer.company.name} onClose={() => setPitching(false)} />}
         {asking === 'close' && dialog('Завершить разговор?', 'Телефоны скроются, писать будет нельзя. Переписка останется.', 'Завершить', 'close')}
       </Card>
     );

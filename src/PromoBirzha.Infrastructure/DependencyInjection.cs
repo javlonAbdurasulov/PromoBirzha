@@ -278,6 +278,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderChatService, OrderChatService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<Application.Saved.IMyBloggersService, Saved.MyBloggersService>();
+        services.AddScoped<Application.Offers.IPitchService, Offers.PitchService>();
         services.AddScoped<Application.Offers.IOfferService, Offers.OfferService>();
         services.AddScoped<Application.Tasks.IAdTaskService, Tasks.AdTaskService>();
 

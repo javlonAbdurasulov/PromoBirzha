@@ -240,6 +240,17 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: предложения блогеров, торг и заказ (ADR 0040)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Торг по очереди, заказ по последней цене, деньги заморожены один раз | `PitchesTests.Bargain_ends_with_a_paid_order…` |
+| Не хватило денег — заказ ждёт оплаты; прайс на сделку не влияет | `PitchesTests.Without_money_the_order_waits…` |
+| Названную цену можно забрать; лимиты и исключение для разговора | `PitchesTests.Named_price_can_be_taken_back…` |
+| Чужим не видно, поздний ответ и неподтверждённая площадка — отказ | `PitchesTests.Strangers_late_answers…` |
+| Одновременные ответы — не больше одного заказа | `PitchesTests.Two_answers_at_once…` |
+| Форма, встречная цена, согласие, смена условий на открытой странице | `pages/offers/pitches.test.tsx` |
+
 ## Definition of Done: предложения компаний блогерам (ADR 0039)
 
 | Пункт | Чем подтверждается |

@@ -47,6 +47,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Offer> Offers => Set<Offer>();
 
+    public DbSet<Pitch> Pitches => Set<Pitch>();
+
     public DbSet<OfferMessage> OfferMessages => Set<OfferMessage>();
 
     public DbSet<AdTask> AdTasks => Set<AdTask>();

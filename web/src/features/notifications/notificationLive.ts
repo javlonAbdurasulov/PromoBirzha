@@ -3,6 +3,7 @@ import { toNumber } from '@/shared/api/required';
 import type { AppNotification, NotificationsPage } from '@/shared/api/types';
 import { onHub } from '@/shared/realtime/orderHub';
 import { offerKeys } from '@/features/offers/offersApi';
+import { pitchKeys } from '@/features/offers/pitchesApi';
 import { orderKeys } from '@/features/orders/ordersApi';
 import { notificationKeys } from './notificationsApi';
 
@@ -56,5 +57,6 @@ export function bindNotificationLive(queryClient: QueryClient): () => void {
     prependNotification(queryClient, notification);
     if (notification.link.startsWith('/orders')) void queryClient.invalidateQueries({ queryKey: orderKeys.list });
     if (notification.link.startsWith('/offers')) void queryClient.invalidateQueries({ queryKey: offerKeys.all });
+    if (notification.link.startsWith('/pitches')) void queryClient.invalidateQueries({ queryKey: pitchKeys.all });
   });
 }

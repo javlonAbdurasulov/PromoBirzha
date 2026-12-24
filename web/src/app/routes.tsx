@@ -92,6 +92,7 @@ export const routes: RouteObject[] = [
               { path: 'wallet', element: page(wallet, 'WalletPage') },
               { path: 'offers', element: page(() => import('@/pages/offers/OffersPage'), 'OffersPage') },
               { path: 'offers/:offerId', element: page(() => import('@/pages/offers/OfferPage'), 'OfferPage') },
+              { path: 'pitches/:pitchId', element: page(() => import('@/pages/offers/PitchPage'), 'PitchPage') },
               { path: 'my-bloggers', element: page(() => import('@/pages/saved/MyBloggersPage'), 'MyBloggersPage') },
               { path: 'tasks', element: page(tasks, 'TasksPage') },
               { path: 'tasks/:taskId', element: page(() => import('@/pages/tasks/TaskPage'), 'TaskPage') },

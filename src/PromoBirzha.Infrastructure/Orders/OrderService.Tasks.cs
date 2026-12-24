@@ -95,7 +95,7 @@ internal sealed partial class OrderService
             return Result.Failure<Order>(OrderErrors.CashPartTooLarge);
         }
 
-        var slot = await SlotAsync(profile, channel.Id, task.Format, reply.PublishOn, fromTask: true, cancellationToken);
+        var slot = await SlotAsync(profile, channel.Id, task.Format, reply.PublishOn, ownTerms: true, cancellationToken);
         if (slot.IsFailure)
         {
             return Result.Failure<Order>(slot.Error);

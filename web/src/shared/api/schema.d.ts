@@ -1780,6 +1780,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pitches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Блогеру — отправленные, компании — полученные; новые сверху. */
+        get: operations["GetPitches"];
+        put?: never;
+        /** Блогер предлагает компании рекламу: площадка, формат, цена и день. */
+        post: operations["CreatePitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pitches/{pitchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPitch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pitches/{pitchId}/counter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Назвать свои цену и день в ответ. Назвать — значит согласиться на них. */
+        post: operations["CounterPitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pitches/{pitchId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Согласиться на последние условия: создаётся принятый заказ, деньги компании замораживаются. Не хватило — заказ ждёт оплаты. */
+        post: operations["AcceptPitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pitches/{pitchId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отказаться. Можно и не в свою очередь: названные условия перестают действовать. */
+        post: operations["DeclinePitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/my-bloggers": {
         parameters: {
             query?: never;
@@ -2073,6 +2158,10 @@ export interface components {
         AcceptLegalRequest: {
             termsVersion: string;
             privacyVersion: string;
+        };
+        AcceptPitchRequest: {
+            /** Format: int32 */
+            round: number | string;
         };
         /** @enum {unknown} */
         AccountRole: "blogger" | "company" | "moderator" | "admin";
@@ -2370,6 +2459,14 @@ export interface components {
         };
         /** @enum {unknown} */
         ContentLanguageCode: "uzbek" | "russian" | "english";
+        CounterPitchRequest: {
+            /** Format: int32 */
+            round: number | string;
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            message?: null | string;
+        };
         CreateAdTaskRequest: {
             /** Format: uuid */
             requestId: string;
@@ -2413,6 +2510,22 @@ export interface components {
             amount: components["schemas"]["MoneyDto"];
             requisites: components["schemas"]["PayoutRequisites"];
         };
+        CreatePitchRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            companyProfileId: string;
+            /** Format: uuid */
+            channelId: string;
+            format: components["schemas"]["AdFormatCode"];
+            title: null | string;
+            text: null | string;
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            /** Format: int32 */
+            keepDays?: null | number | string;
+        };
         CreateTopUpRequest: {
             amount: components["schemas"]["MoneyDto"];
             method?: null | components["schemas"]["PaymentMethod"];
@@ -2434,6 +2547,9 @@ export interface components {
         };
         DeclineOrderRequest: {
             reason: string;
+        };
+        DeclinePitchRequest: {
+            reason?: null | string;
         };
         DeleteAccountRequest: {
             password: string;
@@ -2798,6 +2914,8 @@ export interface components {
             taskId?: null | string;
             /** Format: uuid */
             channelId?: null | string;
+            /** Format: uuid */
+            pitchId?: null | string;
         };
         /** @enum {unknown} */
         OrderSideCode: "company" | "blogger" | "staff" | null;
@@ -2902,6 +3020,51 @@ export interface components {
             url: string;
             current: components["schemas"]["ChannelStatsResponse"];
             review: components["schemas"]["StatsReviewResponse"];
+        };
+        PitchResponse: {
+            /** Format: uuid */
+            id: string;
+            viewerSide: components["schemas"]["OfferSide"];
+            state: components["schemas"]["PitchState"];
+            myTurn: boolean;
+            /** Format: int32 */
+            round: number | string;
+            title: string;
+            text: string;
+            /** Format: uuid */
+            channelId: string;
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            format: components["schemas"]["AdFormatCode"];
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            /** Format: int32 */
+            keepDays: null | number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            respondBy: string;
+            closedBy: null | components["schemas"]["OfferSide"];
+            declineReason: null | string;
+            /** Format: uuid */
+            orderId: null | string;
+            company: components["schemas"]["OfferCompanyResponse"];
+            blogger: components["schemas"]["OfferBloggerResponse"];
+            history: components["schemas"]["PitchTermsResponse"][];
+        };
+        /** @enum {unknown} */
+        PitchState: "open" | "accepted" | "declined" | "expired";
+        PitchTermsResponse: {
+            /** Format: int32 */
+            round: number | string;
+            side: components["schemas"]["OfferSide"];
+            price: components["schemas"]["MoneyDto"];
+            /** Format: date */
+            publishOn: string;
+            message: null | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @enum {unknown} */
         PlatformCode: "instagram" | "tikTok" | "youTube" | "telegram";
@@ -8157,6 +8320,258 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPitches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PitchResponse"][];
+                };
+            };
+        };
+    };
+    CreatePitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePitchRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PitchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pitchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PitchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CounterPitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pitchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterPitchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PitchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptPitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pitchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptPitchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeclinePitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pitchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclinePitchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PitchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
