@@ -12,13 +12,13 @@ import { Button, FormAlert, Modal, Select, TextArea, TextField } from '@/shared/
 
 type Errors = Partial<Record<'title' | 'text' | 'budget', string>>;
 
-/** Предложение блогеру (ADR 0039): то, чего нет в прайсе. Денег здесь нет, телефон откроется, если блогеру интересно. */
+/** Предложение блогеру (ADR 0039, 0043): обычная реклама со своей ценой или то, чего нет в прайсе. Денег здесь нет, телефон откроется, если блогеру интересно. */
 export function OfferDialog({ profileId, name, onClose }: { profileId: string; name: string; onClose: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // Один ключ на попытку: повторное нажатие или обрыв связи не отправят второе предложение.
   const [requestId] = useState(() => crypto.randomUUID());
-  const [kind, setKind] = useState<OfferKind>('ambassador');
+  const [kind, setKind] = useState<OfferKind>('post');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [budget, setBudget] = useState('');
@@ -62,7 +62,6 @@ export function OfferDialog({ profileId, name, onClose }: { profileId: string; n
       }
     >
       <div className="order-dialog">
-        <p className="order-dialog__money">Для обычной рекламы выберите формат в разделе «Цены и даты» — там сразу видна цена.</p>
         <Select
           label="Что предлагаете"
           options={KINDS.map((item) => ({ value: item.code, label: item.label }))}
@@ -70,9 +69,10 @@ export function OfferDialog({ profileId, name, onClose }: { profileId: string; n
           value={kind}
           onChange={(event) => setKind(event.target.value as OfferKind)}
         />
+        {kind === 'post' && <p className="order-dialog__money">Цена блогера вам подходит? Закажите сразу в разделе «Цены и даты». Здесь можно предложить свою цену или спросить её у блогера.</p>}
         <TextField
           label="Коротко о предложении"
-          hint="Например: лицо кофейни на полгода"
+          hint={kind === 'post' ? 'Например: пост о новом меню' : 'Например: лицо кофейни на полгода'}
           maxLength={120}
           value={title}
           error={errors.title}
@@ -80,7 +80,7 @@ export function OfferDialog({ profileId, name, onClose }: { profileId: string; n
         />
         <TextArea
           label="Подробности"
-          hint="Что нужно делать, как долго, что получит блогер"
+          hint={kind === 'post' ? 'Что рекламируете, на какой площадке и примерно когда' : 'Что нужно делать, как долго, что получит блогер'}
           rows={5}
           maxLength={2000}
           value={text}
@@ -89,13 +89,13 @@ export function OfferDialog({ profileId, name, onClose }: { profileId: string; n
         />
         <TextField
           label="Бюджет, сум"
-          hint="Необязательно. Это ориентир: деньги не списываются"
+          hint="Не знаете — оставьте пустым: цену назовёт блогер. Деньги сейчас не списываются"
           inputMode="numeric"
           value={budget}
           error={errors.budget}
           onChange={(event) => setBudget(groupDigits(event.target.value))}
         />
-        <p className="order-dialog__money">Блогер ответит в течение 14 дней. Если ему интересно, вы увидите телефоны друг друга и сможете переписываться на сайте.</p>
+        <p className="order-dialog__money">Блогер ответит в течение 14 дней: назовёт цену или предложит обсудить. Если ему интересно, вы увидите телефоны друг друга и сможете переписываться на сайте.</p>
         {failure && (
           <FormAlert>
             <span>{describeError(failure)}</span>

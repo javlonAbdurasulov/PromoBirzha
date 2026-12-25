@@ -1,9 +1,8 @@
 import { Link } from 'react-router';
 import { topicLabel } from '@/features/catalog/topics';
 import { TrustLine } from '@/features/reviews/TrustLine';
-import { budgetFor, repliesText, replyStatus, taskDay, taskStatus, whereText } from '@/features/tasks/taskText';
+import { budgetParts, repliesText, replyStatus, taskDay, taskStatus, whereText } from '@/features/tasks/taskText';
 import type { AdTask } from '@/shared/api/types';
-import { formatMoney } from '@/shared/money/formatMoney';
 import { useBackState } from '@/shared/ui';
 
 /**
@@ -29,8 +28,8 @@ export function TaskRow({ task, viewer }: { task: AdTask; viewer: 'blogger' | 'c
           )}
         </span>
         <span className="task-row__money">
-          <strong>{formatMoney(task.budget)}</strong>
-          <span>{budgetFor(task)}</span>
+          <strong>{budgetParts(task)[0]}</strong>
+          <span>{budgetParts(task)[1]}</span>
         </span>
         <span className="task-row__foot">
           {status && <span className={`order-status order-status--${status.tone}`}>{status.label}</span>}

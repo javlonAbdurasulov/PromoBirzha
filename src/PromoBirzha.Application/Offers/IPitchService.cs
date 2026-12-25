@@ -17,7 +17,11 @@ public enum PitchState
     Expired = 4,
 }
 
-/// <summary>Блогер предлагает компании рекламу. <c>requestId</c> — UUID с клиента: повтор вернёт то же предложение.</summary>
+/// <summary>
+/// Блогер предлагает компании рекламу. <c>requestId</c> — UUID с клиента: повтор вернёт то же предложение.
+/// <c>publishOn</c> null — день выберут позже. <c>offerId</c> — ответ ценой на предложение компании: тогда <c>title</c> и
+/// <c>text</c> можно не присылать, они берутся из него.
+/// </summary>
 public sealed record CreatePitchRequest(
     Guid RequestId,
     Guid CompanyProfileId,
@@ -26,21 +30,24 @@ public sealed record CreatePitchRequest(
     string? Title,
     string? Text,
     MoneyDto Price,
-    DateOnly PublishOn,
-    int? KeepDays = null);
+    DateOnly? PublishOn = null,
+    int? KeepDays = null,
+    string? Message = null,
+    Guid? OfferId = null);
 
 /// <summary>Свои условия в ответ. <c>round</c> — номер условий, которые человек видит: если они сменились, ответ не принимаем.</summary>
-public sealed record CounterPitchRequest(int Round, MoneyDto Price, DateOnly PublishOn, string? Message = null);
+public sealed record CounterPitchRequest(int Round, MoneyDto Price, DateOnly? PublishOn = null, string? Message = null);
 
 public sealed record AcceptPitchRequest(int Round);
 
 public sealed record DeclinePitchRequest(string? Reason = null);
 
-public sealed record PitchTermsResponse(int Round, OfferSide Side, MoneyDto Price, DateOnly PublishOn, string? Message, DateTime CreatedAt);
+public sealed record PitchTermsResponse(int Round, OfferSide Side, MoneyDto Price, DateOnly? PublishOn, string? Message, DateTime CreatedAt);
 
 /// <summary>
 /// Предложение блогера. <c>price</c> и <c>publishOn</c> — последние условия; <c>myTurn</c> — отвечает смотрящий;
 /// <c>closedBy</c> — кто отказался; <c>orderId</c> — заказ, если договорились; <c>history</c> — весь торг, старые сверху.
+/// <c>dayTaken</c> — день из последних условий уже занят или снят со свободных: согласиться нельзя, нужен другой.
 /// Телефоны здесь всегда null: они в заказе.
 /// </summary>
 public sealed record PitchResponse(
@@ -56,13 +63,15 @@ public sealed record PitchResponse(
     string Handle,
     AdFormatCode Format,
     MoneyDto Price,
-    DateOnly PublishOn,
+    DateOnly? PublishOn,
+    bool DayTaken,
     int? KeepDays,
     DateTime CreatedAt,
     DateTime RespondBy,
     OfferSide? ClosedBy,
     string? DeclineReason,
     Guid? OrderId,
+    Guid? OfferId,
     OfferCompanyResponse Company,
     OfferBloggerResponse Blogger,
     IReadOnlyList<PitchTermsResponse> History);

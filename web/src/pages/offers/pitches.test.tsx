@@ -123,18 +123,59 @@ describe('предложения блогеров', () => {
     expect(await screen.findByRole('dialog', { name: 'Предложить рекламу: Kofe Lab' })).toBeInTheDocument();
   });
 
-  it('из разговора блогер предлагает цену', async () => {
+  it('компания не указала цену: блогер называет свою, день — позже', async () => {
     const user = userEvent.setup();
-    const offer = mockOffer({ state: 'interested' });
+    mockVerifiedBlogger(MOCK_BLOGGER_ID);
+    const offer = mockOffer();
+    const { router } = await open(`/offers/${offer.id}`, BLOGGER);
+    await user.click(await screen.findByRole('button', { name: 'Назвать свою цену' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ваша цена для Kofe Lab' });
+    expect(await within(dialog).findByText(/Компания не указала бюджет/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Подробности')).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Ваша цена, сум'), '900000');
+    await user.click(within(dialog).getByRole('button', { name: 'Отправить' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/pitches\//));
+    expect(await screen.findByText('Ещё не выбран')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Предложения компании' })).toHaveAttribute('href', `/offers/${offer.id}`);
+  });
+
+  it('бюджет компании подставляется в цену, его можно изменить', async () => {
+    const user = userEvent.setup();
+    mockVerifiedBlogger(MOCK_BLOGGER_ID);
+    const offer = mockOffer({ state: 'interested', budget: { amount: '80000000', currency: 'UZS' } });
     await open(`/offers/${offer.id}`, BLOGGER);
-    await user.click(await screen.findByRole('button', { name: 'Предложить цену и день' }));
-    expect(await screen.findByRole('dialog', { name: 'Предложить рекламу: Kofe Lab' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Назвать свою цену' }));
+    expect(plain((await screen.findByRole('dialog')).ownerDocument.body)).toContain('Бюджет компании: 800 000 сум');
+    expect((await screen.findByLabelText<HTMLInputElement>('Ваша цена, сум')).value.replace(/\s/g, '')).toBe('800000');
+  });
+
+  it('без дня согласиться нельзя: компания выбирает день, и слово за блогером', async () => {
+    const user = userEvent.setup();
+    mockVerifiedBlogger(MOCK_BLOGGER_ID);
+    const pitch = mockPitch({ publishOn: null });
+    await open(`/pitches/${pitch.id}`, COMPANY);
+    await user.click(await screen.findByRole('button', { name: 'Выбрать день' }));
+    expect(screen.queryByRole('button', { name: 'Согласиться' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Предложить' }));
+    expect(screen.getByText(/Это та же цена/)).toBeInTheDocument();
+    const day = screen.getAllByRole('option').find((option) => (option as HTMLOptionElement).value);
+    if (!day) throw new Error('Нет свободных дней');
+    await user.selectOptions(screen.getByLabelText('День выхода'), day);
+    await user.click(screen.getByRole('button', { name: 'Предложить' }));
+    expect(await screen.findByText(/Если блогер согласится/)).toBeInTheDocument();
+  });
+
+  it('день заняли, пока думали, — вместо согласия выбор другого дня', async () => {
+    const pitch = mockPitch({ dayTaken: true });
+    await open(`/pitches/${pitch.id}`, COMPANY);
+    expect(await screen.findByText(/уже занят\. Выберите день/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Согласиться' })).not.toBeInTheDocument();
   });
 
   it('в разговоре у компании кнопки с ценой нет', async () => {
     const offer = mockOffer({ state: 'interested' });
     await open(`/offers/${offer.id}`, COMPANY);
     expect(await screen.findByRole('button', { name: 'Завершить разговор' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Предложить цену и день' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Назвать свою цену' })).not.toBeInTheDocument();
   });
 });

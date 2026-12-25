@@ -39,8 +39,11 @@ internal sealed class PitchService(
             errors.Add("requestId", "Нужен случайный UUID запроса.");
         }
 
-        var title = ProfileValidation.Text(errors, "title", request.Title, Pitch.TitleMaxLength, required: true, Pitch.TitleMinLength);
-        var text = ProfileValidation.Text(errors, "text", request.Text, Pitch.TextMaxLength, required: true, Pitch.TextMinLength);
+        // В ответ на предложение компании задача уже описана ею: блогер называет только цену.
+        var answering = request.OfferId is not null;
+        var title = answering ? null : ProfileValidation.Text(errors, "title", request.Title, Pitch.TitleMaxLength, required: true, Pitch.TitleMinLength);
+        var text = answering ? null : ProfileValidation.Text(errors, "text", request.Text, Pitch.TextMaxLength, required: true, Pitch.TextMinLength);
+        var message = ProfileValidation.Text(errors, "message", request.Message, Pitch.MessageMaxLength, required: false);
         if (request.KeepDays is < 1 or > Pitch.MaxKeepDays)
         {
             errors.Add("keepDays", $"От 1 до {Pitch.MaxKeepDays} дней или оставьте пустым.");
@@ -70,11 +73,7 @@ internal sealed class PitchService(
                 return Result.Failure<Pitch>(PitchErrors.CompanyNotFound);
             }
 
-            var profile = await db.BloggerProfiles.AsNoTracking()
-                .Include(p => p.Channels)
-                .Include(p => p.Availability)
-                .AsSplitQuery()
-                .FirstOrDefaultAsync(p => p.UserId == bloggerUserId, cancellationToken);
+            var profile = await db.BloggerProfiles.WithDays().FirstOrDefaultAsync(p => p.UserId == bloggerUserId, cancellationToken);
             var channel = profile?.FindChannel(request.ChannelId);
             if (profile is null || channel is null)
             {
@@ -96,31 +95,61 @@ internal sealed class PitchService(
                 return Result.Failure<Pitch>(FieldErrors.Single("format", "На этой площадке нет такого формата."));
             }
 
-            if (!profile.IsFreeOn(channel.Id, request.PublishOn))
+            if (request.PublishOn is { } day)
             {
-                return Result.Failure<Pitch>(FieldErrors.Single("publishOn", "Этот день не отмечен свободным. Отметьте его в «Свободных датах»."));
+                if (!profile.IsFreeOn(channel.Id, day))
+                {
+                    return Result.Failure<Pitch>(FieldErrors.Single("publishOn", "Этот день не отмечен свободным. Отметьте его в «Свободных датах»."));
+                }
+
+                if (await db.IsFullAsync(profile, channel.Id, request.Format.ToDomain(), day, cancellationToken))
+                {
+                    return Result.Failure<Pitch>(FieldErrors.Single("publishOn", "Этот день уже занят другим заказом. Выберите другой."));
+                }
             }
 
             var now = time.GetUtcNow();
-            var allowed = await MayWriteAsync(bloggerUserId, recipient, now, cancellationToken);
+            Offer? offer = null;
+            if (request.OfferId is { } offerId)
+            {
+                offer = await db.Offers.FirstOrDefaultAsync(
+                    o => o.Id == offerId && o.BloggerUserId == bloggerUserId && o.CompanyUserId == recipient, cancellationToken);
+                if (offer is null || !(offer.AwaitsAnswer(now) || offer.Status == OfferStatus.Interested))
+                {
+                    return Result.Failure<Pitch>(PitchErrors.OfferGone);
+                }
+
+                title = offer.Title;
+                text = offer.Text;
+            }
+
+            var allowed = await MayWriteAsync(bloggerUserId, recipient, offer is not null, now, cancellationToken);
             if (allowed.IsFailure)
             {
                 return Result.Failure<Pitch>(allowed.Error);
             }
 
+            // Назвал цену — значит, интересно: открываем и переписку с телефонами (ADR 0039).
+            if (offer is { Status: OfferStatus.Sent })
+            {
+                offer.MarkInterested(now);
+                offer.MarkRead(bloggerUserId, now);
+            }
+
             var pitch = Pitch.Create(
                 new PitchDraft(
                     request.RequestId, bloggerUserId, profile.Id, recipient, request.CompanyProfileId, channel.Id, channel.Platform, channel.Handle,
-                    request.Format.ToDomain(), title!, text!, request.KeepDays, price!.Value, request.PublishOn),
+                    request.Format.ToDomain(), title!, text!, request.KeepDays, price!.Value, request.PublishOn, message, offer?.Id),
                 now,
                 RespondBy(now, request.PublishOn));
             db.Pitches.Add(pitch);
             await StageAsync(
                 pitch.CompanyUserId,
                 pitch,
-                $"@{pitch.Handle} предлагает рекламу",
+                offer is null ? $"@{pitch.Handle} предлагает рекламу" : $"@{pitch.Handle} называет цену",
                 $"«{pitch.Title}»: {TermsText(pitch)}. Можно согласиться или назвать свою цену.",
-                $"@{pitch.Handle} предлагает вам рекламу «{pitch.Title}»: {TermsText(pitch)}. Можно согласиться, назвать свои условия или отказаться.",
+                (offer is null ? $"@{pitch.Handle} предлагает вам рекламу" : $"@{pitch.Handle} называет цену на ваше предложение")
+                + $" «{pitch.Title}»: {TermsText(pitch)}. Можно согласиться, назвать свои условия или отказаться.",
                 cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(pitch);
@@ -177,17 +206,14 @@ internal sealed class PitchService(
                 return Result.Failure<Pitch>(OrderErrors.CompanyPhoneRequired);
             }
 
-            var profile = await db.BloggerProfiles.AsNoTracking()
-                .Include(p => p.Channels)
-                .Include(p => p.Availability)
-                .AsSplitQuery()
-                .FirstAsync(p => p.Id == pitch.BloggerProfileId, cancellationToken);
+            var profile = await db.BloggerProfiles.WithDays().FirstAsync(p => p.Id == pitch.BloggerProfileId, cancellationToken);
             if (profile.FindChannel(pitch.ChannelId) is null)
             {
                 return Result.Failure<Pitch>(PitchErrors.ChannelGone);
             }
 
-            if (!profile.IsFreeOn(pitch.ChannelId, request.PublishOn))
+            if (request.PublishOn is { } day
+                && (!profile.IsFreeOn(pitch.ChannelId, day) || await db.IsFullAsync(profile, pitch.ChannelId, pitch.Format, day, cancellationToken)))
             {
                 return Result.Failure<Pitch>(FieldErrors.Single("publishOn", "Этот день у блогера не свободен. Выберите другой."));
             }
@@ -253,7 +279,7 @@ internal sealed class PitchService(
     /// Одно открытое предложение компании; после отказа или молчания — раз в 30 дней; 10 новых в день.
     /// Если компания сама позвала блогера и разговор открыт (ADR 0039), 30 дней ждать не нужно: цену ждут.
     /// </summary>
-    private async Task<Result> MayWriteAsync(Guid bloggerUserId, Guid companyUserId, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<Result> MayWriteAsync(Guid bloggerUserId, Guid companyUserId, bool answering, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var previous = db.Pitches.Where(p => p.BloggerUserId == bloggerUserId && p.CompanyUserId == companyUserId);
         if (await previous.AnyAsync(p => p.Status == PitchStatus.Open && p.RespondBy > now, cancellationToken))
@@ -262,7 +288,8 @@ internal sealed class PitchService(
         }
 
         var recently = now.AddDays(-Pitch.RepeatDays);
-        if (await previous.AnyAsync(p => p.Status != PitchStatus.Accepted && p.CreatedAt > recently, cancellationToken)
+        if (!answering
+            && await previous.AnyAsync(p => p.Status != PitchStatus.Accepted && p.CreatedAt > recently, cancellationToken)
             && !await db.Offers.AnyAsync(
                 o => o.CompanyUserId == companyUserId && o.BloggerUserId == bloggerUserId && o.Status == OfferStatus.Interested, cancellationToken))
         {
@@ -276,10 +303,10 @@ internal sealed class PitchService(
             : Result.Success();
     }
 
-    private Money? Terms(FieldErrors errors, MoneyDto? dto, DateOnly publishOn)
+    private Money? Terms(FieldErrors errors, MoneyDto? dto, DateOnly? publishOn)
     {
         var today = Today;
-        if (publishOn < today || publishOn > today.AddDays(Pitch.HorizonDays))
+        if (publishOn is { } day && (day < today || day > today.AddDays(Pitch.HorizonDays)))
         {
             errors.Add("publishOn", $"Не раньше сегодняшнего дня и не дальше чем через {Pitch.HorizonDays} дней.");
         }
@@ -300,11 +327,16 @@ internal sealed class PitchService(
         return money.Value;
     }
 
-    /// <summary>7 дней, но не дольше дня выхода включительно.</summary>
-    private DateTimeOffset RespondBy(DateTimeOffset now, DateOnly publishOn)
+    /// <summary>7 дней, но не дольше дня выхода включительно, если он выбран.</summary>
+    private DateTimeOffset RespondBy(DateTimeOffset now, DateOnly? publishOn)
     {
         var week = now.AddDays(Pitch.RespondDays);
-        var dayOver = OrderService.StartOfDay(publishOn.AddDays(1), Market.DefaultTimeZone);
+        if (publishOn is not { } day)
+        {
+            return week;
+        }
+
+        var dayOver = OrderService.StartOfDay(day.AddDays(1), Market.DefaultTimeZone);
         return week < dayOver ? week : dayOver;
     }
 
@@ -312,7 +344,8 @@ internal sealed class PitchService(
         ? (pitch.CompanyUserId, $"@{pitch.Handle}")
         : (pitch.BloggerUserId, await db.CompanyProfiles.Where(c => c.Id == pitch.CompanyProfileId).Select(c => c.Name).FirstAsync(cancellationToken));
 
-    private static string TermsText(Pitch pitch) => $"{MoneyText.Format(pitch.PriceMinor, pitch.Currency)}, выход {OrderService.Day(pitch.PublishOn)}";
+    private static string TermsText(Pitch pitch) => $"{MoneyText.Format(pitch.PriceMinor, pitch.Currency)}, "
+        + (pitch.PublishOn is { } day ? $"выход {OrderService.Day(day)}" : "день выхода ещё не выбран");
 
     private Task StageAsync(Guid userId, Pitch pitch, string title, string text, string emailText, CancellationToken cancellationToken) => notifier.StageAsync(
         userId,
@@ -346,6 +379,7 @@ internal sealed class PitchService(
         var bloggerIds = list.Select(p => p.BloggerProfileId).Distinct().ToList();
         var bloggers = await db.BloggerProfiles.AsNoTracking().Where(p => bloggerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
         var now = time.GetUtcNow();
+        var stuck = await StuckAsync(list, now, cancellationToken);
 
         return list.Select(p =>
         {
@@ -368,12 +402,14 @@ internal sealed class PitchService(
                 p.Format.ToCode(),
                 MoneyDto.From(p.Price),
                 p.PublishOn,
+                stuck.Contains(p.Id),
                 p.KeepDays,
                 p.CreatedAt.UtcDateTime,
                 p.RespondBy.UtcDateTime,
                 p.ClosedBy is { } by ? Code(by) : null,
                 p.DeclineReason,
                 p.OrderId,
+                p.OfferId,
                 new OfferCompanyResponse(company.Id, company.Name, company.Industry, company.City, ProfileMapping.MediaUrl(company.LogoFileId), null, trust[company.Id]),
                 new OfferBloggerResponse(blogger.Id, blogger.DisplayName, p.Handle, blogger.Niche, ProfileMapping.MediaUrl(blogger.AvatarFileId), null),
                 p.History.OrderBy(h => h.Round)
@@ -381,6 +417,36 @@ internal sealed class PitchService(
                         h.Round, Code(h.Side), MoneyDto.From(Money.Create(h.PriceMinor, currency)), h.PublishOn, h.Message, h.CreatedAt.UtcDateTime))
                     .ToList());
         }).ToList();
+    }
+
+    /// <summary>Открытые предложения, чей день успели занять или убрать из свободных: на эти условия согласиться уже нельзя.</summary>
+    private async Task<HashSet<Guid>> StuckAsync(List<Pitch> list, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var open = list.Where(p => p.IsOpen(now) && p.PublishOn is not null).ToList();
+        if (open.Count == 0)
+        {
+            return [];
+        }
+
+        var bloggerIds = open.Select(p => p.BloggerProfileId).Distinct().ToList();
+        var channelIds = open.Select(p => p.ChannelId).Distinct().ToList();
+        var days = open.Select(p => p.PublishOn!.Value).Distinct().ToList();
+        var profiles = await db.BloggerProfiles.WithDays().Where(p => bloggerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var taken = await db.Orders.AsNoTracking().TakingSlot()
+            .Where(o => channelIds.Contains(o.ChannelId) && days.Contains(o.PublishOn))
+            .GroupBy(o => new { o.ChannelId, o.Format, o.PublishOn })
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => (g.Key.ChannelId, g.Key.Format, g.Key.PublishOn), g => g.Count, cancellationToken);
+
+        return open.Where(p =>
+            {
+                var day = p.PublishOn!.Value;
+                var profile = profiles[p.BloggerProfileId];
+                return !profile.IsFreeOn(p.ChannelId, day)
+                    || taken.GetValueOrDefault((p.ChannelId, p.Format, day)) >= OrderSlots.DayLimit(profile, p.ChannelId, p.Format, day, ownTerms: true);
+            })
+            .Select(p => p.Id)
+            .ToHashSet();
     }
 
     private static OfferSide Code(OrderSide side) => side == OrderSide.Company ? OfferSide.Company : OfferSide.Blogger;

@@ -16,6 +16,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Email).HasMaxLength(AuthValidation.EmailMaxLength).IsRequired();
         builder.HasIndex(u => u.Email).IsUnique();
 
+        // Строки, созданные до входа через Google, — все с паролем.
+        builder.Property(u => u.HasPassword).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(u => u.GoogleSubject).HasMaxLength(255);
+        builder.HasIndex(u => u.GoogleSubject).IsUnique();
+
         builder.Property(u => u.PasswordHash).HasMaxLength(512).IsRequired();
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(u => u.TwoFactorSecret).HasMaxLength(1024);

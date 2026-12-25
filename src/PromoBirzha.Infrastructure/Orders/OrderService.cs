@@ -398,12 +398,7 @@ internal sealed partial class OrderService(
             return Result.Failure<int>(OrderErrors.DayNotFree);
         }
 
-        var limit = profile.DailyLimitOn(channelId, format, day);
-        if (ownTerms && limit == 0)
-        {
-            limit = 1;
-        }
-
+        var limit = OrderSlots.DayLimit(profile, channelId, format, day, ownTerms);
         var taken = await db.Orders.TakingSlot()
             .CountAsync(o => o.ChannelId == channelId && o.Format == format && o.PublishOn == day, cancellationToken);
         return taken >= limit ? Result.Failure<int>(OrderErrors.DayNotFree) : Result.Success(limit - taken);

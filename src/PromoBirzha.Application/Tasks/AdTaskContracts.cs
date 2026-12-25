@@ -31,7 +31,7 @@ public enum TaskReplyState
 }
 
 /// <summary>
-/// Новое задание. <c>budget</c> — на всех блогеров вместе; <c>publishBy</c> — последний день выхода рекламы, до него же
+/// Новое задание. <c>budget</c> — на всех блогеров вместе, null — цену назовут блогеры; <c>publishBy</c> — последний день выхода рекламы, до него же
 /// принимаются отклики; <c>keepDays</c> — сколько не удалять публикацию (null — без условия).
 /// <c>requestId</c> — случайный UUID с клиента: повтор запроса вернёт то же задание.
 /// </summary>
@@ -43,7 +43,7 @@ public sealed record CreateAdTaskRequest(
     PlatformCode Platform,
     AdFormatCode Format,
     int BloggersNeeded,
-    MoneyDto Budget,
+    MoneyDto? Budget,
     DateOnly PublishBy,
     int? KeepDays = null);
 
@@ -67,7 +67,7 @@ public sealed record AdTaskResponse(
     AdFormatCode Format,
     int BloggersNeeded,
     int BloggersChosen,
-    MoneyDto Budget,
+    MoneyDto? Budget,
     int? KeepDays,
     DateOnly PublishBy,
     DateTime CreatedAt,

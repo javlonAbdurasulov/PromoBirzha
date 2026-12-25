@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { authApi } from '@/features/auth/authApi';
@@ -88,10 +89,17 @@ function DeleteSection({ user }: { user: Me }) {
         <p className="security__text">
           {staff
             ? 'Аккаунт сотрудника удаляет администратор.'
-            : 'Профиль пропадёт из каталога, все устройства выйдут. Удалить можно, когда нет незакрытых заказов и денег на кошельке.'}
+            : user.hasPassword === false
+              ? 'Удаление подтверждается паролем, а вы входите через Google и пароля у аккаунта ещё нет. Сначала задайте его.'
+              : 'Профиль пропадёт из каталога, все устройства выйдут. Удалить можно, когда нет незакрытых заказов и денег на кошельке.'}
         </p>
       </div>
-      {!staff && (
+      {!staff && user.hasPassword === false && (
+        <div>
+          <Link to="/account/security">Задать пароль</Link>
+        </div>
+      )}
+      {!staff && user.hasPassword !== false && (
         <div className="security__actions">
           <Button variant="ghost" className="security__danger" onClick={() => setDeleting(true)}>
             <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />

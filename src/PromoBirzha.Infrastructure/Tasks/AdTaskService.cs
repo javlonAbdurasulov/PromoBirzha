@@ -74,7 +74,7 @@ internal sealed class AdTaskService(
             errors.Add("publishBy", $"Не раньше сегодняшнего дня и не дальше чем через {AdTask.HorizonDays} дней.");
         }
 
-        var budget = Amount(errors, "budget", request.Budget);
+        var budget = request.Budget is null ? null : Amount(errors, "budget", request.Budget);
         var fee = payments.Value.PlatformFeeMinor(Market.GetCurrency());
         if (budget is not null && request.BloggersNeeded is >= 1 and <= AdTask.MaxBloggers && budget.Value.MinorUnits / request.BloggersNeeded < fee)
         {
@@ -124,7 +124,8 @@ internal sealed class AdTaskService(
                     request.Platform.ToDomain(),
                     request.Format.ToDomain(),
                     request.BloggersNeeded,
-                    budget!.Value,
+                    budget,
+                    Market.GetCurrency(),
                     request.KeepDays,
                     request.PublishBy),
                 time.GetUtcNow());
@@ -287,17 +288,13 @@ internal sealed class AdTaskService(
                 return Result.Failure<AdTask>(AdTaskErrors.NotOpen);
             }
 
-            if (price!.Value.MinorUnits > task.BudgetMinor)
+            if (task.BudgetMinor is { } budget && price!.Value.MinorUnits > budget)
             {
                 return Result.Failure<AdTask>(FieldErrors.Single(
-                    "price", $"Это больше всего бюджета задания — {MoneyText.Format(task.BudgetMinor, task.Currency)}."));
+                    "price", $"Это больше всего бюджета задания — {MoneyText.Format(budget, task.Currency)}."));
             }
 
-            var profile = await db.BloggerProfiles.AsNoTracking()
-                .Include(p => p.Channels)
-                .Include(p => p.Availability)
-                .AsSplitQuery()
-                .FirstOrDefaultAsync(p => p.UserId == bloggerUserId, cancellationToken);
+            var profile = await db.BloggerProfiles.WithDays().FirstOrDefaultAsync(p => p.UserId == bloggerUserId, cancellationToken);
             if (profile is null)
             {
                 return Result.Failure<AdTask>(AdTaskErrors.BloggerProfileRequired);
@@ -324,7 +321,12 @@ internal sealed class AdTaskService(
                 return Result.Failure<AdTask>(FieldErrors.Single("publishOn", "Этот день не отмечен свободным у площадки. Отметьте его в «Свободных датах»."));
             }
 
-            var terms = new TaskReplyTerms(channel.Id, channel.Handle, price.Value.MinorUnits, request.PublishOn, message);
+            if (await db.IsFullAsync(profile, channel.Id, task.Format, request.PublishOn, cancellationToken))
+            {
+                return Result.Failure<AdTask>(FieldErrors.Single("publishOn", "Этот день уже занят другим заказом. Выберите другой."));
+            }
+
+            var terms = new TaskReplyTerms(channel.Id, channel.Handle, price!.Value.MinorUnits, request.PublishOn, message);
             var reply = await db.TaskReplies.FirstOrDefaultAsync(r => r.TaskId == taskId && r.BloggerProfileId == profile.Id, cancellationToken);
             var fresh = reply is null || reply.Status == TaskReplyStatus.Withdrawn;
             if (reply is null)
@@ -524,7 +526,7 @@ internal sealed class AdTaskService(
                 t.Format.ToCode(),
                 t.BloggersNeeded,
                 chosen.GetValueOrDefault(t.Id),
-                MoneyDto.From(t.Budget),
+                t.Budget is { } budget ? MoneyDto.From(budget) : null,
                 t.KeepDays,
                 t.PublishBy,
                 t.CreatedAt.UtcDateTime,

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { offerKeys, offersApi, storeOffer } from '@/features/offers/offersApi';
 import { bloggerName, kindLabel, offerDay, offerStatus } from '@/features/offers/offerText';
+import { pitchesApi, pitchKeys } from '@/features/offers/pitchesApi';
 import { formatPhone } from '@/features/orders/orderText';
 import { TrustLine } from '@/features/reviews/TrustLine';
 import { ApiError } from '@/shared/api/problem';
@@ -112,7 +113,7 @@ export function OfferPage() {
               {phone ? <a href={`tel:${phone}`}>{formatPhone(phone)}</a> : <span className="order__muted">Не указан — напишите в переписке</span>}
             </Term>
           )}
-          <Term label="Бюджет">{data.budget ? formatMoney(data.budget) : 'Не указан — обсудите'}</Term>
+          <Term label="Бюджет">{data.budget ? formatMoney(data.budget) : blogger ? 'Не указан — назовите свою цену' : 'Не указан — цену назовёт блогер'}</Term>
           <Term label="Отправлено">{offerDay(data.createdAt)}</Term>
           {data.state === 'sent' && <Term label="Ответить до">{offerDay(data.respondBy)}</Term>}
         </Card>
@@ -138,6 +139,12 @@ function OfferStep({ offer }: { offer: Offer }) {
   const [reason, setReason] = useState('');
   const [pitching, setPitching] = useState(false);
   const blogger = offer.viewerSide === 'blogger';
+
+  // Цена уже названа: ведём к торгу. Закрылся без заказа — можно назвать новую.
+  const pitchId = offer.pitchId ?? '';
+  const pitch = useQuery({ queryKey: pitchKeys.one(pitchId), queryFn: () => pitchesApi.get(pitchId), enabled: Boolean(pitchId) });
+  const settled = pitch.data?.state === 'open' || pitch.data?.state === 'accepted';
+  const dialogPitch = pitching && <PitchDialog offer={offer} companyProfileId={offer.company.profileId} companyName={offer.company.name} onClose={() => setPitching(false)} />;
 
   const act = useMutation({
     mutationFn: (action: 'interested' | 'decline' | 'withdraw' | 'close') =>
@@ -179,16 +186,18 @@ function OfferStep({ offer }: { offer: Offer }) {
     return blogger ? (
       <Card className="order__step">
         <h2>Вам интересно?</h2>
-        <p>«Интересно» ни к чему не обязывает: вы увидите телефоны друг друга и сможете обсудить условия на сайте.</p>
+        <p>Назовите свою цену — компания согласится, предложит другую или откажется. Нужны подробности — нажмите «Интересно»: это ни к чему не обязывает, вы увидите телефоны друг друга и сможете переписываться.</p>
         {!asking && error}
         <div className="order__actions">
-          <Button loading={act.isPending && !asking} loadingLabel="Отвечаем" onClick={() => act.mutate('interested')}>
+          <Button onClick={() => setPitching(true)}>Назвать свою цену</Button>
+          <Button variant="secondary" loading={act.isPending && !asking} loadingLabel="Отвечаем" onClick={() => act.mutate('interested')}>
             Интересно
           </Button>
-          <Button variant="secondary" onClick={() => setAsking('decline')}>
+          <Button variant="ghost" onClick={() => setAsking('decline')}>
             Отклонить
           </Button>
         </div>
+        {dialogPitch}
         {asking === 'decline' &&
           dialog(
             'Отклонить предложение?',
@@ -217,14 +226,30 @@ function OfferStep({ offer }: { offer: Offer }) {
     return (
       <Card className="order__step">
         <h2>{blogger ? 'Обсудите условия' : 'Блогеру интересно'}</h2>
-        <p>{blogger ? 'Когда всё обсудите, предложите цену и день — компания согласится, и появится заказ. ' : 'Обсудите, что и когда нужно сделать, — блогер пришлёт цену и день. '}Не переводите деньги заранее: вне заказа ПромоБиржа не сможет их вернуть.</p>
+        <p>
+          {pitchId
+            ? 'Цена уже названа, условия и ответы — на её странице. '
+            : blogger
+              ? 'Назовите свою цену, день можно выбрать позже. Компания согласится — появится заказ. '
+              : 'Обсудите, что и когда нужно сделать, — блогер пришлёт цену. '}
+          Не переводите деньги заранее: вне заказа ПромоБиржа не сможет их вернуть.
+        </p>
         <div className="order__actions">
-          {blogger && <Button onClick={() => setPitching(true)}>Предложить цену и день</Button>}
+          {pitchId && (
+            <Link className="btn btn--primary" to={`/pitches/${pitchId}`}>
+              <span className="btn__label">{blogger ? 'Открыть вашу цену' : 'Посмотреть цену блогера'}</span>
+            </Link>
+          )}
+          {blogger && !(pitchId && (settled || pitch.isPending)) && (
+            <Button variant={pitchId ? 'secondary' : 'primary'} onClick={() => setPitching(true)}>
+              {pitchId ? 'Назвать новую цену' : 'Назвать свою цену'}
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => setAsking('close')}>
             Завершить разговор
           </Button>
         </div>
-        {pitching && <PitchDialog companyProfileId={offer.company.profileId} companyName={offer.company.name} onClose={() => setPitching(false)} />}
+        {dialogPitch}
         {asking === 'close' && dialog('Завершить разговор?', 'Телефоны скроются, писать будет нельзя. Переписка останется.', 'Завершить', 'close')}
       </Card>
     );

@@ -51,8 +51,8 @@ public sealed class AdTask : Entity
         Platform = draft.Platform;
         Format = draft.Format;
         BloggersNeeded = draft.BloggersNeeded;
-        BudgetMinor = draft.Budget.MinorUnits;
-        Currency = draft.Budget.Currency.Code;
+        BudgetMinor = draft.Budget?.MinorUnits;
+        Currency = draft.Currency.Code;
         KeepDays = draft.KeepDays;
         PublishBy = draft.PublishBy;
         Status = AdTaskStatus.Open;
@@ -79,8 +79,8 @@ public sealed class AdTask : Entity
 
     public int BloggersNeeded { get; private set; }
 
-    /// <summary>Бюджет на всех блогеров вместе. Ориентир: сумму выбранных откликов он не ограничивает.</summary>
-    public long BudgetMinor { get; private set; }
+    /// <summary>Бюджет на всех блогеров вместе. Ориентир: сумму выбранных откликов он не ограничивает. null — компания ждёт цен от блогеров (ADR 0041).</summary>
+    public long? BudgetMinor { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -100,11 +100,15 @@ public sealed class AdTask : Entity
 
     public uint Version { get; private set; }
 
-    public Money Budget => Money.Create(BudgetMinor, SharedKernel.Currency.FromCode(Currency).Value);
+    public Money? Budget => BudgetMinor is { } minor ? Money.Create(minor, SharedKernel.Currency.FromCode(Currency).Value) : null;
 
     public static AdTask Create(AdTaskDraft draft, DateTimeOffset now)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Budget.MinorUnits);
+        if (draft.Budget is { } budget)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(budget.MinorUnits);
+        }
+
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.BloggersNeeded, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.BloggersNeeded, MaxBloggers);
         return new AdTask(draft, now);
@@ -158,6 +162,7 @@ public sealed record AdTaskDraft(
     Platform Platform,
     AdFormat Format,
     int BloggersNeeded,
-    Money Budget,
+    Money? Budget,
+    Currency Currency,
     int? KeepDays,
     DateOnly PublishBy);

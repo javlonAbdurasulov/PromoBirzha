@@ -12,6 +12,7 @@ const company: Me = {
   role: 'company',
   emailConfirmed: true,
   twoFactorEnabled: false,
+  hasPassword: true,
 };
 
 const storageText = () =>

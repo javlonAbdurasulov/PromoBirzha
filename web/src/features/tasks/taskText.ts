@@ -19,8 +19,11 @@ export interface Status {
 export const taskDay = (day: string) => dayMonth.format(parseDateOnly(day));
 
 /** «3 000 000 сум на 5 блогеров» — бюджет всегда на всех, поэтому рядом сразу на скольких. */
-export const budgetFor = (task: AdTask) => `на ${plural(toNumber(task.bloggersNeeded) ?? 1, FOR_BLOGGERS)}`;
-export const budgetText = (task: AdTask) => `${formatMoney(task.budget)} ${budgetFor(task)}`;
+const budgetFor = (task: AdTask) => `на ${plural(toNumber(task.bloggersNeeded) ?? 1, FOR_BLOGGERS)}`;
+const neededText = (task: AdTask) => `нужно блогеров: ${toNumber(task.bloggersNeeded) ?? 1}`;
+/** Без бюджета цену называют блогеры (ADR 0041): тогда рядом — сколько их нужно. */
+export const budgetParts = (task: AdTask): [string, string] => (task.budget ? [formatMoney(task.budget), budgetFor(task)] : ['Цену называет блогер', neededText(task)]);
+export const budgetText = (task: AdTask) => (task.budget ? budgetParts(task).join(' ') : `Цену называет блогер, ${neededText(task)}`);
 
 export const repliesText = (task: AdTask) => {
   const count = toNumber(task.replies) ?? 0;

@@ -20,6 +20,7 @@ public enum PitchStatus
 /// <summary>
 /// Блогер предлагает компании рекламу со своей ценой и днём (ADR 0040). Стороны по очереди называют условия; кто согласился
 /// на последние — создаёт заказ. Назвать условия значит согласиться на них: второго подтверждения нет.
+/// День можно оставить «договоримся» (ADR 0041), но согласиться можно только на условия с днём.
 /// </summary>
 public sealed class Pitch : Entity
 {
@@ -61,9 +62,10 @@ public sealed class Pitch : Entity
         Text = draft.Text;
         KeepDays = draft.KeepDays;
         Currency = draft.Price.Currency.Code;
+        OfferId = draft.OfferId;
         Status = PitchStatus.Open;
         CreatedAt = now;
-        Name(OrderSide.Blogger, draft.Price.MinorUnits, draft.PublishOn, message: null, now, respondBy);
+        Name(OrderSide.Blogger, draft.Price.MinorUnits, draft.PublishOn, draft.Message, now, respondBy);
     }
 
     public Guid RequestId { get; private set; }
@@ -75,6 +77,9 @@ public sealed class Pitch : Entity
     public Guid CompanyUserId { get; private set; }
 
     public Guid CompanyProfileId { get; private set; }
+
+    /// <summary>Предложение компании, на которое блогер ответил своей ценой (ADR 0041); null — написал первым.</summary>
+    public Guid? OfferId { get; private set; }
 
     public Guid ChannelId { get; private set; }
 
@@ -97,7 +102,8 @@ public sealed class Pitch : Entity
     /// <summary>Последние названные условия.</summary>
     public long PriceMinor { get; private set; }
 
-    public DateOnly PublishOn { get; private set; }
+    /// <summary>null — день ещё не выбрали.</summary>
+    public DateOnly? PublishOn { get; private set; }
 
     /// <summary>Кто назвал последние условия. Отвечать — другой стороне.</summary>
     public OrderSide NamedBy { get; private set; }
@@ -136,7 +142,7 @@ public sealed class Pitch : Entity
     public Result CanAnswer(OrderSide side, int round, DateTimeOffset now) =>
         IsOpen(now) && NamedBy != side && Round == round ? Result.Success() : Result.Failure(PitchErrors.Changed);
 
-    public Result Counter(OrderSide side, int round, long priceMinor, DateOnly publishOn, string? message, DateTimeOffset now, DateTimeOffset respondBy)
+    public Result Counter(OrderSide side, int round, long priceMinor, DateOnly? publishOn, string? message, DateTimeOffset now, DateTimeOffset respondBy)
     {
         var can = CanAnswer(side, round, now);
         if (can.IsFailure)
@@ -161,6 +167,11 @@ public sealed class Pitch : Entity
             return can;
         }
 
+        if (PublishOn is null)
+        {
+            return Result.Failure(PitchErrors.DayRequired);
+        }
+
         Status = PitchStatus.Accepted;
         OrderId = orderId;
         ClosedAt = now;
@@ -182,7 +193,7 @@ public sealed class Pitch : Entity
         return Result.Success();
     }
 
-    private void Name(OrderSide side, long priceMinor, DateOnly publishOn, string? message, DateTimeOffset now, DateTimeOffset respondBy)
+    private void Name(OrderSide side, long priceMinor, DateOnly? publishOn, string? message, DateTimeOffset now, DateTimeOffset respondBy)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(priceMinor);
         Round++;
@@ -201,7 +212,7 @@ public sealed class PitchTerms
     {
     }
 
-    internal PitchTerms(Guid pitchId, int round, OrderSide side, long priceMinor, DateOnly publishOn, string? message, DateTimeOffset now)
+    internal PitchTerms(Guid pitchId, int round, OrderSide side, long priceMinor, DateOnly? publishOn, string? message, DateTimeOffset now)
     {
         PitchId = pitchId;
         Round = round;
@@ -220,7 +231,7 @@ public sealed class PitchTerms
 
     public long PriceMinor { get; private set; }
 
-    public DateOnly PublishOn { get; private set; }
+    public DateOnly? PublishOn { get; private set; }
 
     public string? Message { get; private set; }
 
@@ -242,7 +253,9 @@ public sealed record PitchDraft(
     string Text,
     int? KeepDays,
     Money Price,
-    DateOnly PublishOn);
+    DateOnly? PublishOn,
+    string? Message = null,
+    Guid? OfferId = null);
 
 /// <summary>Коды ошибок. Фронт показывает текст по коду — коды не переименовываем.</summary>
 public static class PitchErrors
@@ -252,6 +265,11 @@ public static class PitchErrors
     public static readonly Error CompanyNotFound = Error.NotFound("pitch.company_not_found", "Компания не найдена.");
 
     public static readonly Error Changed = Error.Conflict("pitch.changed", "Условия уже изменились — проверьте, что на странице сейчас.");
+
+    public static readonly Error DayRequired = Error.Conflict("pitch.day_required", "Сначала выберите день выхода: без него заказ не создать.");
+
+    public static readonly Error OfferGone = Error.Conflict(
+        "pitch.offer_gone", "На это предложение компании ответить уже нельзя — откройте его и посмотрите, что изменилось.");
 
     public static readonly Error TooManyRounds = Error.Conflict(
         "pitch.too_many_rounds", $"Условия уже называли {Pitch.MaxRounds} раз. Согласитесь на последние или откажитесь.");

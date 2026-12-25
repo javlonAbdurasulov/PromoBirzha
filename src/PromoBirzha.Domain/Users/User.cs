@@ -27,6 +27,12 @@ public sealed class User : Entity
 
     public string PasswordHash { get; private set; } = string.Empty;
 
+    /// <summary>false — аккаунт создан через Google и пароля ещё нет: в <see cref="PasswordHash"/> хэш случайной строки (ADR 0042).</summary>
+    public bool HasPassword { get; private set; } = true;
+
+    /// <summary>Постоянный номер аккаунта Google (sub). Почта в Google может смениться, номер — нет.</summary>
+    public string? GoogleSubject { get; private set; }
+
     public UserRole Role { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -73,6 +79,40 @@ public sealed class User : Entity
         return new User(normalizedEmail, passwordHash, role, now);
     }
 
+    /// <summary>Регистрация через Google: почту Google уже проверил, пароля нет.</summary>
+    public static User RegisterWithGoogle(string normalizedEmail, string googleSubject, string unusablePasswordHash, UserRole role, DateTimeOffset now)
+    {
+        var user = Register(normalizedEmail, unusablePasswordHash, role, now);
+        user.HasPassword = false;
+        user.LinkGoogle(googleSubject);
+        user.ConfirmEmail(now);
+        return user;
+    }
+
+    /// <summary>
+    /// Почту при регистрации так и не подтвердили, а теперь пришёл её настоящий владелец через Google. Пароль и роль
+    /// задавал неизвестно кто — их заменяем, иначе он вошёл бы в чужой аккаунт.
+    /// </summary>
+    public void ClaimWithGoogle(string googleSubject, string unusablePasswordHash, UserRole role, DateTimeOffset now)
+    {
+        if (IsEmailConfirmed || role is not (UserRole.Blogger or UserRole.Company))
+        {
+            throw new InvalidOperationException("Занять можно только аккаунт с неподтверждённой почтой.");
+        }
+
+        ChangePassword(unusablePasswordHash);
+        HasPassword = false;
+        Role = role;
+        LinkGoogle(googleSubject);
+        ConfirmEmail(now);
+    }
+
+    public void LinkGoogle(string googleSubject)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(googleSubject);
+        GoogleSubject = googleSubject;
+    }
+
     public void ConfirmEmail(DateTimeOffset now) => EmailConfirmedAt ??= now;
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutEndsAt is { } end && end > now;
@@ -109,6 +149,7 @@ public sealed class User : Entity
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newPasswordHash);
         PasswordHash = newPasswordHash;
+        HasPassword = true;
         SecurityStamp = Guid.NewGuid();
         RegisterSuccessfulLogin();
     }
@@ -209,6 +250,7 @@ public sealed class User : Entity
         DisableTwoFactor();
         Email = placeholderEmail;
         PasswordHash = unusablePasswordHash;
+        GoogleSubject = null;
         FailedLoginCount = 0;
         LockoutEndsAt = null;
         DeletedAt = now;

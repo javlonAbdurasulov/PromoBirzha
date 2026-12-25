@@ -34,6 +34,9 @@ internal sealed partial class AuthService(
     IAuditLog audit,
     IOptions<AuthOptions> authOptions,
     IOptions<LegalOptions> legalOptions,
+    IOptions<GoogleOptions> googleOptions,
+    IGoogleTokens googleTokens,
+    GoogleStateProtector googleStates,
     TimeProvider time,
     ILogger<AuthService> logger) : IAuthService
 {
@@ -52,15 +55,7 @@ internal sealed partial class AuthService(
             errors.Add("accountType", "Выберите, кто вы: блогер или компания.");
         }
 
-        if (!string.Equals(request.AcceptedTermsVersion, legal.TermsVersion, StringComparison.Ordinal))
-        {
-            errors.Add("acceptedTermsVersion", "Примите действующую версию пользовательского соглашения.");
-        }
-
-        if (!string.Equals(request.AcceptedPrivacyVersion, legal.PrivacyVersion, StringComparison.Ordinal))
-        {
-            errors.Add("acceptedPrivacyVersion", "Примите действующую версию политики обработки данных.");
-        }
+        CheckLegal(errors, request.AcceptedTermsVersion, request.AcceptedPrivacyVersion);
 
         await CheckBreachedAsync(errors, "password", request.Password, cancellationToken);
         if (errors.HasErrors)
@@ -82,12 +77,7 @@ internal sealed partial class AuthService(
         var role = request.AccountType == AccountType.Company ? UserRole.Company : UserRole.Blogger;
         var user = User.Register(email, passwords.Hash(request.Password), role, now);
         db.Users.Add(user);
-        db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Terms, legal.TermsVersion, now, client.IpAddress));
-        db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Privacy, legal.PrivacyVersion, now, client.IpAddress));
-        if (request.AcceptMarketing)
-        {
-            db.UserConsents.Add(UserConsent.Accept(user.Id, LegalDocument.Marketing, legal.PrivacyVersion, now, client.IpAddress));
-        }
+        AddConsents(user.Id, legal.TermsVersion, legal.PrivacyVersion, request.AcceptMarketing, client, now);
         var token = AddOneTimeToken(user.Id, OneTimeTokenPurpose.EmailConfirmation, now, Options.EmailConfirmationLifetime);
         // Письмо — в той же транзакции (outbox): не сохранился пользователь — письма нет.
         emails.Enqueue(EmailTemplates.ConfirmEmail(user.Email, Options.FrontendBaseUrl, token, Options.EmailConfirmationLifetime));
@@ -878,12 +868,36 @@ internal sealed partial class AuthService(
         return hasMoney ? AuthErrors.BalanceNotEmpty : null;
     }
 
+    private void CheckLegal(FieldErrors errors, string? termsVersion, string? privacyVersion)
+    {
+        if (!string.Equals(termsVersion, legalOptions.Value.TermsVersion, StringComparison.Ordinal))
+        {
+            errors.Add("acceptedTermsVersion", "Примите действующую версию пользовательского соглашения.");
+        }
+
+        if (!string.Equals(privacyVersion, legalOptions.Value.PrivacyVersion, StringComparison.Ordinal))
+        {
+            errors.Add("acceptedPrivacyVersion", "Примите действующую версию политики обработки данных.");
+        }
+    }
+
+    private void AddConsents(Guid userId, string termsVersion, string privacyVersion, bool marketing, ClientInfo client, DateTimeOffset now)
+    {
+        db.UserConsents.Add(UserConsent.Accept(userId, LegalDocument.Terms, termsVersion, now, client.IpAddress));
+        db.UserConsents.Add(UserConsent.Accept(userId, LegalDocument.Privacy, privacyVersion, now, client.IpAddress));
+        if (marketing)
+        {
+            db.UserConsents.Add(UserConsent.Accept(userId, LegalDocument.Marketing, privacyVersion, now, client.IpAddress));
+        }
+    }
+
     private static MeResponse ToMe(User user) => new(
         user.Id,
         user.Email,
         (AccountRole)(int)user.Role,
         user.IsEmailConfirmed,
-        user.TwoFactorEnabled);
+        user.TwoFactorEnabled,
+        user.HasPassword);
 
     private static string NormalizeCode(string? code) =>
         (code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).Trim();
@@ -1017,6 +1031,11 @@ internal sealed partial class AuthService(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        if (!user.HasPassword)
+        {
+            return Result.Failure(AuthErrors.PasswordNotSet);
+        }
+
         if (user.IsLockedOut(now))
         {
             return Result.Failure(AuthErrors.LockedOut(user.LockoutRemaining(now)));

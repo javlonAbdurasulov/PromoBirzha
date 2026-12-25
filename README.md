@@ -240,6 +240,27 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: вход через Google (ADR 0042)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Регистрация с ролью и согласиями, повторный вход в тот же аккаунт, пароль можно задать | `GoogleSignInTests.New_company_registers…` |
+| Чужой аккаунт по почте не занять; подключение — с письмом | `GoogleSignInTests.Existing_account_is_linked_only…` |
+| Неподтверждённый аккаунт достаётся владельцу почты без старого пароля | `GoogleSignInTests.Unconfirmed_account_goes…` |
+| Код из приложения нужен и после Google | `GoogleSignInTests.Second_factor_is_still_required` |
+| Подделка, отказ, вход без согласий, выключенный Google | `GoogleSignInTests`, `GoogleIdTokenTests` |
+| Кнопки, возвращение с ошибкой, «Задать пароль» | `pages/auth/google.test.tsx` |
+
+## Definition of Done: цену называет блогер, день — потом (ADR 0041)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Предложение без цены: блогер называет свою, день выбирают вместе, получается заказ | `PitchesTests.Company_offer_without_a_price…` |
+| Две компании одновременно согласились на один день — заказ один, деньги второй не тронуты | `PitchesTests.One_day_goes_to_one_of_two…` |
+| Занятый день не назвать, о нём видно до согласия | там же и `pages/offers/pitches.test.tsx` |
+| Обычная реклама в предложениях — со своей ценой или без неё (ADR 0043) | там же и `pages/offers/offers.test.tsx` |
+| Задание без бюджета принимает любую цену | `TasksTests.Task_without_a_budget…` |
+
 ## Definition of Done: предложения блогеров, торг и заказ (ADR 0040)
 
 | Пункт | Чем подтверждается |

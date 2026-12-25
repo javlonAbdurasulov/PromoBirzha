@@ -4,19 +4,18 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { offerDay } from '@/features/offers/offerText';
 import { pitchesApi, pitchKeys } from '@/features/offers/pitchesApi';
-import { freeDaysOf, pitchStatus, pitchWhere } from '@/features/offers/pitchText';
+import { dayOptions, pitchDay, pitchStatus, pitchWhere } from '@/features/offers/pitchText';
+import { useOpenDays } from '@/features/offers/useOpenDays';
 import { formatMoment } from '@/features/orders/orderText';
 import { orderKeys } from '@/features/orders/ordersApi';
 import { moneyFromSums, walletKeys } from '@/features/payments/paymentsApi';
-import { addDays } from '@/features/profile/calendar';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
-import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { keepText } from '@/features/profile/stats';
 import { TrustLine } from '@/features/reviews/TrustLine';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
 import type { Pitch } from '@/shared/api/types';
-import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
+import { formatWeekdayDayMonth } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Select, Skeleton, TextArea, TextField, useBackState } from '@/shared/ui';
 import '../orders/orders.css';
@@ -74,7 +73,7 @@ export function PitchPage() {
       <div className="order__layout">
         <div className="order__main">
           <Card className="order__section" aria-labelledby="pitch-text">
-            <h2 id="pitch-text">Что предлагает блогер</h2>
+            <h2 id="pitch-text">{data.offerId ? 'Что предлагает компания' : 'Что предлагает блогер'}</h2>
             <p className="order__brief task__brief">{data.text}</p>
           </Card>
           {/* Сменились условия — форма и окно начинаются заново, со свежей ценой. */}
@@ -83,7 +82,7 @@ export function PitchPage() {
         </div>
         <Card className="order__terms" aria-label="Условия">
           <Term label={data.state === 'open' ? 'Цена сейчас' : 'Цена'}>{formatMoney(data.price)}</Term>
-          <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>
+          <Term label="День выхода">{pitchDay(data.publishOn)}</Term>
           <Term label="Где">
             {pitchWhere(data)}
             <span className="order__muted">
@@ -110,6 +109,13 @@ export function PitchPage() {
                 <br />
                 {data.blogger.niche}
               </span>
+            </Term>
+          )}
+          {data.offerId && (
+            <Term label="Началось с">
+              <Link to={`/offers/${data.offerId}`} state={back}>
+                Предложения компании
+              </Link>
             </Term>
           )}
           {data.state === 'open' && <Term label="Ответ до">{formatMoment(data.respondBy)}</Term>}
@@ -205,14 +211,19 @@ function PitchStep({ pitch }: { pitch: Pitch }) {
     </Modal>
   );
 
+  // Без дня или с занятым днём заказа не будет: вместо «Согласиться» — выбор дня.
+  const stuck = !pitch.publishOn ? 'День выхода ещё не выбран.' : pitch.dayTaken ? `День ${formatWeekdayDayMonth(pitch.publishOn)} уже занят.` : null;
+
   if (!pitch.myTurn) {
     return (
       <Card className="order__step">
         <h2>Ждём ответа: {other}</h2>
         <p>
-          {blogger
-            ? 'Держите этот день свободным. Если компания согласится, заказ появится сразу.'
-            : `Если блогер согласится, ${formatMoney(pitch.price)} сразу заморозятся на вашем балансе.`}
+          {stuck
+            ? `${stuck} Ждём, какой день назовёт другая сторона.`
+            : blogger
+              ? 'Держите этот день свободным. Если компания согласится, заказ появится сразу.'
+              : `Если блогер согласится, ${formatMoney(pitch.price)} сразу заморозятся на вашем балансе.`}
         </p>
         <div>
           <Button variant="secondary" onClick={() => setMode('decline')}>
@@ -232,13 +243,23 @@ function PitchStep({ pitch }: { pitch: Pitch }) {
       <h2>
         {other} предлагает: {formatMoney(pitch.price)}
       </h2>
-      <p>День выхода: {formatWeekdayDayMonth(pitch.publishOn)}. Можно согласиться или назвать свои цену и день.</p>
+      <p>
+        {stuck
+          ? `${stuck} Выберите день — ${other} его подтвердит, и появится заказ. Цену можно оставить эту или назвать свою.`
+          : `День выхода: ${pitchDay(pitch.publishOn)}. Можно согласиться или назвать свои цену и день.`}
+      </p>
       {last?.message && <p className="order__brief">«{last.message}»</p>}
       <div className="order__actions">
-        <Button onClick={() => setMode('accept')}>Согласиться</Button>
-        <Button variant="secondary" onClick={() => setMode('counter')}>
-          Назвать свои условия
-        </Button>
+        {stuck ? (
+          <Button onClick={() => setMode('counter')}>Выбрать день</Button>
+        ) : (
+          <>
+            <Button onClick={() => setMode('accept')}>Согласиться</Button>
+            <Button variant="secondary" onClick={() => setMode('counter')}>
+              Назвать свои условия
+            </Button>
+          </>
+        )}
         <Button variant="ghost" onClick={() => setMode('decline')}>
           Отказаться
         </Button>
@@ -261,7 +282,7 @@ function PitchStep({ pitch }: { pitch: Pitch }) {
           }
         >
           <p>
-            <strong>{formatMoney(pitch.price)}</strong>, {formatWeekdayDayMonth(pitch.publishOn)}, {pitchWhere(pitch)} @{pitch.handle}.
+            <strong>{formatMoney(pitch.price)}</strong>, {pitchDay(pitch.publishOn)}, {pitchWhere(pitch)} @{pitch.handle}.
           </p>
           <p>
             {blogger
@@ -283,24 +304,15 @@ function PitchStep({ pitch }: { pitch: Pitch }) {
 function CounterForm({ pitch, onDone }: { pitch: Pitch; onDone: () => void }) {
   const queryClient = useQueryClient();
   const blogger = pitch.viewerSide === 'blogger';
-  // Дни — из календаря блогера: свой он видит в кабинете, компания — в его профиле.
-  const own = useQuery({ queryKey: profileKeys.blogger, queryFn: profileApi.ownBlogger, enabled: blogger });
-  const seen = useQuery({
-    queryKey: profileKeys.publicBlogger(pitch.blogger.profileId),
-    queryFn: () => profileApi.publicBlogger(pitch.blogger.profileId),
-    enabled: !blogger,
-  });
-  const source = blogger ? own : seen;
-  const channel = (blogger ? own.data?.channels : seen.data?.channels)?.find((item) => item.id === pitch.channelId);
-  const days = freeDaysOf(channel?.availability, addDays(todayInTashkent(), 90));
+  const { days, isPending, error: daysError } = useOpenDays(pitch.blogger.profileId, pitch.channelId, pitch.format);
   const [price, setPrice] = useState(groupDigits(minorToSums(pitch.price.amount)));
-  const [day, setDay] = useState<string>(pitch.publishOn);
+  const [day, setDay] = useState(pitch.publishOn ?? '');
   const [message, setMessage] = useState('');
-  const [errors, setErrors] = useState<{ price?: string; publishOn?: string }>({});
+  const [errors, setErrors] = useState<{ price?: string }>({});
   const chosenDay = days.includes(day) ? day : '';
 
   const send = useMutation({
-    mutationFn: () => pitchesApi.counter(pitch.id, { round: roundOf(pitch), price: moneyFromSums(price), publishOn: chosenDay, message: message.trim() || null }),
+    mutationFn: () => pitchesApi.counter(pitch.id, { round: roundOf(pitch), price: moneyFromSums(price), publishOn: chosenDay || null, message: message.trim() || null }),
     onSuccess: (next) => {
       queryClient.setQueryData(pitchKeys.one(next.id), next);
       void queryClient.invalidateQueries({ queryKey: pitchKeys.list });
@@ -313,8 +325,7 @@ function CounterForm({ pitch, onDone }: { pitch: Pitch; onDone: () => void }) {
     const next: typeof errors = {};
     const minor = sumsToMinor(price);
     if (minor === null) next.price = 'Укажите цену в сумах.';
-    else if (minor === pitch.price.amount && chosenDay === pitch.publishOn) next.price = 'Это те же условия. Измените цену или день либо согласитесь.';
-    if (!chosenDay) next.publishOn = 'Выберите день выхода.';
+    else if (minor === pitch.price.amount && chosenDay === (pitch.publishOn ?? '')) next.price = pitch.publishOn ? 'Это те же условия. Измените цену или день либо согласитесь.' : 'Это та же цена. Выберите день или измените цену.';
     setErrors(next);
     if (Object.keys(next).length === 0) send.mutate();
   };
@@ -330,30 +341,23 @@ function CounterForm({ pitch, onDone }: { pitch: Pitch; onDone: () => void }) {
           ? 'Если компания согласится, заказ появится сразу: держите этот день свободным.'
           : 'Если блогер согласится, эта сумма сразу заморозится на вашем балансе. Пока он не ответил, можно отказаться.'}
       </p>
-      {source.isPending ? (
+      {isPending ? (
         <Skeleton height={180} />
       ) : (
         <form className="reply-form" onSubmit={submit} noValidate>
           <div className="task-form__grid">
             <TextField label="Цена, сум" inputMode="numeric" value={price} error={errors.price ?? server['price']?.[0]} onChange={(event) => setPrice(groupDigits(event.target.value))} />
-            {days.length > 0 && (
-              <Select
-                label="День выхода"
-                placeholder="Выберите день"
-                hint={blogger ? 'Из ваших свободных дат' : 'Из свободных дат блогера'}
-                value={chosenDay}
-                error={errors.publishOn ?? server['publishOn']?.[0]}
-                options={days.map((value) => ({ value, label: formatWeekdayDayMonth(value) }))}
-                onChange={(event) => setDay(event.target.value)}
-              />
-            )}
+            <Select
+              label="День выхода"
+              hint={days.length === 0 ? 'Свободных дней сейчас нет — можно договориться о цене, а день выбрать позже' : blogger ? 'Ваши свободные даты' : 'Свободные даты блогера'}
+              value={chosenDay}
+              error={server['publishOn']?.[0]}
+              options={dayOptions(days)}
+              onChange={(event) => setDay(event.target.value)}
+            />
           </div>
-          {days.length === 0 && (
-            <FormAlert>
-              <span>{source.isError ? describeError(source.error) : blogger ? 'У этой площадки нет свободных дней.' : 'У блогера сейчас нет свободных дней.'}</span>
-              {blogger && <Link to="/blogger/calendar">Отметить свободные даты</Link>}
-            </FormAlert>
-          )}
+          {daysError && <FormAlert>{describeError(daysError)}</FormAlert>}
+          {!chosenDay && <p className="order__muted">Заказ появится, когда вы вместе выберете день.</p>}
           <TextArea label="Сообщение" hint="Необязательно" rows={2} maxLength={300} value={message} error={server['message']?.[0]} onChange={(event) => setMessage(event.target.value)} />
           {send.error && !known && (
             <FormAlert>
@@ -362,7 +366,7 @@ function CounterForm({ pitch, onDone }: { pitch: Pitch; onDone: () => void }) {
             </FormAlert>
           )}
           <div className="order__actions">
-            <Button type="submit" loading={send.isPending} loadingLabel="Отправляем" disabled={days.length === 0}>
+            <Button type="submit" loading={send.isPending} loadingLabel="Отправляем">
               Предложить
             </Button>
             <Button variant="secondary" onClick={onDone}>
@@ -385,7 +389,7 @@ function History({ pitch }: { pitch: Pitch }) {
           <li key={toNumber(terms.round)}>
             <span className="pitch-history__who">{terms.side === pitch.viewerSide ? 'Вы' : terms.side === 'company' ? pitch.company.name : `@${pitch.handle}`}</span>
             <strong>{formatMoney(terms.price)}</strong>
-            <span>{formatWeekdayDayMonth(terms.publishOn)}</span>
+            <span>{terms.publishOn ? formatWeekdayDayMonth(terms.publishOn) : 'день — позже'}</span>
             <span className="order__muted">{offerDay(terms.createdAt)}</span>
             {terms.message && <p>{terms.message}</p>}
           </li>

@@ -32,7 +32,7 @@ const seed = (): Map<string, MockUser> =>
       email,
       {
         password: MOCK_PASSWORD,
-        me: { id: `0190f7a4-0000-7000-8000-00000000000${index + 1}`, email, role, emailConfirmed: true, twoFactorEnabled },
+        me: { id: `0190f7a4-0000-7000-8000-00000000000${index + 1}`, email, role, emailConfirmed: true, twoFactorEnabled, hasPassword: true },
       },
     ]),
   );
@@ -50,6 +50,7 @@ let accessCounter = 0;
 
 export function resetAuthMocks(): void {
   users = seed();
+  googleOn = false;
   refreshFor = null;
   accessCounter = 0;
   termsVersion = LEGAL_VERSION;
@@ -81,6 +82,12 @@ const legalStatus = (email: string) => {
 /** Для тестов: начать сеанс так, будто вход уже был (есть refresh-cookie). */
 export function mockSignedIn(email = 'blogger@example.com', amr: 'pwd' | 'mfa' = 'pwd'): void {
   refreshFor = { email, amr };
+}
+
+/** Аккаунт создан через Google: пароля нет. */
+export function mockNoPassword(email: string): void {
+  const user = users.get(email);
+  if (user) user.me = { ...user.me, hasPassword: false };
 }
 
 export const problem = (status: number, code: string, title: string, errors?: Record<string, string[]>) =>
@@ -115,6 +122,12 @@ export const unauthorized = () => new HttpResponse(null, { status: 401 });
 
 export const json = async (request: Request) => (await request.json()) as Record<string, unknown>;
 export const str = (value: unknown) => (typeof value === 'string' ? value : '');
+
+let googleOn = false;
+/** Кнопка Google в заглушках: выключена, как на сервере без настроек. */
+export const mockGoogle = (on: boolean) => {
+  googleOn = on;
+};
 
 export const authHandlers = [
   http.get('/api/legal/versions', () => HttpResponse.json({ termsVersion, privacyVersion: LEGAL_VERSION })),
@@ -211,6 +224,13 @@ export const authHandlers = [
     return token.startsWith('expired')
       ? problem(400, 'auth.token_invalid', 'Ссылка недействительна или устарела. Запросите новое письмо.')
       : new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get('/api/auth/providers', () => HttpResponse.json({ google: googleOn })),
+  // Настоящего Google в заглушках нет: сразу «возвращаемся» — на регистрацию или в аккаунт блогера.
+  http.post('/api/auth/google/start', async ({ request }) => {
+    if (!request.headers.get('X-CSRF-Protection')) return problem(403, 'csrf.header_missing', 'Запрос без заголовка отклонён.');
+    return HttpResponse.json({ url: (await json(request))['accountType'] ? '/login' : '/register?google=new' });
   }),
 
   http.post('/api/auth/login', async ({ request }) => {

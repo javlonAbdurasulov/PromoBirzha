@@ -56,6 +56,7 @@ export function mockOffer(patch: Partial<S['OfferResponse']> = {}, daysAgo = 1):
     },
     unread: 0,
     isNew: false,
+    pitchId: null,
     ...patch,
   };
   offers.push({ body, companyUserId: MOCK_COMPANY_ID, bloggerUserId: MOCK_BLOGGER_ID, requestId: body.id, messages: [], clientIds: [], readAt: { company: Date.now(), blogger: 0 } });
@@ -65,6 +66,14 @@ export function mockOffer(patch: Partial<S['OfferResponse']> = {}, daysAgo = 1):
 /** Для тестов и демо: сообщение от одной из сторон. */
 export function mockOfferMessage(offerId: string, side: Side, text: string): void {
   offers.find((o) => o.body.id === offerId)?.messages.push({ id: newId(), side, text, createdAt: new Date(Date.now() + ++counter).toISOString() });
+}
+
+/** Блогер ответил ценой (ADR 0041): разговор открывается, как после «Интересно». */
+export function answerOfferMock(offerId: string): S['OfferResponse'] | null {
+  const entry = offers.find((o) => o.body.id === offerId);
+  if (!entry || !['sent', 'interested'].includes(view(entry, 'blogger').state)) return null;
+  entry.body = { ...entry.body, state: 'interested' };
+  return entry.body;
 }
 
 export function seedDemoOffers(): void {

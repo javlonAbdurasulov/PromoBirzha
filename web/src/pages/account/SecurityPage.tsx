@@ -1,6 +1,7 @@
 import { useSession } from '@/shared/auth';
 import { EmailSection } from './EmailSection';
 import { PasswordSection } from './PasswordSection';
+import { SetPasswordSection } from './SetPasswordSection';
 import { SessionsSection } from './SessionsSection';
 import { TwoFactorSection } from './TwoFactorSection';
 import './account.css';
@@ -16,10 +17,19 @@ export function SecurityPage() {
         <h1 className="page__title">Безопасность</h1>
         <p className="page__lead">За аккаунтом стоят деньги: проверьте, где выполнен вход, и включите код из приложения.</p>
       </div>
-      <TwoFactorSection user={session.user} />
-      <SessionsSection />
-      <EmailSection email={session.user.email} />
-      <PasswordSection />
+      {session.user.hasPassword === false ? (
+        <>
+          <SetPasswordSection email={session.user.email} />
+          <SessionsSection />
+        </>
+      ) : (
+        <>
+          <TwoFactorSection user={session.user} />
+          <SessionsSection />
+          <EmailSection email={session.user.email} />
+          <PasswordSection />
+        </>
+      )}
     </div>
   );
 }
