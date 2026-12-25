@@ -9866,7 +9866,8 @@
         "enum": [
           "ambassador",
           "videoIntegration",
-          "banner"
+          "banner",
+          "post"
         ]
       },
       "OfferMessageResponse": {

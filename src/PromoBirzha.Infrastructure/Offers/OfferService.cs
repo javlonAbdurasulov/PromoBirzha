@@ -436,6 +436,7 @@ internal sealed class OfferService(
     {
         OfferKind.Ambassador => "амбассадорство",
         OfferKind.VideoIntegration => "интеграцию в видео",
+        OfferKind.Post => "обычную рекламу",
         _ => "баннер",
     };
 }

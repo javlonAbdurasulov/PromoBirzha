@@ -5,6 +5,7 @@ import { PLATFORM_TIME_ZONE } from '@/shared/lib/date';
 import { plural } from '@/shared/lib/format';
 
 export const KINDS: { code: OfferKind; label: string; about: string }[] = [
+  { code: 'post', label: 'Обычная реклама', about: 'Пост, сторис или ролик на площадке блогера.' },
   { code: 'ambassador', label: 'Амбассадорство', about: 'Блогер представляет бренд несколько месяцев: пользуется, показывает, рассказывает.' },
   { code: 'videoIntegration', label: 'Интеграция в видео', about: 'Рассказ о вас внутри ролика блогера.' },
   { code: 'banner', label: 'Баннер', about: 'Картинка или ссылка в шапке, описании или закрепе аккаунта.' },

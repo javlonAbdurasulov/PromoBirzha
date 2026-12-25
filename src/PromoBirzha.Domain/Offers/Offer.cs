@@ -3,7 +3,7 @@ using PromoBirzha.SharedKernel;
 
 namespace PromoBirzha.Domain.Offers;
 
-/// <summary>Что предлагают. Обычный пост сюда не входит: для него есть прайс и заявка. Хранится строкой — не переименовывать.</summary>
+/// <summary>Что предлагают. Хранится строкой — не переименовывать.</summary>
 public enum OfferKind
 {
     /// <summary>Амбассадорство: блогер представляет бренд несколько месяцев.</summary>
@@ -14,6 +14,9 @@ public enum OfferKind
 
     /// <summary>Баннер: в шапке, закрепе или описании аккаунта.</summary>
     Banner = 3,
+
+    /// <summary>Обычная реклама: пост, сторис или ролик — когда компания хочет свою цену или ждёт её от блогера, а не из прайса (ADR 0043).</summary>
+    Post = 4,
 }
 
 /// <summary>Хранится строкой — не переименовывать. «Срок вышел» не хранится: видно по <see cref="Offer.RespondBy"/>.</summary>

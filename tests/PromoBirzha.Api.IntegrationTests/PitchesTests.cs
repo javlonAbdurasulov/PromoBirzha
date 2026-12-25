@@ -165,8 +165,10 @@ public sealed class PitchesTests(PostgresFixture postgres)
             offerId,
         });
 
-    [Fact]
-    public async Task Company_offer_without_a_price_is_answered_with_one_and_the_day_is_agreed_later()
+    [Theory]
+    [InlineData("banner")]
+    [InlineData("post")]
+    public async Task Company_offer_without_a_price_is_answered_with_one_and_the_day_is_agreed_later(string kind)
     {
         await using var api = postgres.CreateApi();
         var client = new AuthClient(api);
@@ -177,7 +179,7 @@ public sealed class PitchesTests(PostgresFixture postgres)
         {
             requestId = Guid.NewGuid(),
             bloggerProfileId = offer.ProfileId,
-            kind = "banner",
+            kind,
             title = "Баннер в шапке канала",
             text = "Картинку и ссылку пришлём сами, на один месяц.",
         }));

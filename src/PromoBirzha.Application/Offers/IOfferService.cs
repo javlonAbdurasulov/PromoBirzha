@@ -13,6 +13,7 @@ public enum OfferKindCode
     Ambassador = 1,
     VideoIntegration = 2,
     Banner = 3,
+    Post = 4,
 }
 
 /// <summary>expired — блогер не ответил за 14 дней; closed — разговор завершила одна из сторон.</summary>

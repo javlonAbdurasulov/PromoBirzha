@@ -2834,7 +2834,7 @@ export interface components {
             trust: components["schemas"]["TrustResponse"];
         };
         /** @enum {unknown} */
-        OfferKindCode: "ambassador" | "videoIntegration" | "banner";
+        OfferKindCode: "ambassador" | "videoIntegration" | "banner" | "post";
         OfferMessageResponse: {
             /** Format: uuid */
             id: string;

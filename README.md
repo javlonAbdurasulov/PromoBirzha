@@ -258,6 +258,7 @@ npm run build          # продовая сборка в web/dist
 | Предложение без цены: блогер называет свою, день выбирают вместе, получается заказ | `PitchesTests.Company_offer_without_a_price…` |
 | Две компании одновременно согласились на один день — заказ один, деньги второй не тронуты | `PitchesTests.One_day_goes_to_one_of_two…` |
 | Занятый день не назвать, о нём видно до согласия | там же и `pages/offers/pitches.test.tsx` |
+| Обычная реклама в предложениях — со своей ценой или без неё (ADR 0043) | там же и `pages/offers/offers.test.tsx` |
 | Задание без бюджета принимает любую цену | `TasksTests.Task_without_a_budget…` |
 
 ## Definition of Done: предложения блогеров, торг и заказ (ADR 0040)

@@ -42,6 +42,25 @@ describe('предложения', () => {
     server.events.removeAllListeners();
   });
 
+  it('обычную рекламу тоже можно предложить — без цены или со своей', async () => {
+    const user = userEvent.setup();
+    let sent: unknown;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/api/offers')) void request.clone().json().then((body: unknown) => (sent = body));
+    });
+    await open(`/bloggers/${DEMO_BLOGGER_ID}`, COMPANY);
+    await user.click(await screen.findByRole('button', { name: 'Предложить сотрудничество' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Что предлагаете')).toHaveDisplayValue('Обычная реклама');
+    await user.type(within(dialog).getByLabelText('Коротко о предложении'), 'Пост о новом меню');
+    await user.type(within(dialog).getByLabelText('Подробности'), 'Расскажите о завтраках, в январе, в Telegram.');
+    await user.type(within(dialog).getByLabelText('Бюджет, сум'), '700000');
+    await user.click(within(dialog).getByRole('button', { name: 'Отправить' }));
+    expect(await screen.findByRole('heading', { name: 'Обычная реклама' })).toBeInTheDocument();
+    expect(sent).toMatchObject({ kind: 'post', budget: { amount: '70000000', currency: 'UZS' } });
+    server.events.removeAllListeners();
+  });
+
   it('отказ сервера виден в форме, текст остаётся', async () => {
     const user = userEvent.setup();
     mockOffer();
