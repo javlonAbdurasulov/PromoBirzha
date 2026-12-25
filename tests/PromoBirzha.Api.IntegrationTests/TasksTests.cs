@@ -229,6 +229,30 @@ public sealed class TasksTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Task_without_a_budget_lets_bloggers_name_any_price()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var company = await CompanyAsync(client);
+        var offer = await VerifiedBloggerAsync(api, client);
+        var created = await client.SendAsync(HttpMethod.Post, "/api/tasks", company.Token, new
+        {
+            requestId = Guid.NewGuid(),
+            title = "Открываем кафе в Ташкенте",
+            brief = "Расскажите подписчикам об открытии кафе на Чиланзаре, покажите меню.",
+            topic = "food",
+            platform = "telegram",
+            format = "post",
+            bloggersNeeded = 1,
+            publishBy = TashkentToday().AddDays(10).ToString("yyyy-MM-dd"),
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var task = await JsonAsync(created);
+        Assert.Equal(JsonValueKind.Null, task.GetProperty("budget").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await ReplyAsync(client, offer, task.GetProperty("id").GetString()!, 9_000_000)).StatusCode);
+    }
+
+    [Fact]
     public async Task New_replies_are_limited_per_day_but_changes_are_not()
     {
         await using var api = postgres.CreateApi(settings => settings["Orders:TaskRepliesPerDay"] = "2");

@@ -150,7 +150,7 @@ export const taskHandlers = [
       platform: body.platform,
       format: body.format,
       bloggersNeeded: body.bloggersNeeded,
-      budget: body.budget,
+      budget: body.budget ?? null,
       publishBy: body.publishBy,
       keepDays: body.keepDays ?? null,
       company: { profileId: company.id, name: company.name, industry: company.industry, city: company.city, logoUrl: company.logoUrl ?? null, trust: trustFor(company.id) },

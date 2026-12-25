@@ -28,7 +28,7 @@ public sealed class Session : Entity
 
     public Guid UserId { get; private set; }
 
-    /// <summary><see cref="AuthMethods.Password"/> или <see cref="AuthMethods.MultiFactor"/>.</summary>
+    /// <summary><see cref="AuthMethods.Password"/>, <see cref="AuthMethods.Google"/> или <see cref="AuthMethods.MultiFactor"/>.</summary>
     public string AuthMethod { get; private set; } = AuthMethods.Password;
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -54,7 +54,7 @@ public sealed class Session : Entity
         string? userAgent,
         string? ipAddress)
     {
-        if (authMethod is not (AuthMethods.Password or AuthMethods.MultiFactor))
+        if (authMethod is not (AuthMethods.Password or AuthMethods.Google or AuthMethods.MultiFactor))
         {
             throw new ArgumentException("Неизвестный способ входа.", nameof(authMethod));
         }
@@ -81,6 +81,7 @@ public static class AuthMethods
 {
     public const string Password = "pwd";
     public const string MultiFactor = "mfa";
+    public const string Google = "google";
 }
 
 /// <summary>Причины отзыва сессии — для журнала и разбора инцидентов.</summary>

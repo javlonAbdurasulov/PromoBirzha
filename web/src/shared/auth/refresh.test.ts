@@ -13,6 +13,7 @@ const blogger: Me = {
   role: 'blogger',
   emailConfirmed: true,
   twoFactorEnabled: false,
+  hasPassword: true,
 };
 
 function countRefreshes() {

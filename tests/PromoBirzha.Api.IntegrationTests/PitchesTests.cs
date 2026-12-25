@@ -152,6 +152,90 @@ public sealed class PitchesTests(PostgresFixture postgres)
         Assert.Equal("pitch.already_open", await CodeAsync(await CreateAsync(client, offer, company)));
     }
 
+    private static Task<HttpResponseMessage> AnswerOfferAsync(AuthClient client, BloggerOffer from, string companyId, string offerId, DateOnly? day = null) =>
+        client.SendAsync(HttpMethod.Post, "/api/pitches", from.Blogger.Token, new
+        {
+            requestId = Guid.NewGuid(),
+            companyProfileId = companyId,
+            channelId = from.ChannelId,
+            format = "post",
+            price = Amount(1_000_000),
+            publishOn = day?.ToString("yyyy-MM-dd"),
+            message = "Цена вместе с монтажом",
+            offerId,
+        });
+
+    [Fact]
+    public async Task Company_offer_without_a_price_is_answered_with_one_and_the_day_is_agreed_later()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var company = await CompanyAsync(client, topUpSums: 2_000_000);
+        var offer = await VerifiedAsync(api, client);
+        var companyId = await CompanyProfileIdAsync(client, company);
+        var asked = await JsonAsync(await client.SendAsync(HttpMethod.Post, "/api/offers", company.Token, new
+        {
+            requestId = Guid.NewGuid(),
+            bloggerProfileId = offer.ProfileId,
+            kind = "banner",
+            title = "Баннер в шапке канала",
+            text = "Картинку и ссылку пришлём сами, на один месяц.",
+        }));
+        var offerId = asked.GetProperty("id").GetString()!;
+
+        var pitch = await JsonAsync(await AnswerOfferAsync(client, offer, companyId, offerId));
+        var id = pitch.GetProperty("id").GetString()!;
+        Assert.Equal("Баннер в шапке канала", pitch.GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, pitch.GetProperty("publishOn").ValueKind);
+
+        // Назвал цену — значит, интересно: разговор открыт, компания видит, где цена.
+        var talk = await JsonAsync(await client.SendAsync(HttpMethod.Get, $"/api/offers/{offerId}", company.Token));
+        Assert.Equal("interested", talk.GetProperty("state").GetString());
+        Assert.Equal(id, talk.GetProperty("pitchId").GetString());
+
+        // Без дня заказа нет: компания выбирает день, блогер соглашается.
+        Assert.Equal("pitch.day_required", await CodeAsync(await PostAsync(client, company, id, "accept", new { round = 1 })));
+        Assert.Equal(HttpStatusCode.OK, (await CounterAsync(client, company, id, 1, 1_000_000, offer)).StatusCode);
+        var order = await JsonAsync(await PostAsync(client, offer.Blogger, id, "accept", new { round = 2 }));
+        Assert.Equal("accepted", order.GetProperty("status").GetString());
+        Assert.Equal(offer.FreeDay.ToString("yyyy-MM-dd"), order.GetProperty("publishOn").GetString());
+
+        // Чужое или уже закрытое предложение ценой не ответить.
+        var stranger = await CompanyAsync(client);
+        Assert.Equal("pitch.offer_gone", await CodeAsync(await AnswerOfferAsync(client, offer, await CompanyProfileIdAsync(client, stranger), offerId)));
+        await client.SendAsync(HttpMethod.Post, $"/api/offers/{offerId}/close", company.Token);
+        Assert.Equal("pitch.offer_gone", await CodeAsync(await AnswerOfferAsync(client, offer, companyId, offerId)));
+    }
+
+    [Fact]
+    public async Task One_day_goes_to_one_of_two_companies_that_agree_at_the_same_time()
+    {
+        await using var api = postgres.CreateApi();
+        var client = new AuthClient(api);
+        var first = await CompanyAsync(client, topUpSums: 2_000_000);
+        var second = await CompanyAsync(client, topUpSums: 2_000_000);
+        var third = await CompanyAsync(client);
+        var offer = await VerifiedAsync(api, client);
+        var a = await SentAsync(client, offer, first);
+        var b = await SentAsync(client, offer, second);
+
+        var answers = await Task.WhenAll(PostAsync(client, first, a, "accept", new { round = 1 }), PostAsync(client, second, b, "accept", new { round = 1 }));
+        Assert.Single(answers, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Equal("order.day_not_free", await CodeAsync(answers.Single(r => r.StatusCode != HttpStatusCode.OK)));
+
+        var firstWon = answers[0].StatusCode == HttpStatusCode.OK;
+        var (loser, id) = firstWon ? (second, b) : (first, a);
+        Assert.Equal(Sums(2_000_000), Available(await WalletAsync(client, loser)));
+        Assert.True((await GetAsync(client, loser, id)).GetProperty("dayTaken").GetBoolean());
+
+        // Занятый день не назвать ни в ответе, ни в новом предложении; без дня — можно.
+        Assert.Equal(HttpStatusCode.BadRequest, (await CounterAsync(client, loser, id, 1, 1_200_000, offer)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync(client, offer, third)).StatusCode);
+        var open = await JsonAsync(await PostAsync(client, loser, id, "counter", new { round = 1, price = Amount(1_200_000) }));
+        Assert.False(open.GetProperty("dayTaken").GetBoolean());
+        await AssertLedgerBalancedAsync(api);
+    }
+
     [Fact]
     public async Task Strangers_late_answers_and_unverified_channels_are_refused()
     {

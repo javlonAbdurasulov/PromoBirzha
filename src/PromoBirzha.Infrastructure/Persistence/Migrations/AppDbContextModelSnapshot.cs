@@ -440,6 +440,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<Guid?>("OfferId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("OrderId")
                         .HasColumnType("uuid");
 
@@ -451,7 +454,7 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<long>("PriceMinor")
                         .HasColumnType("bigint");
 
-                    b.Property<DateOnly>("PublishOn")
+                    b.Property<DateOnly?>("PublishOn")
                         .HasColumnType("date");
 
                     b.Property<Guid>("RequestId")
@@ -489,6 +492,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasIndex("BloggerProfileId");
 
                     b.HasIndex("CompanyProfileId");
+
+                    b.HasIndex("OfferId");
 
                     b.HasIndex("BloggerUserId", "CreatedAt");
 
@@ -1807,7 +1812,7 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
-                    b.Property<long>("BudgetMinor")
+                    b.Property<long?>("BudgetMinor")
                         .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset?>("ClosedAt")
@@ -2089,6 +2094,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.Property<int>("FailedLoginCount")
                         .HasColumnType("integer");
 
+                    b.Property<string>("GoogleSubject")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<bool>("HasPassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<long?>("LastTotpStep")
                         .HasColumnType("bigint");
 
@@ -2126,6 +2140,9 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("GoogleSubject")
                         .IsUnique();
 
                     b.ToTable("users", (string)null);
@@ -2327,6 +2344,11 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("PromoBirzha.Domain.Offers.Offer", null)
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsMany("PromoBirzha.Domain.Offers.PitchTerms", "History", b1 =>
                         {
                             b1.Property<Guid>("PitchId")
@@ -2345,7 +2367,7 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                             b1.Property<long>("PriceMinor")
                                 .HasColumnType("bigint");
 
-                            b1.Property<DateOnly>("PublishOn")
+                            b1.Property<DateOnly?>("PublishOn")
                                 .HasColumnType("date");
 
                             b1.Property<string>("Side")

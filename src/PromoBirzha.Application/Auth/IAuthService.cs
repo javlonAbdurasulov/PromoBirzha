@@ -13,6 +13,14 @@ public interface IAuthService
 
     Task<Result<LoginOutcome>> LoginAsync(LoginRequest request, ClientInfo client, CancellationToken cancellationToken);
 
+    AuthProvidersResponse GetProviders();
+
+    /// <summary>Вход и регистрация через Google (ADR 0042): куда отправить человека и что запомнить до его возвращения.</summary>
+    Result<GoogleStart> StartGoogle(StartGoogleRequest request);
+
+    /// <summary>Человек вернулся от Google. <paramref name="sealedState"/> — из cookie, остальное — из адреса.</summary>
+    Task<GoogleOutcome> FinishGoogleAsync(string? sealedState, string? state, string? code, string? error, ClientInfo client, CancellationToken cancellationToken);
+
     Task<Result<LoginOutcome>> LoginWithSecondFactorAsync(LoginTwoFactorRequest request, ClientInfo client, CancellationToken cancellationToken);
 
     Task<Result<RefreshOutcome>> RefreshAsync(string? refreshToken, CancellationToken cancellationToken);

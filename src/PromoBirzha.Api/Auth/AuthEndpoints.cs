@@ -58,6 +58,48 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
+        auth.MapGet("/providers", (IAuthService service) => Results.Ok(service.GetProviders()))
+            .WithName("GetAuthProviders")
+            .WithSummary("Какие способы входа включены, кроме почты и пароля.")
+            .Produces<AuthProvidersResponse>();
+
+        auth.MapPost("/google/start", (StartGoogleRequest request, HttpContext http, IAuthService service) =>
+            {
+                var result = service.StartGoogle(request);
+                if (result.IsFailure)
+                {
+                    return ProblemResult.From(result.Error);
+                }
+
+                GoogleStateCookie.Write(http.Response, result.Value.State);
+                return Results.Ok(new StartGoogleResponse(result.Value.Url));
+            })
+            .WithName("StartGoogle")
+            .WithSummary("Начать вход через Google: фронт переходит по адресу из ответа. Требует заголовок X-CSRF-Protection.")
+            .RequireCsrfHeader()
+            .RequireRateLimiting(AuthRateLimiting.Login)
+            .Produces<StartGoogleResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // Сюда человека возвращает Google, поэтому ответ — всегда переход на страницу сайта, а не JSON.
+        auth.MapGet("/google/callback", async (string? state, string? code, string? error, HttpContext http, IAuthService service, CancellationToken ct) =>
+            {
+                var outcome = await service.FinishGoogleAsync(GoogleStateCookie.Read(http.Request), state, code, error, http.GetClientInfo(), ct);
+                GoogleStateCookie.Clear(http.Response);
+                if (outcome.Login?.RefreshToken is { } grant)
+                {
+                    RefreshCookie.Write(http.Response, grant.Token, grant.ExpiresAt);
+                }
+
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.LocalRedirect(GoogleLanding.For(outcome));
+            })
+            .RequireRateLimiting(AuthRateLimiting.Login)
+            .ExcludeFromDescription();
+
         auth.MapPost("/refresh", async (HttpContext http, IAuthService service, CancellationToken ct) =>
             {
                 var result = await service.RefreshAsync(RefreshCookie.Read(http.Request), ct);

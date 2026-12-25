@@ -49,6 +49,11 @@ internal sealed partial class OrderService
             return Result.Failure<Order>(can.Error);
         }
 
+        if (pitch.PublishOn is not { } day)
+        {
+            return Result.Failure<Order>(PitchErrors.DayRequired);
+        }
+
         var customer = await CustomerAsync(pitch.CompanyUserId, cancellationToken);
         if (customer is null || string.IsNullOrEmpty(customer.Phone))
         {
@@ -62,7 +67,7 @@ internal sealed partial class OrderService
             return Result.Failure<Order>(PitchErrors.ChannelGone);
         }
 
-        var slot = await SlotAsync(profile, channel.Id, pitch.Format, pitch.PublishOn, ownTerms: true, cancellationToken);
+        var slot = await SlotAsync(profile, channel.Id, pitch.Format, day, ownTerms: true, cancellationToken);
         if (slot.IsFailure)
         {
             return Result.Failure<Order>(slot.Error);
@@ -86,14 +91,14 @@ internal sealed partial class OrderService
                 PinHours: null,
                 pitch.KeepDays,
                 payments.Value.PlatformFeeMinor(Market.GetCurrency()),
-                pitch.PublishOn,
+                day,
                 pitch.Text,
                 pitch.Title,
                 customer.Phone,
                 customer.IsBlogger,
                 PitchId: pitch.Id),
             now,
-            DecideBy(pitch.PublishOn, now));
+            DecideBy(day, now));
         db.Orders.Add(order);
 
         var placed = await AcceptChosenAsync(order, profile, slot.Value, now, cancellationToken);

@@ -117,7 +117,7 @@ internal sealed class OfferService(
                 offer.BloggerUserId,
                 offer,
                 $"{company.Name} предлагает {KindText(offer.Kind)}",
-                $"{offer.Title}. Ответить можно до {Day(offer.RespondBy)}.",
+                $"{offer.Title}. {(offer.Budget is null ? "Цену назовёте вы. " : string.Empty)}Ответить можно до {Day(offer.RespondBy)}.",
                 $"{company.Name} предлагает вам {KindText(offer.Kind)}: «{offer.Title}».",
                 cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
@@ -369,6 +369,12 @@ internal sealed class OfferService(
                 select new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
 
+        var pitches = await db.Pitches.AsNoTracking()
+            .Where(p => p.OfferId != null && ids.Contains(p.OfferId.Value))
+            .GroupBy(p => p.OfferId!.Value)
+            .Select(g => new { g.Key, Id = g.OrderByDescending(p => p.CreatedAt).Select(p => p.Id).First() })
+            .ToDictionaryAsync(x => x.Key, x => x.Id, cancellationToken);
+
         var now = time.GetUtcNow();
         return list.Select(o =>
         {
@@ -395,7 +401,8 @@ internal sealed class OfferService(
                     blogger.Id, blogger.DisplayName, blogger.MainChannel?.Handle, blogger.Niche, ProfileMapping.MediaUrl(blogger.AvatarFileId),
                     open && side == OfferSide.Company ? blogger.Phone : null),
                 unread.GetValueOrDefault(o.Id),
-                side == OfferSide.Blogger && o.BloggerReadAt == null && o.AwaitsAnswer(now));
+                side == OfferSide.Blogger && o.BloggerReadAt == null && o.AwaitsAnswer(now),
+                pitches.TryGetValue(o.Id, out var pitchId) ? pitchId : null);
         }).ToList();
     }
 

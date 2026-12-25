@@ -60,6 +60,12 @@ public static class AuthErrors
     public static readonly Error PaymentsInProgress =
         Error.Conflict("account.payments_in_progress", "Идёт пополнение или вывод. Дождитесь, когда оно закончится.");
 
+    public static readonly Error GoogleDisabled =
+        Error.NotFound("auth.google_disabled", "Вход через Google сейчас выключен. Войдите по почте и паролю.");
+
+    public static readonly Error PasswordNotSet = Error.Conflict(
+        "auth.password_not_set", "У аккаунта ещё нет пароля: вы входите через Google. Задайте пароль по ссылке из письма.");
+
     public static Error LockedOut(TimeSpan retryAfter) =>
         Error.TooManyRequests("auth.locked_out", "Слишком много неудачных попыток. Вход временно закрыт.", retryAfter);
 }

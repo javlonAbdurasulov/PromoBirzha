@@ -31,7 +31,7 @@ const schema = z.object({
   platform: z.enum(['telegram', 'instagram', 'tikTok', 'youTube']),
   format: z.enum(['post', 'story', 'video']),
   bloggersNeeded: z.string().trim().refine((value) => whole(value, MAX_BLOGGERS), { error: `От 1 до ${MAX_BLOGGERS}.` }),
-  budget: z.string().trim().refine((value) => sumsToMinor(value) !== null, { error: 'Целое число сумов больше нуля.' }),
+  budget: z.string().trim().refine((value) => value === '' || sumsToMinor(value) !== null, { error: 'Целое число сумов больше нуля или оставьте пустым.' }),
   publishBy: z
     .string()
     .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= todayInTashkent() && value <= addDays(todayInTashkent(), HORIZON_DAYS), {
@@ -86,7 +86,7 @@ export function TaskFormPage() {
         platform: form.platform,
         format: form.format,
         bloggersNeeded: Number(form.bloggersNeeded),
-        budget: moneyFromSums(form.budget),
+        budget: form.budget ? moneyFromSums(form.budget) : null,
         publishBy: form.publishBy,
         keepDays: form.keepDays === '' ? null : Number(form.keepDays),
       });
@@ -163,7 +163,7 @@ export function TaskFormPage() {
             />
             <TextField
               label="Бюджет на всех, сум"
-              hint="Ориентир: блогеры назовут свою цену"
+              hint="Не знаете — оставьте пустым: блогеры сами назовут цену"
               inputMode="numeric"
               error={errors.budget?.message}
               {...register('budget', {

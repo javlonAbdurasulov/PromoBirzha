@@ -47,7 +47,7 @@ public sealed record OfferCompanyResponse(Guid ProfileId, string Name, string In
 /// <summary><c>handle</c> — основной аккаунт; <c>phone</c> — только компании после «Интересно»; null и тогда, если блогер телефон не указал.</summary>
 public sealed record OfferBloggerResponse(Guid ProfileId, string DisplayName, string? Handle, string Niche, string? AvatarUrl, string? Phone);
 
-/// <summary><c>unread</c> — новые сообщения другой стороны; <c>isNew</c> — блогер ещё не открывал предложение.</summary>
+/// <summary><c>pitchId</c> — цена, которую блогер назвал в ответ (последняя); <c>unread</c> — новые сообщения другой стороны; <c>isNew</c> — блогер ещё не открывал предложение.</summary>
 public sealed record OfferResponse(
     Guid Id,
     OfferSide ViewerSide,
@@ -63,7 +63,8 @@ public sealed record OfferResponse(
     OfferCompanyResponse Company,
     OfferBloggerResponse Blogger,
     int Unread,
-    bool IsNew);
+    bool IsNew,
+    Guid? PitchId = null);
 
 public sealed record OfferMessageResponse(Guid Id, OfferSide Side, string Text, DateTime CreatedAt);
 

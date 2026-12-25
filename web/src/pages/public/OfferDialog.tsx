@@ -89,13 +89,13 @@ export function OfferDialog({ profileId, name, onClose }: { profileId: string; n
         />
         <TextField
           label="Бюджет, сум"
-          hint="Необязательно. Это ориентир: деньги не списываются"
+          hint="Не знаете — оставьте пустым: цену назовёт блогер. Деньги сейчас не списываются"
           inputMode="numeric"
           value={budget}
           error={errors.budget}
           onChange={(event) => setBudget(groupDigits(event.target.value))}
         />
-        <p className="order-dialog__money">Блогер ответит в течение 14 дней. Если ему интересно, вы увидите телефоны друг друга и сможете переписываться на сайте.</p>
+        <p className="order-dialog__money">Блогер ответит в течение 14 дней: назовёт цену или предложит обсудить. Если ему интересно, вы увидите телефоны друг друга и сможете переписываться на сайте.</p>
         {failure && (
           <FormAlert>
             <span>{describeError(failure)}</span>

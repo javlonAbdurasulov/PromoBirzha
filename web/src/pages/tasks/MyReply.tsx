@@ -3,15 +3,15 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
 import { moneyFromSums } from '@/features/payments/paymentsApi';
-import { expandRanges } from '@/features/profile/calendar';
+import { useOpenDays } from '@/features/offers/useOpenDays';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
 import { groupDigits, minorToSums, sumsToMinor } from '@/features/profile/money';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { taskKeys, tasksApi } from '@/features/tasks/tasksApi';
 import { replyStatus } from '@/features/tasks/taskText';
 import { ApiError } from '@/shared/api/problem';
-import type { AdTask, OwnChannel, TaskReply } from '@/shared/api/types';
-import { formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
+import type { AdTask, TaskReply } from '@/shared/api/types';
+import { formatWeekdayDayMonth } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { Button, Card, FormAlert, Select, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 
@@ -97,9 +97,6 @@ function SentReply({ task, reply, onEdit }: { task: AdTask; reply: TaskReply; on
 }
 
 /** Свободные дни площадки, которые подходят заданию. */
-const daysFor = (channel: OwnChannel | undefined, task: AdTask, today: string) =>
-  [...expandRanges(channel?.availability ?? [])].filter((day) => day >= today && day <= task.publishBy).sort();
-
 function ReplyForm({ task, reply, editing, onDone }: { task: AdTask; reply: TaskReply | null; editing: boolean; onDone: () => void }) {
   const toast = useToast();
   const updated = useTaskUpdate();
@@ -113,7 +110,7 @@ function ReplyForm({ task, reply, editing, onDone }: { task: AdTask; reply: Task
   const onPlatform = (profile.data?.channels ?? []).filter((channel) => channel.platform === task.platform);
   const verified = onPlatform.filter((channel) => channel.ownership.status === 'verified');
   const channel = verified.find((item) => item.id === channelId) ?? verified[0];
-  const days = daysFor(channel, task, todayInTashkent());
+  const { days, isPending: daysPending } = useOpenDays(profile.data?.id, channel?.id, task.format, task.publishBy);
   // Прежний день могли занять или убрать из свободных: тогда просим выбрать заново.
   const chosenDay = days.includes(day) ? day : '';
 
@@ -127,7 +124,7 @@ function ReplyForm({ task, reply, editing, onDone }: { task: AdTask; reply: Task
     },
   });
 
-  if (profile.isPending) return <Skeleton height={220} />;
+  if (profile.isPending || daysPending) return <Skeleton height={220} />;
 
   if (!channel) {
     const [text, to, label] =
@@ -158,7 +155,7 @@ function ReplyForm({ task, reply, editing, onDone }: { task: AdTask; reply: Task
     const next: typeof errors = {};
     const minor = sumsToMinor(price);
     if (minor === null) next.price = 'Укажите цену в сумах.';
-    else if (BigInt(minor) > BigInt(task.budget.amount)) next.price = `Это больше всего бюджета — ${formatMoney(task.budget)}.`;
+    else if (task.budget && BigInt(minor) > BigInt(task.budget.amount)) next.price = `Это больше всего бюджета — ${formatMoney(task.budget)}.`;
     if (!chosenDay) next.publishOn = 'Выберите день выхода.';
     setErrors(next);
     if (Object.keys(next).length === 0) send.mutate();

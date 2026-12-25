@@ -41,6 +41,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>База утечек без сети: «утёк» только <see cref="FakeBreachedPasswords.Leaked"/>.</summary>
     public FakeBreachedPasswords Breaches { get; } = new();
 
+    /// <summary>Google без сети: код из адреса возврата — это ключ к <see cref="FakeGoogle.People"/>.</summary>
+    public FakeGoogle Google { get; } = new();
+
     /// <summary>true — письма перехватываются до outbox; false — идут настоящим путём через очередь.</summary>
     public bool CaptureOutbox { get; set; } = true;
 
@@ -79,6 +82,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Click:MerchantId"] = "27000",
         ["Click:MerchantUserId"] = "51000",
         ["Click:SecretKey"] = TestClick.SecretKey,
+        ["Google:ClientId"] = "test-client.apps.googleusercontent.com",
+        ["Google:ClientSecret"] = "test-google-secret-not-real",
         ["Fiscal:Enabled"] = "true",
         ["Fiscal:Ikpu"] = "10305008002000000",
         ["Fiscal:PackageCode"] = "1545643",
@@ -107,6 +112,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IVirusScanner>(Antivirus);
             services.RemoveAll<IClickMerchantApi>();
             services.AddSingleton<IClickMerchantApi>(ClickApi);
+            services.RemoveAll<IGoogleTokens>();
+            services.AddSingleton<IGoogleTokens>(Google);
             services.RemoveAll<IBreachedPasswords>();
             services.AddSingleton<IBreachedPasswords>(Breaches);
         });
@@ -271,6 +278,15 @@ public sealed class FakeClickMerchantApi : IClickMerchantApi
 
     public Task<string?> GetQrCodeUrlAsync(long paymentId, CancellationToken cancellationToken) =>
         Task.FromResult(_submitted.ContainsKey(paymentId) ? QrFor(paymentId) : null);
+}
+
+/// <summary>Вместо обмена кода у Google: кто «вошёл» по этому коду. Неизвестный код — отказ.</summary>
+public sealed class FakeGoogle : IGoogleTokens
+{
+    public ConcurrentDictionary<string, GoogleIdentity> People { get; } = new();
+
+    public Task<GoogleIdentity?> ExchangeAsync(string code, GoogleState state, string redirectUri, CancellationToken cancellationToken) =>
+        Task.FromResult(People.GetValueOrDefault(code));
 }
 
 /// <summary>Проверка по базе утечек без сети. <see cref="Unavailable"/> = true — сервис «не ответил».</summary>

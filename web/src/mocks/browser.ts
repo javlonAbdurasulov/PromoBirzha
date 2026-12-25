@@ -1,4 +1,5 @@
 import { setupWorker } from 'msw/browser';
+import { mockGoogle } from './auth';
 import { handlers } from './handlers';
 import { seedDemoNotifications } from './notifications';
 import { MOCK_BLOGGER_ID, MOCK_COMPANY_ID, seedDemoOrders } from './payments';
@@ -12,6 +13,7 @@ import { mockCompanyReviews } from './trust';
 
 export const worker = setupWorker(...handlers);
 
+mockGoogle(true);
 seedDemoNotifications();
 seedDemoOrders();
 mockCompanyReviews(DEMO_COMPANY_ID, [5, 4, 5, 5]);

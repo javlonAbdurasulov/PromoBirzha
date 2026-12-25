@@ -133,6 +133,11 @@ public static class DependencyInjection
                 ? provider.GetRequiredService<PwnedPasswords>()
                 : new NoBreachCheck());
 
+        // Вход через Google (ADR 0042). Не настроен — кнопки нет, остальное работает.
+        services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
+        services.AddSingleton<GoogleStateProtector>();
+        services.AddHttpClient<IGoogleTokens, GoogleTokens>(client => client.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<IOptions<AuthOptions>>((jwt, auth) =>

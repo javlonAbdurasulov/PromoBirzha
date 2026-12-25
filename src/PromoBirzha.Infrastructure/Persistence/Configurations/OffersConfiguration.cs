@@ -75,6 +75,7 @@ internal sealed class PitchConfiguration : IEntityTypeConfiguration<Pitch>
         builder.HasOne<User>().WithMany().HasForeignKey(p => p.BloggerUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CompanyProfile>().WithMany().HasForeignKey(p => p.CompanyProfileId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<BloggerProfile>().WithMany().HasForeignKey(p => p.BloggerProfileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Offer>().WithMany().HasForeignKey(p => p.OfferId).OnDelete(DeleteBehavior.Restrict);
 
         builder.OwnsMany(p => p.History, terms =>
         {

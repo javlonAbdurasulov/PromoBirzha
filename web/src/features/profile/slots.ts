@@ -2,6 +2,9 @@ import { toNumber } from '@/shared/api/required';
 import type { PriceInfo, PublicBloggerProfile } from '@/shared/api/types';
 import { expandRanges } from './calendar';
 
+/** Что из прайса нужно для мест в дне. */
+type Limits = Pick<PriceInfo, 'format'> & Partial<Pick<PriceInfo, 'dailyLimit' | 'dayLimits'>>;
+
 /** Места в дне для одной площадки и формата: сколько свободно из скольких (ADR 0023). */
 export interface DaySlots {
   free: number;
@@ -12,7 +15,7 @@ export interface DaySlots {
  * Свободные места по дням для площадки и формата: день отмечен свободным у этой площадки и блогер ещё может взять
  * рекламу этого формата (сколько в день — задаёт сам блогер, занятое считает сервер). Сегодня — тоже можно, прошлое — нет.
  */
-export function slotsFor(profile: PublicBloggerProfile, channelId: string, price: PriceInfo, today: string): Map<string, DaySlots> {
+export function slotsFor(profile: PublicBloggerProfile, channelId: string, price: Limits, today: string): Map<string, DaySlots> {
   const limitOn = dailyLimitOn(price);
   const taken = new Map<string, number>();
   for (const booked of profile.booked ?? []) {
@@ -38,7 +41,7 @@ export const freeDays = (slots: ReadonlyMap<string, DaySlots>): string[] =>
 export const slotsText = (slots: DaySlots): string => (slots.free > 0 ? `свободно ${slots.free} из ${slots.total}` : 'мест нет');
 
 /** Сколько реклам формата блогер берёт в день: особое число на этот день, иначе из прайса. */
-export function dailyLimitOn(price: PriceInfo): (day: string) => number {
+export function dailyLimitOn(price: Omit<Limits, 'format'>): (day: string) => number {
   const usual = Math.max(1, toNumber(price.dailyLimit) ?? 1);
   const special = new Map((price.dayLimits ?? []).map((limit) => [limit.day, toNumber(limit.dailyLimit) ?? usual]));
   return (day) => special.get(day) ?? usual;

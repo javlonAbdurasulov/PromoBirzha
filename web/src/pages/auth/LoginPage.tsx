@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
 import { authApi } from '@/features/auth/authApi';
+import { GOOGLE_NOTES, useGoogleEnabled } from '@/features/auth/google';
 import { loginSchema, secondFactorSchema } from '@/features/auth/schemas';
 import { applyServerErrors, describeError } from '@/features/auth/serverErrors';
 import { signIn } from '@/features/auth/signIn';
@@ -11,13 +12,23 @@ import { ApiError } from '@/shared/api/problem';
 import { useSession } from '@/shared/auth';
 import { Button, FormAlert, TextField, useToast } from '@/shared/ui';
 import { AuthLayout } from './AuthLayout';
+import { GoogleButton } from './GoogleButton';
 
-type Step = { kind: 'password' } | { kind: 'code'; challengeToken: string; email: string };
+type Step = { kind: 'password' } | { kind: 'code'; challengeToken: string; email: string | null };
 
-/** Вход: почта и пароль, при включённой 2FA — второй шаг с кодом. Переход после входа делает GuestOnly. */
+/** Вход: почта и пароль, или Google; при включённой 2FA — второй шаг с кодом. Переход после входа делает GuestOnly. */
 export function LoginPage() {
-  const [step, setStep] = useState<Step>({ kind: 'password' });
   const location = useLocation();
+  const navigate = useNavigate();
+  // После Google сервер присылает токен второго шага в адресе: /login#challenge=…
+  const [step, setStep] = useState<Step>(() => {
+    const challengeToken = new URLSearchParams(location.hash.slice(1)).get('challenge');
+    return challengeToken ? { kind: 'code', challengeToken, email: null } : { kind: 'password' };
+  });
+  useEffect(() => {
+    // Прочитали — убираем из адресной строки и истории.
+    if (location.hash) void navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: location.state });
+  }, [location, navigate]);
   const session = useSession();
   const notice =
     (location.state as { notice?: string } | null)?.notice ?? (session.status === 'anonymous' ? session.notice : undefined);
@@ -38,7 +49,10 @@ function PasswordStep({
   notice: string | undefined;
   onSecondFactor: (challengeToken: string, email: string) => void;
 }) {
-  const [formError, setFormError] = useState<{ text: string; unconfirmedEmail?: string } | null>(null);
+  const [params] = useSearchParams();
+  const google = useGoogleEnabled();
+  const returned = GOOGLE_NOTES[params.get('google') ?? ''];
+  const [formError, setFormError] = useState<{ text: string; unconfirmedEmail?: string } | null>(returned ? { text: returned } : null);
   const {
     register,
     handleSubmit,
@@ -73,6 +87,12 @@ function PasswordStep({
           <span>{formError.text}</span>
           {formError.unconfirmedEmail && <ResendLink email={formError.unconfirmedEmail} />}
         </FormAlert>
+      )}
+      {google && (
+        <>
+          <GoogleButton prepare={() => Promise.resolve({ acceptMarketing: false, returnTo: params.get('returnTo') })} onError={(text) => setFormError(text ? { text } : null)} />
+          <p className="auth__or">или по почте</p>
+        </>
       )}
       <form className="auth__form" onSubmit={onSubmit} noValidate>
         <TextField label="Почта" type="email" autoComplete="username" inputMode="email" error={errors.email?.message} {...register('email')} />
@@ -120,7 +140,7 @@ function ResendLink({ email }: { email: string }) {
 
 type CodeForm = z.infer<typeof secondFactorSchema>;
 
-function CodeStep({ challengeToken, email, onRestart }: { challengeToken: string; email: string; onRestart: () => void }) {
+function CodeStep({ challengeToken, email, onRestart }: { challengeToken: string; email: string | null; onRestart: () => void }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
   const {
@@ -158,7 +178,7 @@ function CodeStep({ challengeToken, email, onRestart }: { challengeToken: string
       lead={
         recovery
           ? 'Введите один из кодов восстановления, которые вы сохранили при подключении защиты. Каждый код работает один раз.'
-          : `Для ${email} включена защита кодом. Введите 6 цифр из приложения для кодов на телефоне.`
+          : `Для ${email ?? 'этого аккаунта'} включена защита кодом. Введите 6 цифр из приложения для кодов на телефоне.`
       }
     >
       {formError && <FormAlert>{formError}</FormAlert>}

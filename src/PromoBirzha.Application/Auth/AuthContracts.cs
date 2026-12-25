@@ -35,6 +35,23 @@ public sealed record RegisterRequest(
     string AcceptedPrivacyVersion,
     bool AcceptMarketing = false);
 
+/// <summary>Какие кнопки входа показывать, кроме почты и пароля.</summary>
+public sealed record AuthProvidersResponse(bool Google);
+
+/// <summary>
+/// Начать вход через Google. С формы регистрации приходят роль и согласия; со страницы входа — ничего:
+/// если аккаунта нет, человека попросят их выбрать. <c>returnTo</c> — путь на сайте, куда вернуть после входа.
+/// </summary>
+public sealed record StartGoogleRequest(
+    AccountType? AccountType = null,
+    string? AcceptedTermsVersion = null,
+    string? AcceptedPrivacyVersion = null,
+    bool AcceptMarketing = false,
+    string? ReturnTo = null);
+
+/// <summary>Адрес страницы Google: фронт переходит на него.</summary>
+public sealed record StartGoogleResponse(string Url);
+
 public sealed record LoginRequest(string Email, string Password);
 
 /// <summary>Второй шаг входа: токен из ответа на первый шаг и код из приложения или код восстановления.</summary>
@@ -62,7 +79,8 @@ public sealed record MeResponse(
     string Email,
     AccountRole Role,
     bool EmailConfirmed,
-    bool TwoFactorEnabled);
+    bool TwoFactorEnabled,
+    bool HasPassword = true);
 
 /// <summary>
 /// Access-токен живёт в памяти фронта и уходит в заголовке Authorization.
@@ -120,6 +138,28 @@ public sealed record ClientInfo(string? UserAgent, string? IpAddress);
 
 /// <summary>Новый refresh-токен: API кладёт его в cookie и никуда больше.</summary>
 public sealed record RefreshTokenGrant(string Token, DateTimeOffset ExpiresAt);
+
+/// <summary>Начатый вход: адрес Google и запечатанное состояние, которое API хранит в cookie до возвращения человека.</summary>
+public sealed record GoogleStart(string Url, string State);
+
+/// <summary>Чем закончилось возвращение от Google.</summary>
+public enum GoogleResult
+{
+    /// <summary>Вошёл или нужен второй шаг — см. <see cref="GoogleOutcome.Login"/>.</summary>
+    SignedIn = 1,
+
+    /// <summary>Аккаунта нет, а роль и согласия человек ещё не выбрал.</summary>
+    NeedsRegistration = 2,
+
+    /// <summary>Google не отвечает за эту почту: доказать, что она своя, можно только паролем.</summary>
+    UsePassword = 3,
+
+    Cancelled = 4,
+
+    Failed = 5,
+}
+
+public sealed record GoogleOutcome(GoogleResult Result, LoginOutcome? Login = null, string? ReturnTo = null);
 
 public sealed record LoginOutcome(LoginResponse Response, RefreshTokenGrant? RefreshToken);
 

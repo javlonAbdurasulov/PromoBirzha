@@ -5,6 +5,7 @@ import { todayInTashkent } from '@/shared/lib/date';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { MOCK_BLOGGER_ID, MOCK_COMPANY_ID, placePitchOrder } from './payments';
 import { allProfiles, DEMO_BLOGGER_ID, DEMO_COMPANY_ID, ownBloggerOf } from './profiles';
+import { answerOfferMock } from './offers';
 import { trustFor } from './trust';
 
 /** Заглушки предложений блогеров (ADR 0040): те же правила торга, что на сервере. Состояние в памяти. */
@@ -28,7 +29,7 @@ export function mockPitch(patch: Partial<Pitch> = {}): Pitch {
   const channel = profile?.channels.find((c) => c.platform === 'telegram');
   const createdAt = new Date(Date.now() - DAY).toISOString();
   const price = patch.price ?? { amount: '150000000', currency: 'UZS' };
-  const publishOn = patch.publishOn ?? [...expandRanges(channel?.availability ?? [])].sort().find((day) => day > todayInTashkent()) ?? addDays(todayInTashkent(), 3);
+  const publishOn = patch.publishOn !== undefined ? patch.publishOn : ([...expandRanges(channel?.availability ?? [])].sort().find((day) => day > todayInTashkent()) ?? addDays(todayInTashkent(), 3));
   const body: Pitch = {
     id: newId(),
     viewerSide: 'company',
@@ -43,12 +44,14 @@ export function mockPitch(patch: Partial<Pitch> = {}): Pitch {
     format: 'post',
     price,
     publishOn,
+    dayTaken: false,
     keepDays: 7,
     createdAt,
     respondBy: new Date(Date.now() + 6 * DAY).toISOString(),
     closedBy: null,
     declineReason: null,
     orderId: null,
+    offerId: null,
     company: { profileId: DEMO_COMPANY_ID, name: 'Kofe Lab', industry: 'Кофейни', city: 'Ташкент', logoUrl: null, phone: null, trust: trustFor(DEMO_COMPANY_ID) },
     blogger: { profileId: profile?.id ?? DEMO_BLOGGER_ID, displayName: profile?.displayName ?? '', handle: channel?.handle ?? null, niche: profile?.niche ?? '', avatarUrl: null, phone: null },
     history: [{ round: 1, side: 'blogger', price, publishOn, message: null, createdAt }],
@@ -70,12 +73,12 @@ export const mockPitchTerms = (id: string, side: Side, sums: number, message: st
   if (pitch) name(id, side, { amount: `${sums}00`, currency: 'UZS' }, pitch.body.publishOn, message);
 };
 
-function name(id: string, side: Side, price: S['MoneyDto'], publishOn: string, message: string | null) {
+function name(id: string, side: Side, price: S['MoneyDto'], publishOn: string | null, message: string | null) {
   const entry = pitches.find((p) => p.body.id === id);
   if (!entry) return;
   const round = Number(entry.body.round) + 1;
   entry.namedBy = side;
-  entry.body = { ...entry.body, round, price, publishOn, history: [...entry.body.history, { round, side, price, publishOn, message, createdAt: new Date().toISOString() }] };
+  entry.body = { ...entry.body, round, price, publishOn, dayTaken: false, history: [...entry.body.history, { round, side, price, publishOn, message, createdAt: new Date().toISOString() }] };
 }
 
 const view = (entry: (typeof pitches)[number], side: Side): Pitch => ({ ...entry.body, viewerSide: side, myTurn: entry.body.state === 'open' && entry.namedBy !== side });
@@ -102,7 +105,10 @@ export const pitchHandlers = [
     if (!who) return unauthorized();
     const body = (await json(request)) as unknown as S['CreatePitchRequest'];
     if (pitches.some((p) => p.body.state === 'open')) return problem(409, 'pitch.already_open', 'Этой компании вы уже отправили предложение. Дождитесь ответа.');
-    const pitch = mockPitch({ title: body.title ?? '', text: body.text ?? '', price: body.price, publishOn: body.publishOn, format: body.format, keepDays: body.keepDays ?? null });
+    const offer = body.offerId ? answerOfferMock(body.offerId) : null;
+    if (body.offerId && !offer) return problem(409, 'pitch.offer_gone', 'На это предложение компании ответить уже нельзя — откройте его и посмотрите, что изменилось.');
+    const pitch = mockPitch({ title: offer?.title ?? body.title ?? '', text: offer?.text ?? body.text ?? '', offerId: body.offerId ?? null, price: body.price, publishOn: body.publishOn ?? null, format: body.format, keepDays: body.keepDays ?? null });
+    if (offer) offer.pitchId = pitch.id;
     return HttpResponse.json({ ...pitch, viewerSide: 'blogger', myTurn: false }, { status: 201 });
   }),
   http.get('/api/pitches/:id', ({ request, params }) => {
@@ -114,7 +120,7 @@ export const pitchHandlers = [
     if ('error' in found) return found.error;
     const body = (await json(request)) as unknown as S['CounterPitchRequest'];
     if (!view(found.entry, found.side).myTurn || Number(body.round) !== Number(found.entry.body.round)) return changed();
-    name(found.entry.body.id, found.side, body.price, body.publishOn, body.message ?? null);
+    name(found.entry.body.id, found.side, body.price, body.publishOn ?? null, body.message ?? null);
     return HttpResponse.json(view(found.entry, found.side));
   }),
   http.post('/api/pitches/:id/accept', async ({ request, params }) => {
@@ -122,6 +128,7 @@ export const pitchHandlers = [
     if ('error' in found) return found.error;
     const { entry, side } = found;
     if (!view(entry, side).myTurn || Number((await json(request))['round']) !== Number(entry.body.round)) return changed();
+    if (!entry.body.publishOn) return problem(409, 'pitch.day_required', 'Сначала выберите день выхода: без него заказ не создать.');
     const order = placePitchOrder(entry.body, side);
     entry.body = { ...entry.body, state: 'accepted', orderId: order.id };
     return HttpResponse.json(order);

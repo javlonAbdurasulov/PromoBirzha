@@ -391,6 +391,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Какие способы входа включены, кроме почты и пароля. */
+        get: operations["GetAuthProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Начать вход через Google: фронт переходит по адресу из ответа. Требует заголовок X-CSRF-Protection. */
+        post: operations["StartGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/refresh": {
         parameters: {
             query?: never;
@@ -2166,7 +2200,7 @@ export interface components {
         /** @enum {unknown} */
         AccountRole: "blogger" | "company" | "moderator" | "admin";
         /** @enum {unknown} */
-        AccountType: "blogger" | "company";
+        AccountType: "blogger" | "company" | null;
         AddDealToPortfolioRequest: {
             /** Format: uuid */
             orderId: string;
@@ -2227,7 +2261,7 @@ export interface components {
             bloggersNeeded: number | string;
             /** Format: int32 */
             bloggersChosen: number | string;
-            budget: components["schemas"]["MoneyDto"];
+            budget: null | components["schemas"]["MoneyDto"];
             /** Format: int32 */
             keepDays: null | number | string;
             /** Format: date */
@@ -2314,6 +2348,9 @@ export interface components {
         AuditPageResponse: {
             items: components["schemas"]["AuditEntryResponse"][];
             hasMore: boolean;
+        };
+        AuthProvidersResponse: {
+            google: boolean;
         };
         AuthSessionResponse: {
             accessToken: string;
@@ -2464,7 +2501,7 @@ export interface components {
             round: number | string;
             price: components["schemas"]["MoneyDto"];
             /** Format: date */
-            publishOn: string;
+            publishOn?: null | string;
             message?: null | string;
         };
         CreateAdTaskRequest: {
@@ -2477,7 +2514,7 @@ export interface components {
             format: components["schemas"]["AdFormatCode"];
             /** Format: int32 */
             bloggersNeeded: number | string;
-            budget: components["schemas"]["MoneyDto"];
+            budget: null | components["schemas"]["MoneyDto"];
             /** Format: date */
             publishBy: string;
             /** Format: int32 */
@@ -2522,9 +2559,12 @@ export interface components {
             text: null | string;
             price: components["schemas"]["MoneyDto"];
             /** Format: date */
-            publishOn: string;
+            publishOn?: null | string;
             /** Format: int32 */
             keepDays?: null | number | string;
+            message?: null | string;
+            /** Format: uuid */
+            offerId?: null | string;
         };
         CreateTopUpRequest: {
             amount: components["schemas"]["MoneyDto"];
@@ -2695,6 +2735,8 @@ export interface components {
             role: components["schemas"]["AccountRole"];
             emailConfirmed: boolean;
             twoFactorEnabled: boolean;
+            /** @default true */
+            hasPassword: boolean;
         };
         MessageResponse: {
             /** Format: uuid */
@@ -2822,6 +2864,8 @@ export interface components {
             /** Format: int32 */
             unread: number | string;
             isNew: boolean;
+            /** Format: uuid */
+            pitchId?: null | string;
         };
         /** @enum {unknown} */
         OfferSide: "company" | "blogger";
@@ -3038,7 +3082,8 @@ export interface components {
             format: components["schemas"]["AdFormatCode"];
             price: components["schemas"]["MoneyDto"];
             /** Format: date */
-            publishOn: string;
+            publishOn: null | string;
+            dayTaken: boolean;
             /** Format: int32 */
             keepDays: null | number | string;
             /** Format: date-time */
@@ -3049,6 +3094,8 @@ export interface components {
             declineReason: null | string;
             /** Format: uuid */
             orderId: null | string;
+            /** Format: uuid */
+            offerId: null | string;
             company: components["schemas"]["OfferCompanyResponse"];
             blogger: components["schemas"]["OfferBloggerResponse"];
             history: components["schemas"]["PitchTermsResponse"][];
@@ -3061,7 +3108,7 @@ export interface components {
             side: components["schemas"]["OfferSide"];
             price: components["schemas"]["MoneyDto"];
             /** Format: date */
-            publishOn: string;
+            publishOn: null | string;
             message: null | string;
             /** Format: date-time */
             createdAt: string;
@@ -3402,6 +3449,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             processedAt: null | string;
+        };
+        StartGoogleRequest: {
+            accountType?: null | components["schemas"]["AccountType"];
+            acceptedTermsVersion?: null | string;
+            acceptedPrivacyVersion?: null | string;
+            /** @default false */
+            acceptMarketing: boolean;
+            returnTo?: null | string;
+        };
+        StartGoogleResponse: {
+            url: string;
         };
         StartUploadRequest: {
             purpose: components["schemas"]["FilePurposeCode"];
@@ -4458,6 +4516,86 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAuthProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProvidersResponse"];
+                };
+            };
+        };
+    };
+    StartGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartGoogleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartGoogleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

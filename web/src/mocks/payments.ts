@@ -683,7 +683,7 @@ export function placePitchOrder(pitch: S['PitchResponse'], side: 'company' | 'bl
     ...orderMoney(price, 0n),
     pinHours: null,
     keepDays: pitch.keepDays,
-    publishOn: pitch.publishOn,
+    publishOn: pitch.publishOn ?? '',
     topic: pitch.title,
     brief: pitch.text,
     acceptedAt: now(),

@@ -13,7 +13,7 @@ public sealed class AdTaskDomainTests
     private static AdTask Task(int needed = 2) => AdTask.Create(
         new AdTaskDraft(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Открываем кафе", "Расскажите об открытии кафе в центре.", BloggerTopic.Food,
-            Platform.Telegram, AdFormat.Post, needed, Money.Create(300_000_000, Currency.FromCode("UZS").Value), null, Today.AddDays(5)),
+            Platform.Telegram, AdFormat.Post, needed, Money.Create(300_000_000, Currency.FromCode("UZS").Value), Currency.FromCode("UZS").Value, null, Today.AddDays(5)),
         Now);
 
     private static TaskReply Reply() =>
