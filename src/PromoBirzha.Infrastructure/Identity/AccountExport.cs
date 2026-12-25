@@ -90,6 +90,18 @@ internal static class AccountExport
             .Select(r => new { r.OrderId, r.Period, r.Views, r.SubmittedAt, r.CorrectedAt })
             .ToListAsync(cancellationToken);
 
+        var addons = await db.OrderAddons.AsNoTracking()
+            .Where(a => db.Orders.Any(o => o.Id == a.OrderId && (o.CompanyUserId == userId || o.BloggerUserId == userId)))
+            .OrderBy(a => a.CreatedAt)
+            .Select(a => new { a.OrderId, offeredBy = a.Side, a.Text, a.AmountMinor, a.Status, a.CreatedAt, a.AnsweredAt })
+            .ToListAsync(cancellationToken);
+
+        var personalPrices = await db.PersonalPrices.AsNoTracking()
+            .Where(p => p.BloggerUserId == userId || p.CustomerUserId == userId)
+            .OrderBy(p => p.CreatedAt)
+            .Select(p => new { given = p.BloggerUserId == userId, p.CustomerProfileId, p.ChannelId, p.Format, p.AmountMinor, p.CurrencyCode, p.CreatedAt })
+            .ToListAsync(cancellationToken);
+
         var savedBloggers = await db.SavedBloggers.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderBy(s => s.CreatedAt)
@@ -236,6 +248,8 @@ internal static class AccountExport
                 p.Id, Sent = p.BloggerUserId == userId, p.Title, p.Text, p.Handle, p.Format, p.Status, p.DeclineReason, p.OrderId, p.CreatedAt,
                 terms = p.History.Select(t => new { t.Side, price = Sums(t.PriceMinor), p.Currency, t.PublishOn, t.Message, t.CreatedAt }),
             }),
+            orderAddons = addons,
+            personalPrices,
             adReports,
             savedBloggers,
             messages,

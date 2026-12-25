@@ -3,6 +3,7 @@ import { ExternalLink, Megaphone } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
+import { hasAcceptedAddons, hasOpenAddons } from '@/features/orders/addons';
 import { nextStep } from '@/features/orders/orderNext';
 import { formatMoment, formatPhone, onlinePart, sideOf, STATUS_LABEL } from '@/features/orders/orderText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
@@ -22,6 +23,7 @@ import { plural } from '@/shared/lib/format';
 import { useNow } from '@/shared/lib/useNow';
 import { formatMoney } from '@/shared/money/formatMoney';
 import { BackLink, Button, Card, EmptyState, ErrorState, FormAlert, Modal, Skeleton, TextArea, TextField, useBackState, useToast } from '@/shared/ui';
+import { AddonsCard } from './AddonsCard';
 import { AdReportCard } from './AdReportCard';
 import { OrderChat } from './OrderChat';
 import { ReviewCard } from './ReviewCard';
@@ -99,6 +101,7 @@ export function OrderPage() {
             )}
             <AdMarking role={role} companyName={data.companyName} />
           </Card>
+          <AddonsCard order={data} role={role} />
           {data.disputeReason && data.status !== 'disputed' && <DisputeOutcome order={data} />}
           {data.publicationUrl && (
             <Card className="order__section">
@@ -143,7 +146,10 @@ export function OrderPage() {
           </Term>
           <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>
           <Term label="Условия">{terms(data)}</Term>
-          <Term label="Цена">{formatMoney(data.price)}</Term>
+          <Term label="Цена">
+            {formatMoney(data.price)}
+            {hasAcceptedAddons(data) && <span className="order__muted"> — вместе с допами</span>}
+          </Term>
           {data.cashPart && (
             <>
               <Term label="Через сайт">
@@ -542,6 +548,7 @@ function PublishForm({ order }: { order: Order }) {
   return (
     <Step title="Сегодня день выхода">
       <p>Опубликуйте пост по задаче ниже и пришлите ссылку на него. У заказчика будет 3 дня на проверку, потом оплата придёт сама.</p>
+      {hasOpenAddons(order) && <p>В заказе есть доп без ответа: после отправки ссылки он закроется.</p>}
       {publish.isError && !error && <FormAlert>{describeError(publish.error)}</FormAlert>}
       <form className="order__publish" onSubmit={submit} noValidate>
         <TextField

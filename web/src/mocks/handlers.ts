@@ -4,7 +4,8 @@ import { catalogHandlers } from './catalog';
 import { fileHandlers } from './files';
 import { notificationHandlers } from './notifications';
 import { paymentHandlers } from './payments';
-import { portfolioHandlers, profileHandlers } from './profiles';
+import { personalPriceHandlers } from './personalPrices';
+import { DEMO_COMPANY_ID, portfolioHandlers, profileHandlers } from './profiles';
 import { offerHandlers } from './offers';
 import { pitchHandlers } from './pitches';
 import { reportHandlers } from './reports';
@@ -31,4 +32,5 @@ export const handlers = [
   ...reportHandlers,
   ...offerHandlers,
   ...pitchHandlers,
+  ...personalPriceHandlers(DEMO_COMPANY_ID),
 ];

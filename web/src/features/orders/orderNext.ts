@@ -1,6 +1,7 @@
 import type { AccountRole, Order, OrderState } from '@/shared/api/types';
 import { toNumber } from '@/shared/api/required';
 import { parseDateOnly, PLATFORM_TIME_ZONE, tashkentDayOf, toDateOnly } from '@/shared/lib/date';
+import { addonsToAnswer } from './addons';
 import { isOpen } from './orderText';
 
 /**
@@ -96,6 +97,12 @@ function byDue(turn: Turn, label: string, iso: string | null | undefined, now: D
  * Одна таблица для списка заказов, шапки заказа и счётчика в шапке сайта — чтобы везде было одинаково.
  */
 export function nextStep(order: Order, side: AccountRole, now: Date): NextStep {
+  const step = orderStep(order, side, now);
+  // Доп другой стороны (ADR 0044) ждёт ответа — это ваш ход, если нет дела важнее.
+  return step.turn === 'planned' && addonsToAnswer(order, side).length > 0 ? { ...step, turn: 'mine', label: 'Ответьте на доп' } : step;
+}
+
+function orderStep(order: Order, side: AccountRole, now: Date): NextStep {
   const today = tashkentDayOf(now);
   const publish = dayStart(order.publishOn);
 

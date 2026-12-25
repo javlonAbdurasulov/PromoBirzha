@@ -327,6 +327,41 @@
         }
       }
     },
+    "/api/my-prices/{profileId}": {
+      "get": {
+        "tags": [
+          "Personal prices"
+        ],
+        "summary": "\u041F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u0446\u0435\u043D\u044B \u044D\u0442\u043E\u0433\u043E \u0431\u043B\u043E\u0433\u0435\u0440\u0430 \u0434\u043B\u044F \u0441\u043C\u043E\u0442\u0440\u044F\u0449\u0435\u0433\u043E. \u041D\u0435\u0442 \u2014 \u043F\u0443\u0441\u0442\u043E\u0439 \u0441\u043F\u0438\u0441\u043E\u043A.",
+        "operationId": "GetMyPrices",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyPriceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/audit": {
       "get": {
         "tags": [
@@ -4662,6 +4697,260 @@
         }
       }
     },
+    "/api/orders/{orderId}/addons": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u044C \u0434\u043E\u043F \u043A \u0437\u0430\u043A\u0430\u0437\u0443 \u0432 \u0440\u0430\u0431\u043E\u0442\u0435: \u0447\u0442\u043E \u0435\u0449\u0451 \u0441\u0434\u0435\u043B\u0430\u0442\u044C \u0438 \u0437\u0430 \u0441\u043A\u043E\u043B\u044C\u043A\u043E. \u0421\u043E\u0433\u043B\u0430\u0441\u0438\u0442\u044C\u0441\u044F \u0434\u043E\u043B\u0436\u043D\u0430 \u0434\u0440\u0443\u0433\u0430\u044F \u0441\u0442\u043E\u0440\u043E\u043D\u0430.",
+        "operationId": "OfferOrderAddon",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferAddonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/addons/{addonId}/accept": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0421\u043E\u0433\u043B\u0430\u0441\u0438\u0442\u044C\u0441\u044F \u043D\u0430 \u0434\u043E\u043F: \u0441\u0443\u043C\u043C\u0430 \u0441\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0430 \u0437\u0430\u043A\u0430\u0437\u0447\u0438\u043A\u0430 \u0438 \u0437\u0430\u043C\u043E\u0440\u0430\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0432\u043C\u0435\u0441\u0442\u0435 \u0441 \u0437\u0430\u043A\u0430\u0437\u043E\u043C.",
+        "operationId": "AcceptOrderAddon",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/addons/{addonId}/decline": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "DeclineOrderAddon",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}/addons/{addonId}/withdraw": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "\u0417\u0430\u0431\u0440\u0430\u0442\u044C \u0441\u0432\u043E\u0439 \u0434\u043E\u043F, \u043F\u043E\u043A\u0430 \u043D\u0430 \u043D\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B\u0438.",
+        "operationId": "WithdrawOrderAddon",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orders/{orderId}/report": {
       "get": {
         "tags": [
@@ -6411,6 +6700,124 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/personal-prices": {
+      "get": {
+        "tags": [
+          "Personal prices"
+        ],
+        "summary": "\u041F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u0446\u0435\u043D\u044B, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0431\u043B\u043E\u0433\u0435\u0440 \u0434\u0430\u043B \u0441\u0432\u043E\u0438\u043C \u0437\u0430\u043A\u0430\u0437\u0447\u0438\u043A\u0430\u043C.",
+        "operationId": "GetPersonalPrices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonalPriceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Personal prices"
+        ],
+        "summary": "\u041D\u0430\u0437\u043D\u0430\u0447\u0438\u0442\u044C \u0438\u043B\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0446\u0435\u043D\u0443 \u0437\u0430\u043A\u0430\u0437\u0447\u0438\u043A\u0443, \u0443 \u043A\u043E\u0442\u043E\u0440\u043E\u0433\u043E \u0435\u0441\u0442\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u0439 \u0437\u0430\u043A\u0430\u0437. \u041D\u0438\u0436\u0435 \u043F\u0440\u0430\u0439\u0441\u0430.",
+        "operationId": "SetPersonalPrice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPersonalPriceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalPriceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/blogger/personal-prices/{priceId}": {
+      "delete": {
+        "tags": [
+          "Personal prices"
+        ],
+        "summary": "\u0423\u0431\u0440\u0430\u0442\u044C \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u0443\u044E \u0446\u0435\u043D\u0443: \u0434\u0430\u043B\u044C\u0448\u0435 \u0437\u0430\u043A\u0430\u0437\u0447\u0438\u043A \u043F\u043B\u0430\u0442\u0438\u0442 \u043F\u043E \u043F\u0440\u0430\u0439\u0441\u0443. \u0423\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0435 \u0437\u0430\u044F\u0432\u043A\u0438 \u043D\u0435 \u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F.",
+        "operationId": "RemovePersonalPrice",
+        "parameters": [
+          {
+            "name": "priceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9649,6 +10056,26 @@
           }
         }
       },
+      "MyPriceResponse": {
+        "required": [
+          "channelId",
+          "format",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          }
+        }
+      },
       "NewcomerResponse": {
         "required": [
           "blogger",
@@ -9773,6 +10200,36 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "OfferAddonRequest": {
+        "required": [
+          "requestId",
+          "text",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
           }
         }
       },
@@ -10115,6 +10572,56 @@
           }
         }
       },
+      "OrderAddonResponse": {
+        "required": [
+          "id",
+          "side",
+          "text",
+          "price",
+          "state",
+          "createdAt",
+          "answeredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OfferSide"
+          },
+          "text": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderAddonState"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answeredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderAddonState": {
+        "enum": [
+          "offered",
+          "accepted",
+          "declined",
+          "withdrawn",
+          "lapsed"
+        ]
+      },
       "OrderResponse": {
         "required": [
           "id",
@@ -10380,6 +10887,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "addons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OrderAddonResponse"
+            }
           }
         }
       },
@@ -10824,6 +11340,59 @@
           },
           "review": {
             "$ref": "#/components/schemas/StatsReviewResponse"
+          }
+        }
+      },
+      "PersonalPriceResponse": {
+        "required": [
+          "id",
+          "customerProfileId",
+          "channelId",
+          "platform",
+          "handle",
+          "format",
+          "price",
+          "listPrice",
+          "active"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformCode"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "listPrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
           }
         }
       },
@@ -12457,6 +13026,38 @@
           }
         }
       },
+      "SetPersonalPriceRequest": {
+        "required": [
+          "customerProfileId",
+          "channelId",
+          "format",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/AdFormatCode"
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          }
+        }
+      },
       "SetPrimaryChannelRequest": {
         "required": [
           "channelId"
@@ -13365,6 +13966,9 @@
     },
     {
       "name": "Profiles"
+    },
+    {
+      "name": "Personal prices"
     },
     {
       "name": "Moderation"

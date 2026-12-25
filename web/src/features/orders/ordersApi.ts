@@ -1,6 +1,9 @@
 import { api } from '@/shared/api/client';
 import { required } from '@/shared/api/required';
+import type { components } from '@/shared/api/schema';
 import type { AdFormatCode, AdReport, AdReportPeriod, DisputeDecision, MessagesPage, Order, OrderMessage, Review } from '@/shared/api/types';
+
+type Schemas = components['schemas'];
 
 export const orderKeys = {
   all: ['orders'] as const,
@@ -54,6 +57,17 @@ export const ordersApi = {
 
   dispute: async (orderId: string, reason: string): Promise<Order> =>
     required((await api.POST('/api/orders/{orderId}/dispute', { ...path(orderId), body: { reason } })).data),
+
+  /** Предложить доп (ADR 0044): что ещё сделать и за сколько. Сумма — в сумах из поля. */
+  offerAddon: async (orderId: string, addon: Schemas['OfferAddonRequest']): Promise<Order> =>
+    required((await api.POST('/api/orders/{orderId}/addons', { ...path(orderId), body: addon })).data),
+
+  answerAddon: async (orderId: string, addonId: string, action: 'accept' | 'decline' | 'withdraw'): Promise<Order> => {
+    const params = { params: { path: { orderId, addonId } } };
+    if (action === 'accept') return required((await api.POST('/api/orders/{orderId}/addons/{addonId}/accept', params)).data);
+    if (action === 'decline') return required((await api.POST('/api/orders/{orderId}/addons/{addonId}/decline', params)).data);
+    return required((await api.POST('/api/orders/{orderId}/addons/{addonId}/withdraw', params)).data);
+  },
 
   review: async (orderId: string, rating: number, text: string | null): Promise<Review> =>
     required((await api.POST('/api/orders/{orderId}/review', { ...path(orderId), body: { rating, text } })).data),

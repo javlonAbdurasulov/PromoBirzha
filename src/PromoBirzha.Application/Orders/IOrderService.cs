@@ -44,6 +44,17 @@ public interface IOrderService
 
     Task<Result<OrderResponse>> ResolveDisputeAsync(Guid staffId, Guid orderId, ResolveDisputeRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Предложить доп к заказу в работе (ADR 0044): любая сторона.</summary>
+    Task<Result<OrderResponse>> OfferAddonAsync(Guid userId, Guid orderId, OfferAddonRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Согласиться на доп другой стороны: деньги заказчика сразу добавляются в эскроу.</summary>
+    Task<Result<OrderResponse>> AcceptAddonAsync(Guid userId, Guid orderId, Guid addonId, CancellationToken cancellationToken);
+
+    Task<Result<OrderResponse>> DeclineAddonAsync(Guid userId, Guid orderId, Guid addonId, CancellationToken cancellationToken);
+
+    /// <summary>Забрать свой доп, пока на него не ответили.</summary>
+    Task<Result<OrderResponse>> WithdrawAddonAsync(Guid userId, Guid orderId, Guid addonId, CancellationToken cancellationToken);
+
     /// <summary>Сроки: вернуть деньги за неотвеченные заказы и отдать блогеру за неподтверждённые. Возвращает число заказов.</summary>
     Task<int> SweepAsync(CancellationToken cancellationToken);
 }

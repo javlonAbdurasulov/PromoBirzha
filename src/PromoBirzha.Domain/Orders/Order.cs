@@ -123,7 +123,7 @@ public sealed class Order : Entity
 
     public AdFormat Format { get; private set; }
 
-    /// <summary>Полная цена размещения — вместе с наличной частью.</summary>
+    /// <summary>Полная цена размещения — вместе с наличной частью и принятыми допами (ADR 0044).</summary>
     public long PriceMinor { get; private set; }
 
     /// <summary>Сколько из цены блогер получает наличными от компании, вне платформы. 0 — всё через сайт.</summary>
@@ -279,6 +279,23 @@ public sealed class Order : Entity
         Status = OrderStatus.AwaitingPayment;
         AcceptedAt = now;
         PayBy = payBy;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Стороны согласились на доп (ADR 0044), деньги за него уже в эскроу (проводка — в сервисе). Только пока заказ в работе:
+    /// после ссылки на пост заказчик проверяет то, за что заплатил, и сумма больше не меняется.
+    /// </summary>
+    public Result AddAddon(long amountMinor, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amountMinor);
+        if (Status != OrderStatus.Accepted)
+        {
+            return Result.Failure(OrderAddonErrors.WrongOrderStatus);
+        }
+
+        PriceMinor = checked(PriceMinor + amountMinor);
         UpdatedAt = now;
         return Result.Success();
     }

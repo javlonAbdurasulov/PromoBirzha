@@ -116,12 +116,11 @@ internal sealed partial class OrderService(
                 return Result.Failure<Order>(OrderErrors.FormatNotSold);
             }
 
-            // Сбор вырос после того, как блогер указал наличную часть, — через сайт его уже не покрыть.
             var fee = payments.Value.PlatformFeeMinor(Market.GetCurrency());
-            if (price.OnlineMinor < fee)
-            {
-                return Result.Failure<Order>(OrderErrors.CashPartTooLarge);
-            }
+            // Персональная цена этого заказчика (ADR 0045) — если она ниже прайса. Наличной части в ней нет.
+            var personal = await db.PersonalPrices.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.CustomerUserId == companyUserId && p.ChannelId == channel.Id && p.Format == format, cancellationToken);
+            var own = personal is not null && personal.Applies(price, fee) ? personal : null;
 
             var now = time.GetUtcNow();
             var bloggerToday = ProfileValidation.Today(Market.DefaultTimeZone, now);
@@ -129,6 +128,12 @@ internal sealed partial class OrderService(
             if (request.PublishOn < bloggerToday || request.PublishOn > bloggerToday.AddDays(BloggerProfile.AvailabilityHorizonDays))
             {
                 return Result.Failure<Order>(FieldErrors.Single("publishOn", "День выхода — не раньше сегодняшнего (по Ташкенту) и не дальше чем через год."));
+            }
+
+            // Сбор вырос после того, как блогер указал наличную часть, — через сайт его уже не покрыть.
+            if (own is null && price.OnlineMinor < fee)
+            {
+                return Result.Failure<Order>(OrderErrors.CashPartTooLarge);
             }
 
             var slot = await SlotAsync(profile, channel.Id, format, request.PublishOn, ownTerms: false, cancellationToken);
@@ -151,8 +156,8 @@ internal sealed partial class OrderService(
                     channel.Platform,
                     channel.Handle,
                     format,
-                    price.Price,
-                    price.CashMinor ?? 0,
+                    own?.Price ?? price.Price,
+                    own is null ? price.CashMinor ?? 0 : 0,
                     price.PinHours,
                     price.KeepDays,
                     fee,
@@ -170,7 +175,7 @@ internal sealed partial class OrderService(
                 order.BloggerUserId,
                 NotificationCategory.Orders,
                 $"Новая заявка: {order.CompanyName}",
-                $"{Capital(FormatText(order))} на {Day(order.PublishOn)} за {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}. Рекламируют: {order.Topic}. Примите или откажитесь до {Local(order.RespondBy, order)}.",
+                $"{Capital(FormatText(order))} на {Day(order.PublishOn)} за {MoneyText.Format(order.PriceMinor, order.Currency)}{CashNote(order)}{(own is null ? string.Empty : " — ваша персональная цена")}. Рекламируют: {order.Topic}. Примите или откажитесь до {Local(order.RespondBy, order)}.",
                 $"orders/{order.Id}",
                 $"""
                 Здравствуйте!
@@ -435,7 +440,11 @@ internal sealed partial class OrderService(
     private sealed record Customer(Guid ProfileId, string Name, string? Phone, bool IsBlogger);
 
     /// <summary>Кошелёк компании → эскроу заказа на часть через сайт. «Не хватает денег» — Result, ничего не списано.</summary>
-    private async Task<Result> HoldAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken)
+    private Task<Result> HoldAsync(Order order, DateTimeOffset now, CancellationToken cancellationToken) =>
+        HoldAsync(order, order.OnlineMinor, referenceId: null, now, cancellationToken);
+
+    /// <param name="referenceId">Доп, за который доплачивают; null — сам заказ.</param>
+    private async Task<Result> HoldAsync(Order order, long amount, Guid? referenceId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var wallet = await book.WalletAsync(order.CompanyUserId, order.Currency, cancellationToken);
         var escrow = await book.EscrowAsync(order.Id, order.Currency, cancellationToken);
@@ -443,9 +452,9 @@ internal sealed partial class OrderService(
             TransactionType.OrderHold,
             now,
             order.Id,
-            referenceId: null,
-            new Leg(wallet, -order.OnlineMinor),
-            new Leg(escrow, order.OnlineMinor));
+            referenceId,
+            new Leg(wallet, -amount),
+            new Leg(escrow, amount));
         if (hold.IsFailure)
         {
             return Result.Failure(hold.Error);
@@ -684,7 +693,7 @@ internal sealed partial class OrderService(
     public async Task<Result<OrderResponse>> GetForStaffAsync(Guid orderId, CancellationToken cancellationToken)
     {
         var order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-        return order is null ? Result.Failure<OrderResponse>(OrderErrors.NotFound) : Result.Success(ToResponse(order, OrderView.Staff));
+        return order is null ? Result.Failure<OrderResponse>(OrderErrors.NotFound) : Result.Success((await ForStaffAsync([order], cancellationToken))[0]);
     }
 
     public async Task<Result<OrderResponse>> OpenDisputeAsync(Guid companyUserId, Guid orderId, OpenDisputeRequest request, CancellationToken cancellationToken)
@@ -739,7 +748,7 @@ internal sealed partial class OrderService(
             .OrderBy(o => o.DisputedAt)
             .Take(200)
             .ToListAsync(cancellationToken);
-        return list.Select(o => ToResponse(o, OrderView.Staff)).ToList();
+        return await ForStaffAsync(list, cancellationToken);
     }
 
     public async Task<Result<OrderResponse>> ResolveDisputeAsync(Guid staffId, Guid orderId, ResolveDisputeRequest request, CancellationToken cancellationToken)
@@ -819,7 +828,7 @@ internal sealed partial class OrderService(
 
         var order = result.Value;
         await realtime.OrderChangedAsync(order.Id, order.CompanyUserId, order.BloggerUserId, cancellationToken);
-        return Result.Success(ToResponse(order, OrderView.Staff));
+        return Result.Success((await ForStaffAsync([order], cancellationToken))[0]);
     }
 
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
@@ -1038,7 +1047,7 @@ internal sealed partial class OrderService(
     /// <summary>Что зависит от того, кто смотрит: непрочитанные сообщения и можно ли оставить отзыв.</summary>
     /// <param name="CompanyLogoUrl">Логотип заказчика — блогер видит, от кого заказ; у сотрудников не показываем.</param>
     /// <param name="Side">Кем смотрящий приходится заказу: заказчик (компания или блогер-заказчик), исполнитель или сотрудник.</param>
-    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe, string? CompanyLogoUrl = null, OrderSideCode Side = OrderSideCode.Staff)
+    internal sealed record OrderView(int UnreadMessages, bool CanReview, bool ReviewedByMe, string? CompanyLogoUrl = null, OrderSideCode Side = OrderSideCode.Staff, IReadOnlyList<OrderAddon>? Addons = null)
     {
         public static readonly OrderView Staff = new(0, false, false);
     }
@@ -1066,6 +1075,7 @@ internal sealed partial class OrderService(
             .Where(p => companyIds.Contains(p.Id) && p.LogoFileId != null)
             .ToDictionaryAsync(p => p.Id, p => p.LogoFileId, cancellationToken);
 
+        var addons = await AddonsAsync(ids, cancellationToken);
         var now = time.GetUtcNow();
         return list.ToDictionary(o => o.Id, o =>
         {
@@ -1076,7 +1086,7 @@ internal sealed partial class OrderService(
                 && o.ClosedAt is { } closed && now <= closed.AddDays(Review.WindowDays);
             var logo = logos.TryGetValue(o.CompanyProfileId, out var logoId) ? ProfileMapping.MediaUrl(logoId) : null;
             var side = o.CompanyUserId == viewerId ? OrderSideCode.Company : OrderSideCode.Blogger;
-            return new OrderView(unread, canReview, mine, logo, side);
+            return new OrderView(unread, canReview, mine, logo, side, [.. addons[o.Id]]);
         });
     }
 
@@ -1220,7 +1230,8 @@ internal sealed partial class OrderService(
             view.Side,
             order.TaskId,
             order.ChannelId,
-            order.PitchId);
+            order.PitchId,
+            ToResponse(order, view.Addons ?? [], currency));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Сроки заказа {OrderId}: пропущен ({Code}).")]

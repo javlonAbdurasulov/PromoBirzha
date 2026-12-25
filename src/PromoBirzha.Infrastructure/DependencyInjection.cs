@@ -279,6 +279,7 @@ public static class DependencyInjection
         });
         services.AddHostedService<PaymentReconciliationWorker>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPersonalPriceService, PersonalPriceService>();
         services.AddScoped<IAdReportService, AdReportService>();
         services.AddScoped<IOrderChatService, OrderChatService>();
         services.AddScoped<IReviewService, ReviewService>();

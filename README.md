@@ -240,6 +240,18 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: допы к заказу и персональная цена (ADR 0044, 0045)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Принятый доп заморожен вместе с заказом и вместе с ним выплачен | `AddonsTests.Accepted_addon_is_frozen…` |
+| Возврат отдаёт и доп | `AddonsTests.Refund_returns_the_addon…` |
+| Не хватило денег — ничего не меняется, доп ждёт | `AddonsTests.Without_money_nothing_changes` |
+| Два согласия сразу и согласие вместе со ссылкой на пост не удваивают деньги | `AddonsTests.Answers_at_the_same_time…` |
+| Отказ, «забрать», повтор запроса, чужие, лимиты | `AddonsTests.Declined_withdrawn_repeated…`, `AddonDomainTests` |
+| Персональная цена — одному заказчику и пока она ниже прайса | `AddonsTests.Personal_price_works_for_one_customer…` |
+| Экраны: предложить, согласиться, пополнить, назначить и убрать цену | `pages/orders/addons.test.tsx` |
+
 ## Definition of Done: вход через Google (ADR 0042)
 
 | Пункт | Чем подтверждается |
