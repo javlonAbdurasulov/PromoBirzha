@@ -55,6 +55,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<TaskReply> TaskReplies => Set<TaskReply>();
 
+    public DbSet<OrderAddon> OrderAddons => Set<OrderAddon>();
+
+    public DbSet<PersonalPrice> PersonalPrices => Set<PersonalPrice>();
+
     public DbSet<Review> Reviews => Set<Review>();
 
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();

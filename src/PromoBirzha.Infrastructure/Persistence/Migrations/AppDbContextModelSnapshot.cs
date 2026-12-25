@@ -724,6 +724,58 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.ToTable("orders", (string)null);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Orders.OrderAddon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "Side", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("order_addons", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_order_addons_amount", "\"AmountMinor\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Orders.OrderMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1602,6 +1654,57 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.PersonalPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BloggerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("CustomerProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BloggerUserId");
+
+                    b.HasIndex("ChannelId");
+
+                    b.HasIndex("CustomerUserId", "ChannelId", "Format")
+                        .IsUnique();
+
+                    b.ToTable("personal_prices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_personal_prices_amount", "\"AmountMinor\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Profiles.PortfolioItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2420,6 +2523,15 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("PromoBirzha.Domain.Orders.OrderAddon", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PromoBirzha.Domain.Orders.OrderMessage", b =>
                 {
                     b.HasOne("PromoBirzha.Domain.Orders.Order", null)
@@ -2565,6 +2677,27 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
                     b.HasOne("PromoBirzha.Domain.Profiles.BloggerProfile", null)
                         .WithMany("DayLimits")
                         .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PromoBirzha.Domain.Profiles.PersonalPrice", b =>
+                {
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("BloggerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PromoBirzha.Domain.Profiles.BloggerChannel", null)
+                        .WithMany()
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PromoBirzha.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

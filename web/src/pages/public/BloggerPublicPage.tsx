@@ -12,6 +12,7 @@ import { languagesText } from '@/features/profile/languages';
 import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
 import { profileApi, profileKeys } from '@/features/profile/profileApi';
 import { freeDays, hasSpecialDays, slotsFor, type DaySlots } from '@/features/profile/slots';
+import { personalPriceKeys, personalPricesApi, withMyPrices, type ShownChannel } from '@/features/profile/personalPrices';
 import { statsApi } from '@/features/stats/statsApi';
 import { priceAmount, priceTerms, statsAreStale, statsDateText, subscribersText, viewsPeriodText, viewsText } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
@@ -28,6 +29,7 @@ import { PortfolioGrid } from './PortfolioGrid';
 import { hasOverview } from '@/features/profile/overview';
 import { ProfileOverview } from './ProfileOverview';
 import { ReviewsSection } from './ReviewsSection';
+import { formatPrice } from '@/shared/money/formatMoney';
 import './public.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,6 +51,11 @@ export function BloggerPublicPage() {
     queryFn: () => ordersApi.get(repeatId),
     enabled: UUID.test(repeatId) && (role === 'company' || role === 'blogger'),
     retry: false,
+  });
+  const mine = useQuery({
+    queryKey: personalPriceKeys.mine(profileId),
+    queryFn: () => personalPricesApi.mine(profileId),
+    enabled: valid && (role === 'company' || role === 'blogger'),
   });
   const [offering, setOffering] = useState(false);
   const own = useQuery({ queryKey: profileKeys.blogger, queryFn: profileApi.ownBlogger, enabled: role === 'blogger' });
@@ -102,15 +109,20 @@ export function BloggerPublicPage() {
   const today = todayInTashkent();
   const upcoming = data.availability.filter((range) => range.to >= today);
   // Компания выбирает аккаунт, а не человека: крупно — основной @аккаунт, имя и фамилия — под ним.
-  const main = mainChannelOf(data);
-  const channels = main ? [main, ...data.channels.filter((channel) => channel.id !== main.id)] : data.channels;
+  const shown = withMyPrices(data.channels, mine.data ?? []);
+  const mainId = mainChannelOf(data)?.id;
+  const main = shown.find((channel) => channel.id === mainId);
+  const channels = main ? [main, ...shown.filter((channel) => channel.id !== main.id)] : shown;
   const canOrder = role === 'company' || (role === 'blogger' && own.isSuccess && own.data?.id !== data.id);
   const order = canOrder ? (channel: PublicChannel, price: PriceInfo, day?: string) => setOrdering({ channel, price, ...(day && { day }) }) : undefined;
 
   const previous = canOrder && repeating.data?.viewerSide === 'company' && repeating.data.bloggerProfileId === data.id ? repeating.data : undefined;
   const again = previous && sameOffer(channels, previous);
   // Тот же формат ещё продаётся — заявка открывается сама; нет — человек выберет другой, а задача подставится.
-  const opened = ordering ?? again;
+  const picked = ordering ?? again;
+  // Берём цену из свежего списка: персональная могла догрузиться, пока открывали заявку.
+  const openedChannel = channels.find((channel) => channel.id === picked?.channel.id);
+  const openedPrice = openedChannel?.prices.find((price) => price.format === picked?.price.format);
   const closeOrder = () => {
     setOrdering(null);
     if (repeatId) {
@@ -234,11 +246,11 @@ export function BloggerPublicPage() {
       </ProfileTabs>
 
       {offering && <OfferDialog profileId={data.id} name={main ? `@${main.handle}` : data.displayName} onClose={() => setOffering(false)} />}
-      {opened && (
+      {openedChannel && openedPrice && (
         <OrderDialog
           profile={data}
-          channel={opened.channel}
-          price={opened.price}
+          channel={openedChannel}
+          price={openedPrice}
           {...(ordering?.day && { initialDay: ordering.day })}
           previous={previous}
           onClose={closeOrder}
@@ -257,7 +269,7 @@ function sameOffer(channels: PublicChannel[], order: Order): { channel: PublicCh
 }
 
 interface PublicChannelRowProps {
-  channel: PublicChannel;
+  channel: ShownChannel;
   /** Основной аккаунт блогера — показываем меткой, когда площадок несколько. */
   main?: boolean;
   /** Только для компании: заказать размещение по этой цене. */
@@ -308,7 +320,10 @@ function PublicChannelRow({ channel, main = false, onOrder }: PublicChannelRowPr
             {channel.prices.map((price) => (
               <li key={price.format}>
                 <span>{priceTerms(channel.platform, price)}</span>
-                <strong>{priceAmount(price)}</strong>
+                <span className="prices__amount">
+                  <strong>{priceAmount(price)}</strong>
+                  {price.usual && <span className="public__muted">цена для вас, в прайсе {formatPrice(price.usual)}</span>}
+                </span>
                 {onOrder && (
                   <Button variant="secondary" onClick={() => onOrder(price)} aria-label={`Заказать: ${priceTerms(channel.platform, price)}`}>
                     Заказать

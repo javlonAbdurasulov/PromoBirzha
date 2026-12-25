@@ -551,3 +551,10 @@
     height: 64px;
   }
 }
+
+/* Персональная цена под общей (ADR 0045) */
+.prices__amount {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}

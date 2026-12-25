@@ -797,6 +797,11 @@ internal sealed partial class AuthService(
                     .SetProperty(p => p.ClosedAt, (DateTimeOffset?)now),
                 cancellationToken);
 
+        // Персональные цены: и те, что дал, и те, что получил (ADR 0045).
+        await db.PersonalPrices
+            .Where(p => p.BloggerUserId == userId || p.CustomerUserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         // Избранное: и своё, и то, где сохранили удалённого блогера (ADR 0037).
         await db.SavedBloggers
             .Where(s => s.UserId == userId || db.BloggerProfiles.Any(p => p.Id == s.BloggerProfileId && p.UserId == userId))

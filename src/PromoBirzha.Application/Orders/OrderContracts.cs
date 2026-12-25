@@ -50,6 +50,26 @@ public enum DisputeDecision
 /// </summary>
 public sealed record CreateOrderRequest(Guid RequestId, Guid ChannelId, AdFormatCode Format, DateOnly PublishOn, string Brief, string? Topic = null);
 
+/// <summary>
+/// Доп к заказу (ADR 0044): что ещё сделать и за сколько. <c>requestId</c> — UUID с клиента: повтор не создаст второй доп.
+/// </summary>
+public sealed record OfferAddonRequest(Guid RequestId, string? Text, MoneyDto? Price);
+
+/// <summary>offered — ждёт ответа; lapsed — заказ ушёл дальше, а ответа не было.</summary>
+[JsonConverter(typeof(CamelCaseEnumConverter<OrderAddonState>))]
+public enum OrderAddonState
+{
+    Offered = 1,
+    Accepted = 2,
+    Declined = 3,
+    Withdrawn = 4,
+    Lapsed = 5,
+}
+
+/// <summary><c>side</c> — кто предложил: отвечает другая сторона.</summary>
+public sealed record OrderAddonResponse(
+    Guid Id, Offers.OfferSide Side, string Text, MoneyDto Price, OrderAddonState State, DateTime CreatedAt, DateTime? AnsweredAt);
+
 public sealed record DeclineOrderRequest(string Reason);
 
 public sealed record CancelOrderRequest(string? Reason);
@@ -80,7 +100,7 @@ public sealed record MessageResponse(
 public sealed record MessagesPageResponse(IReadOnlyList<MessageResponse> Items, bool HasMore);
 
 /// <summary>
-/// Заказ глазами участника. <c>price</c> — полная цена размещения. Если блогер берёт часть наличными (ADR 0021):
+/// Заказ глазами участника. <c>price</c> — полная цена размещения вместе с принятыми допами (<c>addons</c>, по порядку). Если блогер берёт часть наличными (ADR 0021):
 /// <c>cashPart</c> — сколько компания отдаёт ему сама, вне платформы (без гарантии платформы); иначе null.
 /// <c>onlinePart</c> — сколько идёт через сайт: заморожено в эскроу, возвращается и выплачивается только оно.
 /// <c>platformFee</c> — сбор платформы, списывается с баланса блогера. <c>bloggerPayout</c> — сколько в итоге
@@ -136,4 +156,5 @@ public sealed record OrderResponse(
     OrderSideCode? ViewerSide = null,
     Guid? TaskId = null,
     Guid? ChannelId = null,
-    Guid? PitchId = null);
+    Guid? PitchId = null,
+    IReadOnlyList<OrderAddonResponse>? Addons = null);

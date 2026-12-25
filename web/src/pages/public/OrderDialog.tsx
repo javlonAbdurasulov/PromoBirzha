@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { describeError } from '@/features/auth/serverErrors';
+import { priceWithoutAddons } from '@/features/orders/addons';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
 import { freeDays, slotsFor, slotsText } from '@/features/profile/slots';
+import type { ShownPrice } from '@/features/profile/personalPrices';
 import { priceOnline, priceTerms } from '@/features/profile/stats';
 import { ApiError } from '@/shared/api/problem';
 import { toNumber } from '@/shared/api/required';
-import type { Order, PriceInfo, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
+import type { Order, PublicBloggerProfile, PublicChannel } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { formatOnDate, formatWeekdayDayMonth, todayInTashkent } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/money/formatMoney';
@@ -22,7 +24,7 @@ const MAX_DAYS = 60;
 interface OrderDialogProps {
   profile: PublicBloggerProfile;
   channel: PublicChannel;
-  price: PriceInfo;
+  price: ShownPrice;
   /** День, выбранный в большом календаре мест. */
   initialDay?: string;
   /** Повторяем прошлый заказ (ADR 0037): тема и задача — из него, день и цена — сегодняшние. */
@@ -94,11 +96,17 @@ export function OrderDialog({ profile, channel, price, initialDay, previous, onC
           {profile.displayName}: <strong>{priceTerms(channel.platform, price)}</strong> в @{channel.handle}
         </p>
 
+        {price.usual && (
+          <p className="order-dialog__money">
+            Блогер дал вам персональную цену: {formatMoney(price.price)} вместо {formatMoney(price.usual)}.
+          </p>
+        )}
+
         {previous && (
           <p className="order-dialog__money">
             Тема и задача — из заказа {formatOnDate(previous.publishOn)}. Проверьте их: ссылки и промокоды могли устареть.
-            {(previous.price.amount !== price.price.amount || previous.format !== price.format) &&
-              ` Тогда цена была ${formatMoney(previous.price)}, сейчас — ${formatMoney(price.price)}.`}
+            {(priceWithoutAddons(previous).amount !== price.price.amount || previous.format !== price.format) &&
+              ` Тогда цена была ${formatMoney(priceWithoutAddons(previous))}, сейчас — ${formatMoney(price.price)}.`}
           </p>
         )}
 

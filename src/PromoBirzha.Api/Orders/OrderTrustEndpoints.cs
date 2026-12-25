@@ -47,6 +47,42 @@ public static class OrderTrustEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        orders.MapPost("/addons", async (Guid orderId, OfferAddonRequest request, HttpContext http, IOrderService service, CancellationToken ct) =>
+                (await service.OfferAddonAsync(http.User.GetUserId(), orderId, request, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("OfferOrderAddon")
+            .WithSummary("Предложить доп к заказу в работе: что ещё сделать и за сколько. Согласиться должна другая сторона.")
+            .Produces<OrderResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        orders.MapPost("/addons/{addonId:guid}/accept", async (Guid orderId, Guid addonId, HttpContext http, IOrderService service, CancellationToken ct) =>
+                (await service.AcceptAddonAsync(http.User.GetUserId(), orderId, addonId, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("AcceptOrderAddon")
+            .WithSummary("Согласиться на доп: сумма списывается с баланса заказчика и замораживается вместе с заказом.")
+            .Produces<OrderResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        orders.MapPost("/addons/{addonId:guid}/decline", async (Guid orderId, Guid addonId, HttpContext http, IOrderService service, CancellationToken ct) =>
+                (await service.DeclineAddonAsync(http.User.GetUserId(), orderId, addonId, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("DeclineOrderAddon")
+            .Produces<OrderResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        orders.MapPost("/addons/{addonId:guid}/withdraw", async (Guid orderId, Guid addonId, HttpContext http, IOrderService service, CancellationToken ct) =>
+                (await service.WithdrawAddonAsync(http.User.GetUserId(), orderId, addonId, ct)).ToOk())
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithName("WithdrawOrderAddon")
+            .WithSummary("Забрать свой доп, пока на него не ответили.")
+            .Produces<OrderResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         orders.MapGet("/report", async (Guid orderId, HttpContext http, IAdReportService reports, CancellationToken ct) =>
                 (await reports.GetAsync(http.User.GetUserId(), IsStaff(http), orderId, ct)).ToOk())
             .WithName("GetAdReport")

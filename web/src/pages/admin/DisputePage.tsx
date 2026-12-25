@@ -110,6 +110,13 @@ export function DisputePage() {
           <Term label="Формат">{formatLabel(data.platform, data.format)}</Term>
           <Term label="День выхода">{formatWeekdayDayMonth(data.publishOn)}</Term>
           <Term label="Цена">{formatMoney(data.price)}</Term>
+          {(data.addons ?? [])
+            .filter((addon) => addon.state === 'accepted')
+            .map((addon) => (
+              <Term key={addon.id} label="Из них доп">
+                {addon.text}: {formatMoney(addon.price)}
+              </Term>
+            ))}
           {data.cashPart && (
             <>
               <Term label="Через сайт (в споре)">{formatMoney(onlinePart(data))}</Term>

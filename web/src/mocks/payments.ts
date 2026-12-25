@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/schema';
 import { caller, json, problem, str, unauthorized } from './auth';
 import { attachFiles, attachmentOf } from './files';
+import { personalPriceFor, resetPersonalPrices } from './personalPrices';
 import { DEMO_COMPANY_ID, findChannelOwner } from './profiles';
 import { addReview, hasReview, recordDeal, resetTrustMocks } from './trust';
 
@@ -65,6 +66,7 @@ export function resetPaymentMocks(): void {
   methods = ['payme', 'click', 'sandbox'];
   reports = [];
   resetTrustMocks();
+  resetPersonalPrices();
 }
 
 /** Для тестов: на балансе пользователя столько-то сумов. */
@@ -143,6 +145,7 @@ function view(entry: Entry, userId: string): Order {
   const reviewed = side !== null && hasReview(entry.body.id, side);
   return {
     ...entry.body,
+    addons: (entry.body.addons ?? []).map((addon) => (addon.state === 'offered' && entry.body.status !== 'accepted' ? { ...addon, state: 'lapsed' as const } : addon)),
     viewerSide: side ?? 'staff',
     unreadMessages: side === null ? 0 : unread,
     reviewedByMe: reviewed,
@@ -170,6 +173,14 @@ function visible(operation: S['OperationResponse']): boolean {
   if (operation.kind === 'orderRefund') return false;
   if (operation.kind !== 'orderPayment') return true;
   return orders.some((o) => o.body.id === operation.orderId && o.body.status === 'completed');
+}
+
+const addonClosed = () => problem(409, 'addon.wrong_order_status', 'Допы можно предлагать и принимать, пока заказ в работе: после оплаты и до ссылки на пост.');
+const notEnough = () => problem(409, 'payments.insufficient_funds', 'На балансе не хватает денег. Пополните баланс и повторите.');
+
+/** Для тестов и демо: доп в заказе. */
+export function mockAddon(overrides: Partial<S['OrderAddonResponse']> = {}): S['OrderAddonResponse'] {
+  return { id: newId(), side: 'blogger', text: 'Сторис на следующий день', price: money(20_000_000n), state: 'offered', createdAt: now(), answeredAt: null, ...overrides };
 }
 
 export const paymentHandlers = [
@@ -350,7 +361,8 @@ export const paymentHandlers = [
     if (brief.length < 10) return validation('brief', 'Опишите задачу блогеру: от 10 символов.');
 
     // Заявка без денег (ADR 0022): замораживаем, когда блогер примет.
-    const cash = price.cash ? BigInt(price.cash.amount) : 0n;
+    const own = who.user.me.role === 'company' ? personalPriceFor(DEMO_COMPANY_ID, owner.channel.id, format) : null;
+    const cash = price.cash && !own ? BigInt(price.cash.amount) : 0n;
 
     const order: Order = {
       id: newId(),
@@ -364,7 +376,7 @@ export const paymentHandlers = [
       handle: owner.channel.handle,
       channelUrl: owner.channel.url,
       format,
-      ...orderMoney(BigInt(price.price.amount), cash),
+      ...orderMoney(BigInt((own ?? price.price).amount), cash),
       pinHours: price.pinHours,
       keepDays: price.keepDays,
       publishOn: str(body['publishOn']),
@@ -424,6 +436,40 @@ export const paymentHandlers = [
     }
     move(entry.companyUserId, -amount, 'orderPayment', entry.body.id);
     entry.body = { ...entry.body, status: 'accepted', paymentDue: false, payBy: null };
+    return HttpResponse.json(view(entry, found.who.user.me.id));
+  }),
+
+  http.post('/api/orders/:orderId/addons', async ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'any');
+    if ('error' in found) return found.error;
+    const entry = found.order;
+    if (entry.body.status !== 'accepted') return addonClosed();
+    const body = (await request.json()) as S['OfferAddonRequest'];
+    const side = sideOf(entry, found.who.user.me.id) ?? 'company';
+    if (!body.price) return validation('price', 'Укажите сумму больше нуля.');
+    if (side === 'company' && balance(entry.companyUserId) < BigInt(body.price.amount)) return notEnough();
+    const addon: S['OrderAddonResponse'] = { id: newId(), side, text: str(body.text).trim(), price: body.price, state: 'offered', createdAt: now(), answeredAt: null };
+    entry.body = { ...entry.body, addons: [...(entry.body.addons ?? []), addon] };
+    return HttpResponse.json(view(entry, found.who.user.me.id));
+  }),
+
+  http.post('/api/orders/:orderId/addons/:addonId/:action', ({ request, params }) => {
+    const found = withOrder(request, str(params['orderId']), 'any');
+    if ('error' in found) return found.error;
+    const entry = found.order;
+    const addon = (entry.body.addons ?? []).find((item) => item.id === params['addonId']);
+    if (!addon) return problem(404, 'addon.not_found', 'Доп не найден.');
+    if (entry.body.status !== 'accepted') return addonClosed();
+    if (addon.state !== 'offered') return problem(409, 'addon.already_answered', 'На этот доп уже ответили или его забрали — на странице показано, что с ним сейчас.');
+    const state = params['action'] === 'accept' ? 'accepted' : params['action'] === 'decline' ? 'declined' : 'withdrawn';
+    let money = {};
+    if (state === 'accepted') {
+      const amount = BigInt(addon.price.amount);
+      if (balance(entry.companyUserId) < amount) return notEnough();
+      move(entry.companyUserId, -amount, 'orderPayment', entry.body.id);
+      money = orderMoney(BigInt(entry.body.price.amount) + amount, entry.body.cashPart ? BigInt(entry.body.cashPart.amount) : 0n);
+    }
+    entry.body = { ...entry.body, ...money, addons: (entry.body.addons ?? []).map((item) => (item === addon ? { ...item, state, answeredAt: now() } : item)) };
     return HttpResponse.json(view(entry, found.who.user.me.id));
   }),
 
@@ -795,7 +841,7 @@ export function seedDemoOrders(): void {
   mockOrder({ companyName: 'Yashil Bog', publishOn: day(6), respondBy: midnight(day(6)), topic: 'Садовый центр, весенние саженцы' });
   mockOrder({ companyName: 'Toza Suv', status: 'awaitingPayment', publishOn: day(3), payBy: hoursFromNow(20), acceptedAt: ago(0.2) });
   mockOrder({ companyName: 'Shirin Shokolad', status: 'accepted', paymentDue: false, publishOn: day(0), acceptedAt: ago(2) });
-  const planned = mockOrder({ status: 'accepted', paymentDue: false, publishOn: day(4), acceptedAt: ago(1) });
+  const planned = mockOrder({ status: 'accepted', paymentDue: false, publishOn: day(4), acceptedAt: ago(1), addons: [mockAddon(), mockAddon({ side: 'company', text: 'Закреп на сутки дольше', price: money(10_000_000n) })] });
   mockMessage(planned.id, 'company', 'Здравствуйте! Логотип пришлём завтра утром.');
   mockOrder({
     companyName: 'Oltin Choy',

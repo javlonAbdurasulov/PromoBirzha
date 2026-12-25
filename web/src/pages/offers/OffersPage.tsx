@@ -1,18 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { describeError } from '@/features/auth/serverErrors';
 import { offerKeys, offersApi } from '@/features/offers/offersApi';
 import { bloggerName, isOpen, kindLabel, offerDay, offerStatus } from '@/features/offers/offerText';
 import { pitchesApi, pitchKeys } from '@/features/offers/pitchesApi';
 import { pitchStatus, pitchWhere } from '@/features/offers/pitchText';
 import { orderKeys, ordersApi } from '@/features/orders/ordersApi';
+import { formatLabel, PLATFORM_LABEL } from '@/features/profile/labels';
+import { personalPriceKeys, personalPricesApi } from '@/features/profile/personalPrices';
 import { TrustLine } from '@/features/reviews/TrustLine';
 import { ApiError } from '@/shared/api/problem';
-import type { Offer, Pitch } from '@/shared/api/types';
+import type { Offer, PersonalPrice, Pitch } from '@/shared/api/types';
 import { useSession } from '@/shared/auth';
 import { plural } from '@/shared/lib/format';
 import { formatMoney } from '@/shared/money/formatMoney';
-import { Button, EmptyState, ErrorState, Skeleton, useBackState } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, Skeleton, useBackState, useToast } from '@/shared/ui';
+import { PersonalPriceDialog } from './PersonalPriceDialog';
 import { PitchDialog } from './PitchDialog';
 import '../orders/orders.css';
 import '../tasks/tasks.css';
@@ -99,16 +103,18 @@ function Group({ title, items }: { title: string; items: Item[] }) {
 
 const DEALS = { one: 'сделка с вами', few: 'сделки с вами', many: 'сделок с вами' };
 
-/** Компании, с которыми блогер уже работал: им проще всего предложить ещё одну рекламу. */
+/** С кем блогер уже работал: им проще всего предложить ещё одну рекламу или дать свою цену (ADR 0045). */
 function Customers() {
   const back = useBackState('Предложения');
   const orders = useQuery({ queryKey: orderKeys.list, queryFn: ordersApi.list, staleTime: 30_000 });
   const [pitching, setPitching] = useState<{ id: string; name: string } | null>(null);
-  const customers = new Map<string, { name: string; deals: number }>();
+  const [pricing, setPricing] = useState<{ id: string; name: string } | null>(null);
+  const given = useQuery({ queryKey: personalPriceKeys.given, queryFn: personalPricesApi.given });
+  const customers = new Map<string, { name: string; deals: number; blogger: boolean }>();
   for (const order of orders.data ?? []) {
-    if (order.viewerSide !== 'blogger' || order.status !== 'completed' || order.customerIsBlogger) continue;
+    if (order.viewerSide !== 'blogger' || order.status !== 'completed') continue;
     const known = customers.get(order.companyProfileId);
-    customers.set(order.companyProfileId, { name: known?.name ?? order.companyName, deals: (known?.deals ?? 0) + 1 });
+    customers.set(order.companyProfileId, { name: known?.name ?? order.companyName, deals: (known?.deals ?? 0) + 1, blogger: order.customerIsBlogger ?? false });
   }
   if (customers.size === 0) return null;
 
@@ -119,19 +125,62 @@ function Customers() {
         {[...customers].map(([id, customer]) => (
           <li key={id} className="customer-row">
             <span className="customer-row__who">
-              <Link to={`/companies/${id}`} state={back}>
+              <Link to={`/${customer.blogger ? 'bloggers' : 'companies'}/${id}`} state={back}>
                 {customer.name}
               </Link>
               <span>{plural(customer.deals, DEALS)}</span>
             </span>
-            <Button variant="secondary" onClick={() => setPitching({ id, name: customer.name })} aria-label={`Предложить рекламу: ${customer.name}`}>
-              Предложить рекламу
-            </Button>
+            <span className="customer-row__actions">
+              {!customer.blogger && (
+                <Button variant="secondary" onClick={() => setPitching({ id, name: customer.name })} aria-label={`Предложить рекламу: ${customer.name}`}>
+                  Предложить рекламу
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => setPricing({ id, name: customer.name })} aria-label={`Персональная цена: ${customer.name}`}>
+                Персональная цена
+              </Button>
+            </span>
+            <GivenPrices prices={(given.data ?? []).filter((price) => price.customerProfileId === id)} name={customer.name} />
           </li>
         ))}
       </ul>
+      {pricing && <PersonalPriceDialog customerId={pricing.id} name={pricing.name} onClose={() => setPricing(null)} />}
       {pitching && <PitchDialog companyProfileId={pitching.id} companyName={pitching.name} onClose={() => setPitching(null)} />}
     </section>
+  );
+}
+
+function GivenPrices({ prices, name }: { prices: PersonalPrice[]; name: string }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const remove = useMutation({
+    mutationFn: (id: string) => personalPricesApi.remove(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: personalPriceKeys.given });
+      toast.show(`${name} снова видит цену из прайса.`, 'success');
+    },
+    onError: (error) => toast.show(describeError(error), 'error'),
+  });
+  if (prices.length === 0) return null;
+  return (
+    <ul className="given-prices" aria-label={`Персональные цены: ${name}`}>
+      {prices.map((price) => {
+        const what = `${formatLabel(price.platform, price.format)}, ${PLATFORM_LABEL[price.platform]} @${price.handle}`;
+        return (
+          <li key={price.id}>
+            <span>
+              {what}: <strong>{formatMoney(price.price)}</strong>
+              <span className="given-prices__note">
+                {price.active ? `в прайсе ${price.listPrice ? formatMoney(price.listPrice) : '—'}` : price.listPrice ? 'не действует: в прайсе уже не дороже' : 'не действует: формата нет в прайсе'}
+              </span>
+            </span>
+            <Button variant="ghost" loading={remove.isPending && remove.variables === price.id} loadingLabel="Убираем" onClick={() => remove.mutate(price.id)} aria-label={`Убрать персональную цену: ${name}, ${what}`}>
+              Убрать
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

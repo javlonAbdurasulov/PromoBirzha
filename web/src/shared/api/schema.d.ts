@@ -138,6 +138,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/my-prices/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Персональные цены этого блогера для смотрящего. Нет — пустой список. */
+        get: operations["GetMyPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/audit": {
         parameters: {
             query?: never;
@@ -1411,6 +1428,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{orderId}/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Предложить доп к заказу в работе: что ещё сделать и за сколько. Согласиться должна другая сторона. */
+        post: operations["OfferOrderAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/addons/{addonId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Согласиться на доп: сумма списывается с баланса заказчика и замораживается вместе с заказом. */
+        post: operations["AcceptOrderAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/addons/{addonId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclineOrderAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{orderId}/addons/{addonId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Забрать свой доп, пока на него не ответили. */
+        post: operations["WithdrawOrderAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{orderId}/report": {
         parameters: {
             query?: never;
@@ -1894,6 +1978,41 @@ export interface paths {
         /** Отказаться. Можно и не в свою очередь: названные условия перестают действовать. */
         post: operations["DeclinePitch"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/personal-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Персональные цены, которые блогер дал своим заказчикам. */
+        get: operations["GetPersonalPrices"];
+        /** Назначить или изменить цену заказчику, у которого есть завершённый заказ. Ниже прайса. */
+        put: operations["SetPersonalPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blogger/personal-prices/{priceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Убрать персональную цену: дальше заказчик платит по прайсу. Уже отправленные заявки не меняются. */
+        delete: operations["RemovePersonalPrice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2778,6 +2897,12 @@ export interface components {
             /** Format: date */
             lastOrderOn: null | string;
         };
+        MyPriceResponse: {
+            /** Format: uuid */
+            channelId: string;
+            format: components["schemas"]["AdFormatCode"];
+            price: components["schemas"]["MoneyDto"];
+        };
         NewcomerResponse: {
             blogger: components["schemas"]["BloggerHighlightResponse"];
             /** Format: date */
@@ -2813,6 +2938,12 @@ export interface components {
             hasMore: boolean;
             /** Format: int32 */
             unread: number | string;
+        };
+        OfferAddonRequest: {
+            /** Format: uuid */
+            requestId: string;
+            text: null | string;
+            price: null | components["schemas"]["MoneyDto"];
         };
         OfferBloggerResponse: {
             /** Format: uuid */
@@ -2898,6 +3029,20 @@ export interface components {
             /** Format: int32 */
             pageSize: number | string;
         };
+        OrderAddonResponse: {
+            /** Format: uuid */
+            id: string;
+            side: components["schemas"]["OfferSide"];
+            text: string;
+            price: components["schemas"]["MoneyDto"];
+            state: components["schemas"]["OrderAddonState"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            answeredAt: null | string;
+        };
+        /** @enum {unknown} */
+        OrderAddonState: "offered" | "accepted" | "declined" | "withdrawn" | "lapsed";
         OrderResponse: {
             /** Format: uuid */
             id: string;
@@ -2960,6 +3105,7 @@ export interface components {
             channelId?: null | string;
             /** Format: uuid */
             pitchId?: null | string;
+            addons?: null | components["schemas"]["OrderAddonResponse"][];
         };
         /** @enum {unknown} */
         OrderSideCode: "company" | "blogger" | "staff" | null;
@@ -3064,6 +3210,20 @@ export interface components {
             url: string;
             current: components["schemas"]["ChannelStatsResponse"];
             review: components["schemas"]["StatsReviewResponse"];
+        };
+        PersonalPriceResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerProfileId: string;
+            /** Format: uuid */
+            channelId: string;
+            platform: components["schemas"]["PlatformCode"];
+            handle: string;
+            format: components["schemas"]["AdFormatCode"];
+            price: components["schemas"]["MoneyDto"];
+            listPrice: null | components["schemas"]["MoneyDto"];
+            active: boolean;
         };
         PitchResponse: {
             /** Format: uuid */
@@ -3422,6 +3582,14 @@ export interface components {
         SetMediaRequest: {
             /** Format: uuid */
             fileId: null | string;
+        };
+        SetPersonalPriceRequest: {
+            /** Format: uuid */
+            customerProfileId: string;
+            /** Format: uuid */
+            channelId: string;
+            format: components["schemas"]["AdFormatCode"];
+            price: null | components["schemas"]["MoneyDto"];
         };
         SetPrimaryChannelRequest: {
             /** Format: uuid */
@@ -3886,6 +4054,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPriceResponse"][];
                 };
             };
         };
@@ -7394,6 +7584,182 @@ export interface operations {
             };
         };
     };
+    OfferOrderAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferAddonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptOrderAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                addonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeclineOrderAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                addonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawOrderAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                addonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetAdReport: {
         parameters: {
             query?: never;
@@ -8710,6 +9076,106 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPersonalPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalPriceResponse"][];
+                };
+            };
+        };
+    };
+    SetPersonalPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPersonalPriceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalPriceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemovePersonalPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                priceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

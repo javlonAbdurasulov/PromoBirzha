@@ -621,6 +621,9 @@ export function ownBloggerFor(request: Request): { error: Response } | { profile
   return { profile: own.get(who.userId) ?? null };
 }
 
+/** Telegram демо-блогера — для персональной цены в тестах и демо. */
+export const demoTelegramId = (): string => demo.channels.find((c) => c.platform === 'telegram')?.id ?? '';
+
 /** Для заглушки заказов: чей канал. Демо-профиль Дилнозы «принадлежит» blogger@example.com. */
 export function findChannelOwner(channelId: string): { profile: OwnProfile; channel: OwnChannel; userId: string } | null {
   for (const [userId, profile] of own) {
