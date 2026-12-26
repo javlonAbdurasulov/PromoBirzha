@@ -45,15 +45,22 @@ export function embedOf(url: string): Embed | null {
 export const INSTAGRAM_HEAD = 54;
 export const INSTAGRAM_FOOT = 154;
 
+/** Вертикальный рилс Instagram рисует в кадре 4:5 с полосами по бокам: само видео занимает эту долю ширины. */
+export const INSTAGRAM_TALL = 1.25;
+
 /**
- * Сколько пикселей окна Instagram показать, чтобы низ не попал. Рилс Instagram рисует 4:5; фото и горизонтальное видео —
- * ниже, тогда верим высоте, которую сообщило окно. Разница до 40 px — это скрытые автором лайки, видео не режем.
+ * Высота кадра относительно ширины — по высоте, которую сообщило окно: белый низ в кадр не входит.
+ * Разница до 40 px с 4:5 — это скрытые автором лайки, видео не режем. Фото и горизонтальное видео ниже.
  */
-export function instagramVisible(width: number, reported: number | null): number {
-  const full = Math.round(INSTAGRAM_HEAD + width * 1.25);
-  if (reported === null) return full;
-  const visible = Math.round(reported - INSTAGRAM_FOOT);
-  return visible < full - 40 && visible > INSTAGRAM_HEAD + 80 ? visible : full;
+export function instagramRatio(width: number, reported: number): number {
+  const frame = reported - INSTAGRAM_HEAD - INSTAGRAM_FOOT;
+  return width <= 0 || frame >= width * INSTAGRAM_TALL - 40 || frame < 80 ? INSTAGRAM_TALL : frame / width;
+}
+
+/** Обложка с YouTube по номеру ролика; запасная есть у любого видео. */
+export function youTubeCover(url: string): { src: string; fallback: string } | null {
+  const id = youTubeId(url);
+  return id ? { src: `https://i.ytimg.com/vi/${id}/hq720.jpg`, fallback: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` } : null;
 }
 
 /** Высота, которую окно Instagram или Telegram сообщает странице. null — сообщение о другом. */

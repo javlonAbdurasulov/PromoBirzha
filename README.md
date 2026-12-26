@@ -246,7 +246,8 @@ npm run build          # продовая сборка в web/dist
 |---|---|
 | Ссылки Instagram, TikTok, YouTube и Telegram открываются на сайте, чужие и короткие — нет | `features/profile/embeds.test.ts` |
 | Низ окна Instagram не виден, видео не обрезано | там же, замер настоящего окна 26.12 |
-| До нажатия чужих окон нет; комментарий, кнопка, листание | `pages/public/public.test.tsx` |
+| Чужие окна — только на вкладке «Работы»; комментарий, кнопка, листание | `pages/public/public.test.tsx` |
+| Обложка с площадки в форме видео, без обрезки; видео Instagram играет с одного нажатия, после закрытия замолкает | `pages/public/works.test.tsx` |
 | Комментарий необязателен, до 300 символов | `PortfolioDomainTests`, `PortfolioTests`, `pages/blogger/stats.test.tsx` |
 | На андроиде кнопка просит приложение Instagram | `features/profile/embeds.test.ts` |
 

@@ -82,14 +82,18 @@ describe('публичный профиль блогера', () => {
     expect(within(story).getByText('Evos, Safia, Korzinka')).toBeInTheDocument();
     expect(within(story).queryByText('Как работаю')).not.toBeInTheDocument();
 
+    // Пока вкладку «Работы» не открыли, чужих окон на странице нет.
+    expect(document.querySelector('iframe')).toBeNull();
     await user.click(screen.getByRole('tab', { name: /^Работы/ }));
     const works = screen.getByRole('region', { name: 'Лучшие работы' });
     const items = within(works).getAllByRole('listitem');
     expect(within(items[0] as HTMLElement).getByText(/^Сделка через сайт, ноябрь 2026/)).toBeInTheDocument();
     expect(within(items[0] as HTMLElement).getByText(/Заказчик хотел показать новое меню/)).toBeInTheDocument();
-    // Просмотры со слов блогера у работ больше не показываем, а до нажатия чужих окон на странице нет.
+    // Просмотры со слов блогера у работ больше не показываем.
     expect(within(works).queryByText(/просмотров/)).not.toBeInTheDocument();
-    expect(document.querySelector('iframe')).toBeNull();
+    // Обложку берём с площадки: кадр YouTube и сам пост Telegram.
+    expect(items[1]?.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg');
+    expect(items[0]?.querySelector('iframe')).toHaveAttribute('src', expect.stringContaining('t.me/dilnoza_eats/1520'));
 
     await user.click(within(works).getByRole('button', { name: 'Смотреть: Обзор уличной еды Чорсу, YouTube' }));
     let viewer = screen.getByRole('dialog', { name: 'Работа 2 из 2, YouTube' });

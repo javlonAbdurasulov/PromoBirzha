@@ -67,7 +67,7 @@ function AddWork() {
       queryClient.setQueryData<PortfolioItem[]>(portfolioKeys.own, (list) => [...(list ?? []), item]);
       setUrl('');
       setCaption('');
-      toast.show('Работа добавлена. Поставьте обложку — кадр из видео.', 'success');
+      toast.show('Работа добавлена. Заказчик уже видит её в вашем профиле.', 'success');
     },
     onError: (failure) => setError(describeError(failure)),
   });
@@ -132,7 +132,11 @@ function OwnWork({ item }: { item: PortfolioItem }) {
         purpose="portfolioCover"
         shape="square"
         title="Обложка"
-        hint="Кадр из видео. Лучше вертикальный: так обложка видна целиком."
+        hint={
+          item.platform === 'tikTok'
+            ? 'Кадр из видео, лучше вертикальный. У TikTok обложка сама не появится — поставьте свою.'
+            : `Можно не ставить: в профиле обложка возьмётся из ${PLATFORM_LABEL[item.platform]}. Свою — той же формы, что и видео.`
+        }
         currentUrl={item.coverUrl}
         placeholder={<span className="portfolio-own__placeholder">{PLATFORM_LABEL[item.platform]}</span>}
         save={async (fileId) => {
