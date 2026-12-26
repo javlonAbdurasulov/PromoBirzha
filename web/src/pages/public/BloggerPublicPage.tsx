@@ -450,13 +450,17 @@ function SlotsCalendar({
   onClose: () => void;
   onOrder: ((channel: PublicChannel, price: PriceInfo, day: string) => void) | undefined;
 }) {
-  const options = channels.flatMap((channel) =>
-    channel.prices.map((price) => ({ key: `${channel.id}:${price.format}`, channel, price })),
+  // Площадка без цены тоже в списке: иначе кажется, что аккаунт пропал. Мест у неё нет — показываем только свободные дни.
+  const options = channels.flatMap((channel): { key: string; channel: PublicChannel; price: PriceInfo | null }[] =>
+    channel.prices.length > 0
+      ? channel.prices.map((price) => ({ key: `${channel.id}:${price.format}`, channel, price }))
+      : [{ key: channel.id, channel, price: null }],
   );
-  const [key, setKey] = useState((options.find((option) => option.channel.id === channelId) ?? options[0])?.key ?? '');
+  const [key, setKey] = useState((options.find((option) => option.channel.id === channelId) ?? options.find((option) => option.price) ?? options[0])?.key ?? '');
   const chosen = options.find((option) => option.key === key) ?? options[0];
-  const slots = chosen ? slotsFor(profile, chosen.channel.id, chosen.price, today) : new Map<string, DaySlots>();
-  const free = new Set(freeDays(slots));
+  const price = chosen?.price;
+  const slots = chosen && price ? slotsFor(profile, chosen.channel.id, price, today) : new Map<string, DaySlots>();
+  const free = new Set(price ? freeDays(slots) : [...expandRanges(chosen?.channel.availability ?? profile.availability)].filter((day) => day >= today));
 
   return (
     <Modal open wide title="Свободные места по дням" onClose={onClose}>
@@ -466,26 +470,31 @@ function SlotsCalendar({
           value={chosen?.key ?? ''}
           options={options.map((option) => ({
             value: option.key,
-            label: `@${option.channel.handle} · ${formatLabel(option.channel.platform, option.price.format)} — до ${toNumber(option.price.dailyLimit) ?? 1} в день${hasSpecialDays(option.price) ? ', в некоторые дни по-другому' : ''}`,
+            label: `${PLATFORM_LABEL[option.channel.platform]} @${option.channel.handle} · ${
+              option.price
+                ? `${formatLabel(option.channel.platform, option.price.format)} — до ${toNumber(option.price.dailyLimit) ?? 1} в день${hasSpecialDays(option.price) ? ', в некоторые дни по-другому' : ''}`
+                : 'цена не указана'
+            }`,
           }))}
           onChange={(event) => setKey(event.target.value)}
         />
         <p className="public__muted">
-          Под датой — сколько реклам этого формата блогер ещё может взять в этот день из своего лимита.
-          {onOrder ? ' Щёлкните по дню со свободными местами, чтобы отправить заявку.' : ''}
+          {price
+            ? `Под датой — сколько реклам этого формата блогер ещё может взять в этот день из своего лимита.${onOrder ? ' Щёлкните по дню со свободными местами, чтобы отправить заявку.' : ''}`
+            : 'Блогер не указал цену для этой площадки, поэтому заказать рекламу в ней пока нельзя. Ниже — дни, которые он отметил свободными.'}
         </p>
         {chosen && (
           <MonthCalendar
             today={today}
             lastDay={addDays(today, 365)}
             free={free}
-            slots={slots}
+            {...(price && { slots })}
             large
             months={2}
             initialMonth={month}
             {...(highlight && { selected: new Set([highlight]) })}
-            label={`Места по дням: @${chosen.channel.handle}, ${formatLabel(chosen.channel.platform, chosen.price.format)}`}
-            {...(onOrder && { onPick: (day: string) => onOrder(chosen.channel, chosen.price, day) })}
+            label={`${price ? 'Места по дням' : 'Свободные даты'}: ${PLATFORM_LABEL[chosen.channel.platform]} @${chosen.channel.handle}${price ? `, ${formatLabel(chosen.channel.platform, price.format)}` : ''}`}
+            {...(onOrder && price && { onPick: (day: string) => onOrder(chosen.channel, price, day) })}
           />
         )}
       </div>
