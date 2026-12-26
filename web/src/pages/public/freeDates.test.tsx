@@ -62,4 +62,29 @@ describe('свободные даты в профиле блогера', () => {
     const month = within(big).getByRole('region', { name: third });
     expect(month.querySelector('.is-selected')).not.toBeNull();
   });
+
+  it('площадка без цены не пропадает из большого календаря: видно, почему её нельзя заказать, и её свободные дни', async () => {
+    const user = userEvent.setup();
+    const profile = bloggerFreeFromToday();
+    const [telegram] = profile.channels;
+    if (!telegram) throw new Error('Нет площадки');
+    const today = todayInTashkent();
+    mockOwnProfile('0190f7a4-0000-7000-8000-0000000000f1', {
+      ...profile,
+      channels: [
+        telegram,
+        { ...telegram, id: '0190f7a4-3333-7000-8000-0000000000f3', platform: 'instagram', handle: 'no_price', url: 'https://www.instagram.com/no_price', prices: [], availability: [{ from: addDays(today, 1), to: addDays(today, 1) }] },
+      ],
+    });
+    renderApp(`/bloggers/${profile.id}?tab=prices`);
+
+    await user.click(await screen.findByRole('button', { name: 'Развернуть: места по дням' }));
+    const big = await screen.findByRole('dialog', { name: 'Свободные места по дням' });
+    const list = within(big).getByLabelText('Площадка и формат');
+    // Открывается на площадке с ценой, но видны все.
+    expect(within(big).getByRole('option', { name: /^Telegram @free_today · Пост в канале — до 2 в день/, selected: true })).toBeInTheDocument();
+    await user.selectOptions(list, within(big).getByRole('option', { name: 'Instagram @no_price · цена не указана' }));
+    expect(within(big).getByText(/Блогер не указал цену для этой площадки/)).toBeInTheDocument();
+    expect(within(big).getAllByRole('img', { name: /, свободно$/ }).length + within(big).queryAllByRole('button', { name: /, свободно$/ }).length).toBe(1);
+  });
 });
