@@ -73,7 +73,8 @@ describe('отчёт по рекламе', () => {
     await user.click(screen.getByRole('link', { name: 'Открыть отчёт' }));
     const sheet = await screen.findByRole('article', { name: 'Отчёт' });
     expect(plain(sheet.textContent)).toContain('12 480 просмотров');
-    expect(document.title).toContain(`@${order.handle}`);
+    // Заголовок ставит эффект — сразу после появления отчёта, а не вместе с ним.
+    await waitFor(() => expect(document.title).toContain(`@${order.handle}`));
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     await user.click(screen.getByRole('button', { name: 'Сохранить в PDF' }));
     expect(print).toHaveBeenCalledOnce();
