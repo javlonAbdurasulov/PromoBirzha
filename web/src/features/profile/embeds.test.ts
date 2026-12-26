@@ -1,4 +1,4 @@
-import { appLink, embedOf, instagramVisible, reportedHeight } from './embeds';
+import { appLink, embedOf, instagramRatio, reportedHeight, youTubeCover } from './embeds';
 
 const REEL = 'https://www.instagram.com/reel/DhIWvC7o9eh/?igsh=abc';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
@@ -25,13 +25,20 @@ describe('окно площадки по ссылке', () => {
 });
 
 it('низ окна Instagram не виден, а видео не обрезано', () => {
-  // Замер настоящего окна 26.12: ширина 360 — высота 658, видно 504.
-  expect(instagramVisible(360, null)).toBe(504);
-  expect(instagramVisible(360, 658)).toBe(504);
+  // Замер настоящего окна 26.12: ширина 360 — высота 658, из них видео 450.
+  expect(instagramRatio(360, 658)).toBe(1.25);
   // Автор скрыл лайки — окно ниже, но видео того же размера.
-  expect(instagramVisible(360, 634)).toBe(504);
+  expect(instagramRatio(360, 634)).toBe(1.25);
   // Горизонтальное видео.
-  expect(instagramVisible(360, 410)).toBe(256);
+  expect(instagramRatio(360, 54 + 202.5 + 154)).toBeCloseTo(9 / 16);
+  // Окно ещё не разложилось.
+  expect(instagramRatio(0, 658)).toBe(1.25);
+  expect(instagramRatio(360, 100)).toBe(1.25);
+});
+
+it('обложка YouTube берётся по ссылке', () => {
+  expect(youTubeCover('https://youtu.be/dQw4w9WgXcQ')?.src).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg');
+  expect(youTubeCover(REEL)).toBeNull();
 });
 
 it('высоту берём только из сообщений о размере', () => {

@@ -50,7 +50,10 @@ function Gallery({ urls, name }: { urls: string[]; name: string }) {
       {current && open !== null && (
         <Modal open wide title={`${name}: картинка ${open + 1} из ${urls.length}`} onClose={() => setOpen(null)}>
           <div className="public-gallery__view">
-            <img src={current} alt={`Картинка ${open + 1} из галереи аккаунта`} />
+            <div className="public-gallery__stage">
+              <img className="public-gallery__blur" src={current} alt="" />
+              <img src={current} alt={`Картинка ${open + 1} из галереи аккаунта`} />
+            </div>
             {urls.length > 1 && (
               <div className="public-gallery__nav">
                 <button type="button" className="btn btn--ghost" onClick={() => setOpen((open - 1 + urls.length) % urls.length)} aria-label="Предыдущая картинка">

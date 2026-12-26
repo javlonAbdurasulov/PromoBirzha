@@ -282,8 +282,10 @@
   color: var(--color-text-2);
 }
 .public-works {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Одна высота, ширина — по форме видео: горизонтальное и вертикальное рядом, без обрезки и полос. */
+  --tile: min(450px, calc((100vw - 96px) / 2.35));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
@@ -293,12 +295,13 @@
   display: grid;
   align-content: start;
   gap: var(--space-2);
+  width: calc(var(--tile) * var(--shape));
 }
 .public-work__media {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--shape);
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -337,10 +340,60 @@
   color: #0b6257;
   transition: transform var(--duration-fast) var(--ease-out);
 }
+/* Окно Instagram в карточке: видно только кадр из видео. Открыто — то же окно поверх просмотра. */
+.live-work {
+  position: absolute;
+  overflow: hidden;
+  background: #000;
+}
+.live-work--open {
+  z-index: 61;
+  border-radius: var(--radius-card);
+}
+.live-work iframe {
+  position: absolute;
+  border: 0;
+}
+.public-work__own,
+.public-work__platform {
+  pointer-events: none;
+}
+.public-work__own {
+  position: absolute;
+  inset: 0;
+}
+.public-work__expand {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(22 28 45 / 80%);
+  color: inherit;
+  cursor: pointer;
+}
+/* Пост Telegram как обложка: уменьшен, нажатие достаётся карточке. */
+.public-work__post {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  width: 160%;
+  height: 150%;
+  border: 0;
+  transform: scale(0.625);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
 .public-work__media:hover .public-work__play {
   transform: scale(1.08);
 }
 .public-work__media:focus-visible,
+.public-work__expand:focus-visible,
 .viewer__round:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
@@ -364,25 +417,28 @@
 }
 @media (max-width: 800px) {
   .public-works {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+  .public-work {
+    width: auto;
+  }
+  .public-work--wide {
+    grid-column: 1 / -1;
   }
 }
 
 /* Просмотр работы поверх профиля (ADR 0046). Тёмный в обеих темах, как кинозал. Размер окна считаем от высоты экрана: видео видно целиком. */
 .viewer {
   --stage: calc(100dvh - 80px);
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: rgb(13 19 34 / 98%);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  /* Чистый чёрный: полосы, которые Instagram добавляет по бокам видео, сливаются с фоном. */
+  background: #000;
   color: #fff;
-}
-.viewer::backdrop {
-  background: none;
 }
 .viewer__stage {
   display: flex;
@@ -606,10 +662,25 @@
   gap: var(--space-3);
   justify-items: center;
 }
-.public-gallery__view img {
-  max-width: 100%;
-  max-height: 70vh;
+/* Рамка одного размера для всех картинок; по краям — та же картинка размыто, а не пустые полосы. */
+.public-gallery__stage {
+  position: relative;
+  width: 100%;
+  height: min(68dvh, 640px, 130vw);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+.public-gallery__stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+.public-gallery__stage .public-gallery__blur {
+  object-fit: cover;
+  filter: blur(28px) brightness(0.7);
+  transform: scale(1.3);
 }
 .public-gallery__nav {
   display: flex;
