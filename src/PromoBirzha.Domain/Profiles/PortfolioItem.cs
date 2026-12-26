@@ -4,15 +4,14 @@ using PromoBirzha.SharedKernel;
 namespace PromoBirzha.Domain.Profiles;
 
 /// <summary>
-/// Работа в портфолио блогера (ADR 0029): ссылка на пост, рилс или видео одной из площадок, подпись и обложка.
+/// Работа в портфолио блогера (ADR 0029): ссылка на пост, рилс или видео одной из площадок, комментарий блогера и обложка.
 /// Работа из сделки на сайте (<see cref="OrderId"/>) отмечается «подтверждено сделкой»: ссылку на пост
 /// приняла компания, а не только блогер написал. Отдельный агрегат: профиль не тянет портфолио при каждой загрузке.
 /// </summary>
 public sealed class PortfolioItem : Entity
 {
     public const int MaxItems = 9;
-    public const int CaptionMinLength = 2;
-    public const int CaptionMaxLength = 150;
+    public const int CaptionMaxLength = 300;
     public const int UrlMaxLength = 300;
     public const long MaxViews = 10_000_000_000;
 
@@ -38,6 +37,7 @@ public sealed class PortfolioItem : Entity
 
     public Platform Platform { get; private set; }
 
+    /// <summary>Комментарий блогера: что хотел заказчик, как снимали (ADR 0046). Пусто — не написал.</summary>
     public string Caption { get; private set; } = string.Empty;
 
     /// <summary>Просмотры этой публикации со слов блогера; null — не указаны.</summary>
@@ -74,13 +74,13 @@ public sealed class PortfolioItem : Entity
     /// <summary>Работа из завершённой сделки: ссылку и площадку берём из заказа. Что заказ свой и завершён — проверяет вызывающий код.</summary>
     public static Result<PortfolioItem> FromOrder(Guid profileId, Guid orderId, string publicationUrl, Platform platform, DateOnly dealOn, string? caption, DateTimeOffset now)
     {
-        var details = ValidateDetails(string.IsNullOrWhiteSpace(caption) ? "Реклама через сайт" : caption, null);
+        var details = ValidateDetails(caption, null);
         return details.IsFailure
             ? Result.Failure<PortfolioItem>(details.Error)
             : Result.Success(new PortfolioItem(profileId, publicationUrl, platform, details.Value.Caption, null, orderId, dealOn, now));
     }
 
-    /// <summary>Подпись и просмотры можно менять; ссылку — нет (у работы из сделки она подтверждена).</summary>
+    /// <summary>Комментарий и просмотры можно менять; ссылку — нет (у работы из сделки она подтверждена).</summary>
     public Result Update(string? caption, long? views)
     {
         var details = ValidateDetails(caption, views);
@@ -113,7 +113,7 @@ public sealed class PortfolioItem : Entity
     private static Result<(string Caption, long? Views)> ValidateDetails(string? caption, long? views)
     {
         var text = caption?.Trim() ?? string.Empty;
-        if (text.Length is < CaptionMinLength or > CaptionMaxLength)
+        if (text.Length > CaptionMaxLength)
         {
             return Result.Failure<(string, long?)>(ProfileErrors.PortfolioCaptionInvalid);
         }

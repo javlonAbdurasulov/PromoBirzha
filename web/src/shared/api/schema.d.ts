@@ -2327,7 +2327,7 @@ export interface components {
         };
         AddPortfolioItemRequest: {
             url: string;
-            caption: string;
+            caption?: null | string;
             /** Format: int64 */
             views?: null | number | string;
         };
@@ -3778,7 +3778,7 @@ export interface components {
             otpauthUri: string;
         };
         UpdatePortfolioItemRequest: {
-            caption: string;
+            caption?: null | string;
             /** Format: int64 */
             views?: null | number | string;
         };

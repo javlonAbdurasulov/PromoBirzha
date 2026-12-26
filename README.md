@@ -240,6 +240,16 @@ npm run build          # продовая сборка в web/dist
 | Логотип компании | `pages/company/company.test.tsx` |
 | Закрытый файл открывается только по короткой ссылке (`/api/files/{id}/link`): сторона заказа — да, чужой — 404, без входа — 401 | `FilesTests.A_chat_attachment_…` |
 
+## Definition of Done: работы блогера по ссылке (ADR 0046)
+
+| Пункт | Чем подтверждается |
+|---|---|
+| Ссылки Instagram, TikTok, YouTube и Telegram открываются на сайте, чужие и короткие — нет | `features/profile/embeds.test.ts` |
+| Низ окна Instagram не виден, видео не обрезано | там же, замер настоящего окна 26.12 |
+| До нажатия чужих окон нет; комментарий, кнопка, листание | `pages/public/public.test.tsx` |
+| Комментарий необязателен, до 300 символов | `PortfolioDomainTests`, `PortfolioTests`, `pages/blogger/stats.test.tsx` |
+| На андроиде кнопка просит приложение Instagram | `features/profile/embeds.test.ts` |
+
 ## Definition of Done: допы к заказу и персональная цена (ADR 0044, 0045)
 
 | Пункт | Чем подтверждается |

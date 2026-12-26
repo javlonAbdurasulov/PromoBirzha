@@ -71,7 +71,7 @@ describe('публичный профиль блогера', () => {
     server.events.removeAllListeners();
   });
 
-  it('язык контента, лучшие работы с отметкой сделки и плеером YouTube по нажатию, блоки о себе', async () => {
+  it('язык контента, лучшие работы: отметка сделки, комментарий, видео поверх страницы по нажатию, блоки о себе', async () => {
     const user = userEvent.setup();
     renderApp(`/bloggers/${DEMO_BLOGGER_ID}`);
 
@@ -86,11 +86,21 @@ describe('публичный профиль блогера', () => {
     const works = screen.getByRole('region', { name: 'Лучшие работы' });
     const items = within(works).getAllByRole('listitem');
     expect(within(items[0] as HTMLElement).getByText(/^Сделка через сайт, ноябрь 2026/)).toBeInTheDocument();
-    expect(within(items[1] as HTMLElement).getByText('≈ 45 тыс. просмотров — со слов блогера')).toBeInTheDocument();
-    expect(within(works).queryByTitle('Обзор уличной еды Чорсу')).not.toBeInTheDocument();
+    expect(within(items[0] as HTMLElement).getByText(/Заказчик хотел показать новое меню/)).toBeInTheDocument();
+    // Просмотры со слов блогера у работ больше не показываем, а до нажатия чужих окон на странице нет.
+    expect(within(works).queryByText(/просмотров/)).not.toBeInTheDocument();
+    expect(document.querySelector('iframe')).toBeNull();
 
-    await user.click(within(works).getByRole('button', { name: 'Смотреть: Обзор уличной еды Чорсу' }));
-    expect(within(works).getByTitle('Обзор уличной еды Чорсу')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+    await user.click(within(works).getByRole('button', { name: 'Смотреть: Обзор уличной еды Чорсу, YouTube' }));
+    let viewer = screen.getByRole('dialog', { name: 'Работа 2 из 2, YouTube' });
+    expect(within(viewer).getByTitle('Обзор уличной еды Чорсу')).toHaveAttribute('src', expect.stringContaining('youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+    expect(within(viewer).getByRole('link', { name: 'Посмотреть в YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+    await user.click(within(viewer).getByRole('button', { name: 'Следующая работа' }));
+    viewer = screen.getByRole('dialog', { name: 'Работа 1 из 2, Telegram' });
+    expect(viewer.querySelector('iframe')).toHaveAttribute('src', 'https://t.me/dilnoza_eats/1520?embed=1&dark=1');
+    await user.click(within(viewer).getByRole('button', { name: 'Закрыть' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('вкладки: аудитория с пометкой, откуда цифры; пример к цене; вкладка в адресе', async () => {

@@ -298,7 +298,7 @@ public sealed record SetAudienceRequest(AudienceDto? Audience);
 
 /// <summary>
 /// Работа в портфолио. <c>fromDeal</c> — взята из завершённой сделки на сайте (<c>dealOn</c> — день завершения):
-/// ссылку на пост приняла компания. <c>views</c> — просмотры публикации со слов блогера.
+/// ссылку на пост приняла компания. <c>caption</c> — комментарий блогера, пустая строка — не написал. <c>views</c> — просмотры публикации со слов блогера.
 /// </summary>
 public sealed record PortfolioItemResponse(
     Guid Id,
@@ -311,12 +311,12 @@ public sealed record PortfolioItemResponse(
     DateOnly? DealOn);
 
 /// <summary>Своя работа: ссылка https на пост, рилс или видео в Telegram, Instagram, TikTok или YouTube.</summary>
-public sealed record AddPortfolioItemRequest(string Url, string Caption, long? Views = null);
+public sealed record AddPortfolioItemRequest(string Url, string? Caption = null, long? Views = null);
 
-/// <summary>Изменить подпись и просмотры. Ссылку не меняют — проще удалить и добавить заново.</summary>
-public sealed record UpdatePortfolioItemRequest(string Caption, long? Views = null);
+/// <summary>Изменить комментарий и просмотры. Ссылку не меняют — проще удалить и добавить заново.</summary>
+public sealed record UpdatePortfolioItemRequest(string? Caption = null, long? Views = null);
 
-/// <summary>Работа из своей завершённой сделки. <c>caption</c> не указан — «Реклама через сайт».</summary>
+/// <summary>Работа из своей завершённой сделки. <c>caption</c> — комментарий, необязательно.</summary>
 public sealed record AddDealToPortfolioRequest(Guid OrderId, string? Caption = null);
 
 /// <summary>

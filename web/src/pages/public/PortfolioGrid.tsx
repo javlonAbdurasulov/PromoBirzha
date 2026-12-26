@@ -1,86 +1,40 @@
-import { BadgeCheck, ExternalLink, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useState } from 'react';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
-import { youTubeId } from '@/features/profile/portfolioApi';
-import { toNumber } from '@/shared/api/required';
 import type { PortfolioItem, ProfileStory } from '@/shared/api/types';
-import { formatCompact, compactWord } from '@/shared/lib/format';
-
-const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'просмотров' };
-const monthYear = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
+import { DealMark } from './DealMark';
+import { WorkViewer } from './WorkViewer';
 
 /**
- * «Лучшие работы» в профиле (ADR 0029). Плеер YouTube открывается только по нажатию — страница не тянет
- * чужие скрипты заранее; остальные площадки открываются у себя. Работы из сделок — с отметкой.
+ * «Лучшие работы» в профиле (ADR 0029, 0046): обложка, площадка и комментарий блогера. Видео открывается поверх страницы
+ * и только по нажатию — до него чужие скрипты не грузятся.
  */
 export function PortfolioGrid({ items }: { items: readonly PortfolioItem[] }) {
+  const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
   return (
     <section className="public__section" aria-labelledby="public-works">
       <h2 id="public-works">Лучшие работы</h2>
       <ul className="public-works">
-        {items.map((item) => (
-          <Work key={item.id} item={item} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Work({ item }: { item: PortfolioItem }) {
-  const [playing, setPlaying] = useState(false);
-  const video = youTubeId(item.url);
-  const views = toNumber(item.views);
-  const platform = PLATFORM_LABEL[item.platform];
-
-  return (
-    <li className="public-work">
-      <div className="public-work__media">
-        {playing && video ? (
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1`}
-            title={item.caption}
-            allow="autoplay; encrypted-media; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
-        ) : (
-          <>
-            {item.coverUrl ? (
-              <img src={item.coverUrl} alt="" loading="lazy" />
-            ) : (
-              <span className="public-work__placeholder" aria-hidden="true">
-                {platform}
-              </span>
-            )}
-            {video && (
-              <button type="button" className="public-work__play" onClick={() => setPlaying(true)} aria-label={`Смотреть: ${item.caption}`}>
-                <Play size={22} strokeWidth={2} aria-hidden="true" />
+        {items.map((item, index) => {
+          const platform = PLATFORM_LABEL[item.platform];
+          return (
+            <li key={item.id} className="public-work">
+              <button type="button" className="public-work__media" onClick={() => setOpen(index)} aria-label={`Смотреть: ${item.caption || `работа ${index + 1}`}, ${platform}`}>
+                {item.coverUrl && <img src={item.coverUrl} alt="" loading="lazy" />}
+                <span className="public-work__platform">{platform}</span>
+                <span className="public-work__play">
+                  <Play size={22} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+                </span>
               </button>
-            )}
-          </>
-        )}
-      </div>
-      <div className="public-work__body">
-        <p className="public-work__caption">{item.caption}</p>
-        {item.fromDeal ? (
-          <p className="public-work__deal">
-            <BadgeCheck size={14} strokeWidth={2} aria-hidden="true" />
-            Сделка через сайт{item.dealOn ? `, ${monthYear.format(new Date(`${item.dealOn}T12:00:00`))}` : ''}
-          </p>
-        ) : (
-          views !== null && (
-            <p className="public-work__meta">
-              ≈ {formatCompact(views, 0)} {compactWord(views, VIEWS)} — со слов блогера
-            </p>
-          )
-        )}
-        <a className="public-work__link" href={item.url} target="_blank" rel="noopener noreferrer">
-          Открыть в {platform}
-          <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
-        </a>
-      </div>
-    </li>
+              <DealMark item={item} />
+              {item.caption && <p className="public-work__caption">{item.caption}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {open !== null && <WorkViewer items={items} index={open} onChange={setOpen} onClose={() => setOpen(null)} />}
+    </section>
   );
 }
 

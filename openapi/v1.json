@@ -7630,8 +7630,7 @@
       },
       "AddPortfolioItemRequest": {
         "required": [
-          "url",
-          "caption"
+          "url"
         ],
         "type": "object",
         "properties": {
@@ -7639,7 +7638,10 @@
             "type": "string"
           },
           "caption": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "views": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -13855,13 +13857,13 @@
         }
       },
       "UpdatePortfolioItemRequest": {
-        "required": [
-          "caption"
-        ],
         "type": "object",
         "properties": {
           "caption": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "views": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

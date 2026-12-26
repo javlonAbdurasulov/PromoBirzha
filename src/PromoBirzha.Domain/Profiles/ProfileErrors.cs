@@ -42,7 +42,7 @@ public static class ProfileErrors
 
     public static readonly Error PortfolioCaptionInvalid = Error.Validation(
         "portfolio.caption_invalid",
-        $"Подпись — от {PortfolioItem.CaptionMinLength} до {PortfolioItem.CaptionMaxLength} символов: что рекламировали или о чём ролик.");
+        $"Комментарий — не длиннее {PortfolioItem.CaptionMaxLength} символов.");
 
     public static readonly Error PortfolioViewsInvalid =
         Error.Validation("portfolio.views_invalid", "Просмотры — целое число не меньше нуля.");

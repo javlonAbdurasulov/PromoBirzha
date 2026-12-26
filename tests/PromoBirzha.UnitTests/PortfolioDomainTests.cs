@@ -32,19 +32,20 @@ public sealed class PortfolioDomainTests
     [Fact]
     public void Caption_and_views_are_checked()
     {
-        Assert.Equal(ProfileErrors.PortfolioCaptionInvalid, PortfolioItem.Create(Guid.NewGuid(), "https://t.me/a_channel/1", " x ", null, Now).Error);
+        Assert.Equal(ProfileErrors.PortfolioCaptionInvalid, PortfolioItem.Create(Guid.NewGuid(), "https://t.me/a_channel/1", new string('x', 301), null, Now).Error);
+        Assert.Equal(string.Empty, PortfolioItem.Create(Guid.NewGuid(), "https://t.me/a_channel/1", " ", null, Now).Value.Caption);
         Assert.Equal(ProfileErrors.PortfolioViewsInvalid, PortfolioItem.Create(Guid.NewGuid(), "https://t.me/a_channel/1", "Обзор", -1, Now).Error);
     }
 
     [Fact]
-    public void Work_from_a_deal_keeps_the_order_and_default_caption()
+    public void Work_from_a_deal_keeps_the_order_and_needs_no_comment()
     {
         var orderId = Guid.NewGuid();
         var item = PortfolioItem.FromOrder(Guid.NewGuid(), orderId, "https://t.me/a_channel/7", Platform.Telegram, new DateOnly(2026, 12, 10), null, Now).Value;
 
         Assert.True(item.FromDeal);
         Assert.Equal(orderId, item.OrderId);
-        Assert.Equal("Реклама через сайт", item.Caption);
+        Assert.Equal(string.Empty, item.Caption);
         Assert.Equal(new DateOnly(2026, 12, 10), item.DealOn);
     }
 
