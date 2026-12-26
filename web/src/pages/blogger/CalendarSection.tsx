@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
+import { Copy, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { MonthCalendar } from '@/entities';
@@ -82,11 +82,17 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
   const initial = useMemo(() => new Map(channels.map((channel) => [channel.id, savedDaysOf(profile, channel)])), [channels, profile]);
   // Черновик дат по каждой площадке: можно переключаться между площадками, не теряя отмеченного.
   const [drafts, setDrafts] = useState<Map<string, Set<string>>>(() => new Map([...initial].map(([id, days]) => [id, new Set(days)])));
-  const [channelId, setChannelId] = useState(() => profile.primaryChannelId ?? channels[0]?.id ?? '');
+  // Открываем на основной площадке; у неё нет цен — на первой, где даты можно отмечать.
+  const [channelId, setChannelId] = useState(() => {
+    const primary = channels.find((c) => c.id === profile.primaryChannelId) ?? channels[0];
+    return (primary && hasPrices(primary) ? primary : (channels.find(hasPrices) ?? primary))?.id ?? '';
+  });
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [copyFrom, setCopyFrom] = useState('');
 
   const channel = channels.find((c) => c.id === channelId) ?? (channels[0] as OwnChannel);
+  // Без цены площадку не заказать, поэтому и свободные даты у неё не отмечаем: сначала прайс.
+  const priced = hasPrices(channel);
   const days = drafts.get(channel.id) ?? new Set<string>();
   const draftOf = (id: string) => upcoming(drafts.get(id) ?? new Set());
   const changedIds = channels.filter((c) => draftOf(c.id).join() !== upcoming(initial.get(c.id) ?? new Set()).join()).map((c) => c.id);
@@ -151,8 +157,14 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
     toast.show(`Даты ${channelName(source)} скопированы в ${channelName(channel)}. Не забудьте сохранить.`, 'success');
   };
   const applyToAll = () => {
-    setDrafts((all) => new Map(channels.map((c) => [c.id, new Set(all.get(channel.id) ?? [])])));
-    toast.show(`Даты ${channelName(channel)} применены ко всем площадкам. Не забудьте сохранить.`, 'success');
+    setDrafts((all) => new Map(channels.map((c) => [c.id, new Set(all.get(hasPrices(c) ? channel.id : c.id) ?? [])])));
+    const skipped = channels.filter((c) => !hasPrices(c)).map(channelName);
+    toast.show(
+      skipped.length > 0
+        ? `Даты ${channelName(channel)} применены к площадкам с ценами. Без цен пропущены: ${skipped.join(', ')}. Не забудьте сохранить.`
+        : `Даты ${channelName(channel)} применены ко всем площадкам. Не забудьте сохранить.`,
+      'success',
+    );
   };
 
   const nearest = freeDays[0];
@@ -198,7 +210,7 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
               >
                 <span className="calendar-channels__name">{channelName(c)}</span>
                 <span className="calendar-channels__meta">
-                  {free === 0 ? 'нет свободных дней' : `свободно ${plural(free, DAYS)}`}
+                  {!hasPrices(c) ? 'цена не указана' : freeText(free)}
                   {changedIds.includes(c.id) && <span className="calendar-channels__dirty"> · не сохранено</span>}
                 </span>
               </button>
@@ -223,66 +235,72 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
         </FormAlert>
       )}
 
-      <MonthCalendar
-        today={today}
-        lastDay={lastDay}
-        free={days}
-        selected={selected}
-        onSelectedChange={(update) => setSelected((picked) => update(picked))}
-        label={`Свободные даты: ${channelName(channel)}`}
-        notes={notes}
-      />
+      {!priced && <NoPrices channel={channel} free={freeDays.length} />}
 
-      <div className="calendar-actions" role="group" aria-label="Что сделать с выбранными днями">
-        <p className="calendar-actions__count" aria-live="polite">
-          {count === 0 ? 'Выберите дни в календаре' : `Выбрано: ${plural(count, DAYS)}`}
-        </p>
-        <div className="calendar-actions__buttons">
-          <Button variant="secondary" disabled={count === 0} onClick={markFree}>
-            Сделать свободными
-          </Button>
-          <Button variant="secondary" disabled={count === 0} onClick={markBusy}>
-            Сделать занятыми
-          </Button>
-          <Button variant="ghost" disabled={count === 0} onClick={allFreeExcept}>
-            Свободны все, кроме выбранных
-          </Button>
-          <Button variant="ghost" disabled={count === 0} onClick={allBusyExcept}>
-            Заняты все, кроме выбранных
-          </Button>
-          {count > 0 && (
-            <Button variant="ghost" onClick={() => setSelected(new Set())}>
-              Снять выбор
-            </Button>
-          )}
-        </div>
-        <p className="cabinet__text">«Все» — с сегодняшнего дня на год вперёд.</p>
-      </div>
+      {priced && (
+        <>
+          <MonthCalendar
+            today={today}
+            lastDay={lastDay}
+            free={days}
+            selected={selected}
+            onSelectedChange={(update) => setSelected((picked) => update(picked))}
+            label={`Свободные даты: ${channelName(channel)}`}
+            notes={notes}
+          />
 
-      {source && (
-        <section className="calendar-copy" aria-labelledby="calendar-copy-title">
-          <h3 id="calendar-copy-title">Как у другой площадки</h3>
-          <p className="cabinet__text">
-            Отметили дни в одной площадке — перенесите их в другую или сразу во все. Даты меняются здесь, на сервер уйдут
-            по кнопке «Сохранить даты».
-          </p>
-          <div className="calendar-copy__row">
-            {others.length > 1 ? (
-              <Select
-                label={`Взять даты для ${channelName(channel)} с площадки`}
-                value={source.id}
-                options={others.map((c) => ({ value: c.id, label: `${channelName(c)} — ${freeText(draftOf(c.id).length)}` }))}
-                onChange={(event) => setCopyFrom(event.target.value)}
-              />
-            ) : null}
-            <Button variant="secondary" icon={<Copy size={16} strokeWidth={1.75} />} onClick={copyHere}>
-              {`Сделать как в ${channelName(source)}`}
-            </Button>
-            <Button variant="ghost" onClick={applyToAll}>
-              {`Даты ${channelName(channel)} — всем площадкам`}
-            </Button>
+          <div className="calendar-actions" role="group" aria-label="Что сделать с выбранными днями">
+            <p className="calendar-actions__count" aria-live="polite">
+              {count === 0 ? 'Выберите дни в календаре' : `Выбрано: ${plural(count, DAYS)}`}
+            </p>
+            <div className="calendar-actions__buttons">
+              <Button variant="secondary" disabled={count === 0} onClick={markFree}>
+                Сделать свободными
+              </Button>
+              <Button variant="secondary" disabled={count === 0} onClick={markBusy}>
+                Сделать занятыми
+              </Button>
+              <Button variant="ghost" disabled={count === 0} onClick={allFreeExcept}>
+                Свободны все, кроме выбранных
+              </Button>
+              <Button variant="ghost" disabled={count === 0} onClick={allBusyExcept}>
+                Заняты все, кроме выбранных
+              </Button>
+              {count > 0 && (
+                <Button variant="ghost" onClick={() => setSelected(new Set())}>
+                  Снять выбор
+                </Button>
+              )}
+            </div>
+            <p className="cabinet__text">«Все» — с сегодняшнего дня на год вперёд.</p>
           </div>
-        </section>
+
+          {source && (
+            <section className="calendar-copy" aria-labelledby="calendar-copy-title">
+              <h3 id="calendar-copy-title">Как у другой площадки</h3>
+              <p className="cabinet__text">
+                Отметили дни в одной площадке — перенесите их в другую или сразу во все. Даты меняются здесь, на сервер уйдут
+                по кнопке «Сохранить даты».
+              </p>
+              <div className="calendar-copy__row">
+                {others.length > 1 ? (
+                  <Select
+                    label={`Взять даты для ${channelName(channel)} с площадки`}
+                    value={source.id}
+                    options={others.map((c) => ({ value: c.id, label: `${channelName(c)} — ${freeText(draftOf(c.id).length)}` }))}
+                    onChange={(event) => setCopyFrom(event.target.value)}
+                  />
+                ) : null}
+                <Button variant="secondary" icon={<Copy size={16} strokeWidth={1.75} />} onClick={copyHere}>
+                  {`Сделать как в ${channelName(source)}`}
+                </Button>
+                <Button variant="ghost" onClick={applyToAll}>
+                  {`Даты ${channelName(channel)} — всем площадкам`}
+                </Button>
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {chosenFormat && (
@@ -297,11 +315,13 @@ function Calendar({ profile }: { profile: OwnBloggerProfile }) {
       )}
 
       <div className="calendar__summary">
-        <p className="cabinet__text">
-          {nearest
-            ? `${channelName(channel)}: свободно ${plural(freeDays.length, DAYS)}, ближайший — ${formatWeekdayDayMonth(nearest)}.`
-            : `${channelName(channel)}: свободных дней нет — заказать рекламу здесь не смогут.`}
-        </p>
+        {priced && (
+          <p className="cabinet__text">
+            {nearest
+              ? `${channelName(channel)}: свободно ${plural(freeDays.length, DAYS)}, ближайший — ${formatWeekdayDayMonth(nearest)}.`
+              : `${channelName(channel)}: свободных дней нет — заказать рекламу здесь не смогут.`}
+          </p>
+        )}
         {changed && (
           <p className="unsaved-mark">
             Не забудьте сохранить даты{channels.length > 1 ? `: ${channels.filter((c) => changedIds.includes(c.id)).map(channelName).join(', ')}` : ''}
@@ -339,7 +359,34 @@ const CHANNELS = { one: 'площадка', few: 'площадки', many: 'пл
 /** «Telegram @tashkent_food» — так площадка названа в кнопках и подсказках календаря. */
 const channelName = (channel: OwnChannel) => `${PLATFORM_LABEL[channel.platform]} @${channel.handle}`;
 
+const hasPrices = (channel: OwnChannel) => channel.prices.length > 0;
+
 const freeText = (count: number) => (count === 0 ? 'нет свободных дней' : `свободно ${plural(count, DAYS)}`);
+
+/** Вместо календаря у площадки без цен: почему даты отметить нельзя и куда идти. */
+function NoPrices({ channel, free }: { channel: OwnChannel; free: number }) {
+  return (
+    <section className="cabinet-hint" role="status">
+      <Tag className="cabinet-hint__icon" size={22} strokeWidth={1.75} aria-hidden="true" />
+      <div>
+        <h3 className="cabinet-hint__title">
+          {channel.adsAllowed ? `Сначала укажите цену для ${channelName(channel)}` : `Реклама в ${channelName(channel)} недоступна`}
+        </h3>
+        <p className="cabinet__text">
+          {channel.adsAllowed
+            ? 'Без цены заказчик не сможет заказать здесь рекламу, поэтому свободные даты пока не отметить. Добавьте цену хотя бы для одного формата и возвращайтесь.'
+            : 'Реклама на этой площадке запрещена на рынке, поэтому свободные даты для неё не нужны.'}
+          {free > 0 ? ` Раньше вы отметили ${plural(free, DAYS)}: отметки сохранятся.` : ''}
+        </p>
+      </div>
+      {channel.adsAllowed && (
+        <Link className="btn btn--primary" to="/blogger/channels">
+          <span className="btn__label">Указать цену</span>
+        </Link>
+      )}
+    </section>
+  );
+}
 
 /**
  * «Реклам в день» на выбранные дни: обычно столько, сколько в прайсе, но на отдельные дни можно меньше или больше.

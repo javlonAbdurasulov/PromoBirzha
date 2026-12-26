@@ -28,7 +28,7 @@ function ownChannel(id: string, platform: OwnChannel['platform'], handle: string
     adsAllowed: true,
     stats: { subscribers: 15000, averageViews: 4200, statsPeriodDays: 30, statsPostsCount: 20, statsUpdatedAt: new Date().toISOString(), statsLevel: 'declared' },
     ownership: { status: 'verified', code: 'PB-AAAA11', requestedAt: null, rejectReason: null },
-    prices: [],
+    prices: [{ format: 'post', price: { amount: '50000000', currency: 'UZS' }, pinHours: null, keepDays: null, note: null, dailyLimit: 1 }],
     latestStatsReview: null,
     availability,
   };
@@ -437,6 +437,31 @@ describe('кабинет блогера', () => {
       },
     ]);
     server.events.removeAllListeners();
+  });
+
+  it('у площадки без цены даты отметить нельзя: видно почему, и «всем площадкам» её пропускает', async () => {
+    const user = userEvent.setup();
+    const today = todayInTashkent();
+    const free = [{ from: addDays(today, 1), to: addDays(today, 2) }];
+    mockOwnProfile(BLOGGER_ID, {
+      version: 4,
+      primaryChannelId: IG_ID,
+      channels: [{ ...ownChannel(IG_ID, 'instagram', 'aziz.tech'), prices: [] }, ownChannel(TG_ID, 'telegram', 'aziz_tech', free)],
+    });
+    await openCabinet('/blogger/calendar');
+    await screen.findByRole('heading', { name: 'Свободные даты' });
+
+    // Основная площадка без цены — открываемся на той, где даты можно отмечать.
+    const channels = screen.getByRole('group', { name: 'Чьи даты показать' });
+    expect(within(channels).getByRole('button', { name: /Telegram @aziz_tech/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Даты Telegram @aziz_tech — всем площадкам' }));
+    expect(await screen.findByText(/Без цен пропущены: Instagram @aziz\.tech/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сохранить даты' })).toBeDisabled();
+
+    await user.click(within(channels).getByRole('button', { name: /Instagram @aziz\.tech.*цена не указана/ }));
+    expect(screen.getByRole('heading', { name: 'Сначала укажите цену для Instagram @aziz.tech' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Сделать свободными' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Указать цену' })).toHaveAttribute('href', '/blogger/channels');
   });
 
   it('календарь без площадок объясняет, что даты — у каждой площадки', async () => {
