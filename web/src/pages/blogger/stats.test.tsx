@@ -80,7 +80,7 @@ describe('статистика блогера', () => {
     const works = screen.getByRole('region', { name: 'Лучшие работы' });
     expect(within(works).getByText('Работ пока нет')).toBeInTheDocument();
     await user.type(within(works).getByLabelText('Ссылка на пост или видео'), 'https://example.com/post');
-    await user.type(within(works).getByLabelText('Подпись'), 'Рилс для кофейни');
+    await user.type(within(works).getByLabelText('Комментарий'), 'Рилс для кофейни');
     await user.click(within(works).getByRole('button', { name: 'Добавить работу' }));
     expect(await within(works).findByText(/Нужна ссылка https на пост/)).toBeInTheDocument();
 
@@ -90,7 +90,7 @@ describe('статистика блогера', () => {
     expect(await within(works).findByText('Рилс для кофейни')).toBeInTheDocument();
 
     await user.click(within(works).getByRole('button', { name: 'Изменить' }));
-    const caption = within(works).getAllByLabelText('Подпись')[0] as HTMLElement;
+    const caption = within(works).getAllByLabelText('Комментарий')[0] as HTMLElement;
     await user.clear(caption);
     await user.type(caption, 'Рилс для Kofe Lab');
     await user.click(within(works).getByRole('button', { name: 'Сохранить' }));

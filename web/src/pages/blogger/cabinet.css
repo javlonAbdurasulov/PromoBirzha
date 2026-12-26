@@ -726,7 +726,7 @@
   gap: var(--space-2);
 }
 .portfolio-own__caption {
-  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .portfolio-own__actions {
   display: flex;

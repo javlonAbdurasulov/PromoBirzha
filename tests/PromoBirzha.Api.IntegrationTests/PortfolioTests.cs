@@ -97,6 +97,10 @@ public sealed class PortfolioTests(PostgresFixture postgres)
         var id = item.GetProperty("id").GetString();
         var updated = await client.SendAsync(HttpMethod.Put, $"/api/blogger/portfolio/{id}", token, new { caption = "Рилс для Kofe Lab", views = 120_000 });
         Assert.Equal("Рилс для Kofe Lab", (await JsonAsync(updated)).GetProperty("caption").GetString());
+        // Комментарий необязателен (ADR 0046): стёрли — работа осталась.
+        var cleared = await client.SendAsync(HttpMethod.Put, $"/api/blogger/portfolio/{id}", token, new { });
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.Equal(string.Empty, (await JsonAsync(cleared)).GetProperty("caption").GetString());
         Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Delete, $"/api/blogger/portfolio/{id}", token)).StatusCode);
 
         var own = await JsonAsync(await client.SendAsync(HttpMethod.Get, "/api/blogger/portfolio", token));

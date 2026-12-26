@@ -4,28 +4,18 @@ import { useState, type FormEvent } from 'react';
 import { describeError } from '@/features/auth/serverErrors';
 import { MediaUploader } from '@/features/files/MediaUploader';
 import { PLATFORM_LABEL } from '@/features/profile/labels';
-import { groupDigits } from '@/features/profile/money';
 import { portfolioApi, portfolioKeys } from '@/features/profile/portfolioApi';
-import { toNumber } from '@/shared/api/required';
 import type { PortfolioItem } from '@/shared/api/types';
-import { formatCompact, compactWord } from '@/shared/lib/format';
 import { formatDayMonthShort } from '@/shared/lib/date';
-import { Button, Card, EmptyState, FormAlert, Skeleton, TextField, useToast } from '@/shared/ui';
+import { Button, Card, EmptyState, FormAlert, Skeleton, TextArea, TextField, useToast } from '@/shared/ui';
 
 export const MAX_WORKS = 9;
-const VIEWS = { one: 'просмотр', few: 'просмотра', many: 'просмотров' };
-
-const digits = (value: string) => value.replace(/\D/g, '');
-
-/** «≈ 45 тыс. просмотров (со слов блогера)» — цифра всегда с пояснением, чья она. */
-function viewsLine(views: number | string | null): string | null {
-  const count = toNumber(views);
-  return count === null ? null : `≈ ${formatCompact(count, 0)} ${compactWord(count, VIEWS)} — со слов блогера`;
-}
+const COMMENT_MAX = 300;
+const COMMENT_HINT = 'Необязательно. Например: что хотел заказчик и как вы это сняли. Имя заказчика пишите, только если он не против';
 
 /**
  * «Лучшие работы» в кабинете (ADR 0029): до 9 постов, рилсов и видео. Свою работу — ссылкой; работу из сделки
- * добавляют в заказе, она отмечена «подтверждено сделкой». Обложка — по желанию, иначе значок площадки.
+ * добавляют в заказе, она отмечена «подтверждено сделкой». Видео остаётся на площадке, у нас — ссылка, обложка и комментарий (ADR 0046).
  */
 export function PortfolioSection() {
   const works = useQuery({ queryKey: portfolioKeys.own, queryFn: portfolioApi.own });
@@ -36,7 +26,7 @@ export function PortfolioSection() {
       <div>
         <h2 id="portfolio-title">Лучшие работы</h2>
         <p className="cabinet__text">
-          До {MAX_WORKS} постов, рилсов или видео: где вы рекламируете или показываете свой контент. Заказчик увидит их в профиле.
+          До {MAX_WORKS} постов, рилсов или видео: где вы рекламируете или показываете свой контент. Видео останется на своей площадке, а заказчик посмотрит его прямо в вашем профиле.
           Работу из сделки на сайте добавьте в заказе — она будет отмечена «подтверждено сделкой».
         </p>
       </div>
@@ -70,7 +60,6 @@ function AddWork() {
   const toast = useToast();
   const [url, setUrl] = useState('');
   const [caption, setCaption] = useState('');
-  const [views, setViews] = useState('');
   const [error, setError] = useState<string | null>(null);
   const add = useMutation({
     mutationFn: portfolioApi.add,
@@ -78,8 +67,7 @@ function AddWork() {
       queryClient.setQueryData<PortfolioItem[]>(portfolioKeys.own, (list) => [...(list ?? []), item]);
       setUrl('');
       setCaption('');
-      setViews('');
-      toast.show('Работа добавлена. Добавьте обложку — так её заметят быстрее.', 'success');
+      toast.show('Работа добавлена. Поставьте обложку — кадр из видео.', 'success');
     },
     onError: (failure) => setError(describeError(failure)),
   });
@@ -87,7 +75,7 @@ function AddWork() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    add.mutate({ url: url.trim(), caption: caption.trim(), views: views ? Number(digits(views)) : null });
+    add.mutate({ url: url.trim(), caption: caption.trim() });
   };
 
   return (
@@ -95,29 +83,16 @@ function AddWork() {
       {error && <FormAlert>{error}</FormAlert>}
       <TextField
         label="Ссылка на пост или видео"
-        hint="https://… в Telegram, Instagram, TikTok или YouTube"
+        hint="https://… в Telegram, Instagram, TikTok или YouTube. Аккаунт должен быть открытым"
         inputMode="url"
         autoCapitalize="none"
         autoCorrect="off"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
       />
-      <TextField
-        label="Подпись"
-        hint="Что рекламировали или о чём ролик: «Рилс для кофейни Kofe Lab»"
-        maxLength={150}
-        value={caption}
-        onChange={(event) => setCaption(event.target.value)}
-      />
-      <TextField
-        label="Просмотры этой публикации"
-        hint="Необязательно. Заказчик увидит пометку «со слов блогера»"
-        inputMode="numeric"
-        value={views}
-        onChange={(event) => setViews(groupDigits(digits(event.target.value)))}
-      />
+      <TextArea label="Комментарий" hint={COMMENT_HINT} rows={3} maxLength={COMMENT_MAX} value={caption} onChange={(event) => setCaption(event.target.value)} />
       <div>
-        <Button type="submit" variant="secondary" loading={add.isPending} loadingLabel="Добавляем" disabled={!url.trim() || caption.trim().length < 2}>
+        <Button type="submit" variant="secondary" loading={add.isPending} loadingLabel="Добавляем" disabled={!url.trim()}>
           Добавить работу
         </Button>
       </div>
@@ -130,12 +105,11 @@ function OwnWork({ item }: { item: PortfolioItem }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [caption, setCaption] = useState(item.caption);
-  const [views, setViews] = useState(item.views === null ? '' : groupDigits(String(item.views)));
   const replace = (next: PortfolioItem) =>
     queryClient.setQueryData<PortfolioItem[]>(portfolioKeys.own, (list) => (list ?? []).map((i) => (i.id === next.id ? next : i)));
 
   const update = useMutation({
-    mutationFn: () => portfolioApi.update(item.id, { caption: caption.trim(), views: views ? Number(digits(views)) : null }),
+    mutationFn: () => portfolioApi.update(item.id, { caption: caption.trim(), views: item.views }),
     onSuccess: (next) => {
       replace(next);
       setEditing(false);
@@ -158,7 +132,7 @@ function OwnWork({ item }: { item: PortfolioItem }) {
         purpose="portfolioCover"
         shape="square"
         title="Обложка"
-        hint="Кадр из ролика или скриншот поста."
+        hint="Кадр из видео. Лучше вертикальный: так обложка видна целиком."
         currentUrl={item.coverUrl}
         placeholder={<span className="portfolio-own__placeholder">{PLATFORM_LABEL[item.platform]}</span>}
         save={async (fileId) => {
@@ -168,17 +142,9 @@ function OwnWork({ item }: { item: PortfolioItem }) {
       <div className="portfolio-own__body">
         {editing ? (
           <>
-            <TextField label="Подпись" maxLength={150} value={caption} onChange={(event) => setCaption(event.target.value)} />
-            {!item.fromDeal && (
-              <TextField
-                label="Просмотры этой публикации"
-                inputMode="numeric"
-                value={views}
-                onChange={(event) => setViews(groupDigits(digits(event.target.value)))}
-              />
-            )}
+            <TextArea label="Комментарий" rows={3} maxLength={COMMENT_MAX} value={caption} onChange={(event) => setCaption(event.target.value)} />
             <div className="portfolio-own__actions">
-              <Button onClick={() => update.mutate()} loading={update.isPending} loadingLabel="Сохраняем" disabled={caption.trim().length < 2}>
+              <Button onClick={() => update.mutate()} loading={update.isPending} loadingLabel="Сохраняем">
                 Сохранить
               </Button>
               <Button variant="ghost" onClick={() => setEditing(false)}>
@@ -188,11 +154,10 @@ function OwnWork({ item }: { item: PortfolioItem }) {
           </>
         ) : (
           <>
-            <p className="portfolio-own__caption">{item.caption}</p>
+            <p className="portfolio-own__caption">{item.caption || 'Без комментария'}</p>
             <p className="cabinet__text">
               {PLATFORM_LABEL[item.platform]}
               {item.fromDeal && item.dealOn ? `, сделка через сайт ${formatDayMonthShort(item.dealOn)}` : ''}
-              {viewsLine(item.views) ? ` · ${viewsLine(item.views)}` : ''}
             </p>
             {item.fromDeal && (
               <p className="portfolio-deal">
@@ -208,7 +173,7 @@ function OwnWork({ item }: { item: PortfolioItem }) {
               <Button variant="ghost" onClick={() => setEditing(true)}>
                 Изменить
               </Button>
-              <Button variant="ghost" onClick={() => remove.mutate()} loading={remove.isPending} loadingLabel="Удаляем" aria-label={`Удалить работу: ${item.caption}`}>
+              <Button variant="ghost" onClick={() => remove.mutate()} loading={remove.isPending} loadingLabel="Удаляем" aria-label={`Удалить работу: ${item.caption || item.url}`}>
                 Удалить
               </Button>
             </div>

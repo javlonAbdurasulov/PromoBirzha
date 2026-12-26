@@ -1712,8 +1712,8 @@ namespace PromoBirzha.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Caption")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<Guid?>("CoverFileId")
                         .HasColumnType("uuid");
